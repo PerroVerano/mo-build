@@ -18,7 +18,7 @@ function sameCornerCoverage({ x, z, kind }, a, b) {
       if ((a.sources[i] === heightSource.corner) !== (b.sources[i] === heightSource.corner))
         return false;
       if (
-        kind === 'ridge' &&
+        kind !== 'bank' &&
         (a.sources[i] === heightSource.land) !== (b.sources[i] === heightSource.land)
       )
         return false;
@@ -79,7 +79,12 @@ function groupAt(snapshot, opposite, uncertain) {
       sameCornerCoverage(p, snapshot.island, opposite.island)
     ) {
       const shape = !p.corner ? '直角' : p.corner > 4 ? '圆弧' : '斜边';
-      add(p.kind === 'bank' ? '河岸' : '山角', p, turns[p.turn] + shape, true);
+      add(
+        p.kind === 'bank' ? '河岸' : p.kind === 'notch' ? '山体内角' : '山角',
+        p,
+        turns[p.turn] + shape,
+        true,
+      );
     }
   }
   return groups;
@@ -121,7 +126,7 @@ export function compareSurveys(previous, current) {
   const uncertain = new Set();
   for (const snapshot of [previous, current])
     for (const p of snapshot.features.entries)
-      if (isTrim(p) && p.corner === null) uncertain.add(featureKey(p));
+      if (isTrim(p) && (p.corner === null || p.inset)) uncertain.add(featureKey(p));
   const from = groupAt(previous, current, uncertain),
     to = groupAt(current, previous, uncertain);
   const text = (p) => p?.details.sort().join('、') ?? '';

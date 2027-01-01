@@ -187,6 +187,45 @@ module.exports = async function trim(win, projectImage) {
     await action("el('quick3').children[3].click();el('buildActions').children[2].click();");
     await projectImage('单格修边', 'MOBUILD_CORNER_IMAGES', win);
   }
+  // The view centre is now (391, 228). Edit B2 on the high side and
+  // sample the adjacent raised wedge in A3 on the low side.
+  const stair = jump.replace('value=248', 'value=228');
+  await action("el('modes').children[0].click();el('layers').children[1].click();");
+  await action(stair);
+  await action(
+    "el('modes').children[1].click();el('all3').click();el('area3').click();el('flat3').click();",
+  );
+  const states = [
+    [6, [2, 1, 1]],
+    [2, [2, 2, 1]],
+    [0, [1, 1, 1]],
+    [6, [2, 1, 1]],
+  ];
+  for (const [n, [code, heights]] of states.entries()) {
+    if (n) {
+      await action("el('quick3').children[3].click();el('buildActions').children[2].click();");
+      send('mouseDown', -0.2, -1.8);
+      send('mouseUp', -0.2, -1.8);
+      await frame();
+    }
+    assert.equal(
+      await run(
+        'return window.MoBuild.task().state.notch?.find(a=>a[0]===390&&a[1]===229)?.[4]??0',
+      ),
+      code,
+    );
+    await action("el('quick3').children[0].click();el('flat3').click()");
+    for (const [j, r] of [0.07, 0.2, 0.35].entries()) {
+      send('mouseMove', r, -2 - r);
+      await frame();
+      assert.match(
+        await run("return el('read3').textContent"),
+        new RegExp(heights[j] + ' 层'),
+        '内角 ' + code + ' 在 ' + r + ' 处的拾取',
+      );
+    }
+  }
+  assert.equal(await run('return window.MoBuild.task().reply.base'), original);
   assert.deepEqual(errors, []);
-  console.log('三态修边通过二维与 WebGL 四角取色、弧形崖壁拾取和连续点击测试');
+  console.log('三态修边通过二维与 WebGL 四角取色、内外角拾取和连续点击测试');
 };

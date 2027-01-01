@@ -17,6 +17,7 @@ const order = [
   'lower',
   'raise',
   'ridge',
+  'notch',
   'zone',
   'road',
   'roadCut',

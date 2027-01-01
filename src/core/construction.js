@@ -6,6 +6,9 @@ import {
   setRidgeCorner,
   isExposed,
   exposedRidge,
+  isNotch,
+  notchGeometry,
+  ridgeCode,
   roadSides,
   exposedRoad,
 } from './corners.js';
@@ -48,6 +51,7 @@ export const detailLimits = {
   stamp: prints.length - 1,
   cut: 8,
   ridge: maxRidge,
+  notch: maxRidge,
   coveredRoad: 9,
   under: palette.length - 1,
 };
@@ -223,6 +227,25 @@ export function visibleCorner(page, shapes, ref, i, mountain) {
   return roadCorner(page, shapes, ref, i);
 }
 
+function nearbyHeight(page, shapes, ref, i) {
+  return (dx, dz) => {
+    const j = adjacent(i, dx, dz);
+    return j < 0 || j >= N ? -1 : heightAt(page, shapes, ref, j);
+  };
+}
+export function visibleNotch(page, shapes, ref, i) {
+  const code = page.notch[i];
+  if (!code) return 0;
+  const height = nearbyHeight(page, shapes, ref, i);
+  return ridgeCode(ridgeCuts(code).filter((c) => isNotch(c, height(0, 0), height)));
+}
+export function notchRelief(page, shapes, ref, i) {
+  return notchGeometry(
+    nearbyHeight(page, shapes, ref, i),
+    (dx, dz) => page.notch[adjacent(i, dx, dz)],
+  );
+}
+
 export function roadCorner(page, shapes, ref, i) {
   if (floorKind(page, i) !== 1) return 0;
   const n = page.ground[i] === 3 ? page.coveredRoad[i] - 1 : page.cut[i];
@@ -246,12 +269,19 @@ function trimCorner(page, before, i, { mode, direction }, shapes, ref) {
     direction ||
     cornerDirection(ridgeCuts(stored)[0]) ||
     [1, 2, 3, 4].find((c) => isExposed(c, open));
-  if (!d || !isExposed(d, open)) return '只能修剪向外凸出的角';
   if (mountain) {
-    const current = ridgeCuts(stored).find((c) => cornerDirection(c) === d);
-    const next = !current ? d + 4 : isArc(current) ? d : 0;
-    page.ridge[i] = setRidgeCorner(before.ridge[i], d, next);
-  } else if (road) {
+    const inner =
+      direction &&
+      isNotch(d, heightAt(before, shapes, ref, i), nearbyHeight(before, shapes, ref, i));
+    if (!inner && !isExposed(d, open)) return '请点山体外角，或从高处点向内凹的角';
+    const field = inner ? 'notch' : 'ridge';
+    const code = before[field][i];
+    const current = ridgeCuts(code).find((c) => cornerDirection(c) === d);
+    page[field][i] = setRidgeCorner(code, d, !current ? d + 4 : isArc(current) ? d : 0);
+    return;
+  }
+  if (!isExposed(d, open)) return '只能修剪向外凸出的角';
+  if (road) {
     const sides = roadSides(d, open);
     if (!sides) return '单格路面不能修边，请先在旁边铺一格';
     const next = cornerDirection(stored) !== d ? d + 4 : isArc(stored) && sides === 2 ? d : 0;
@@ -310,7 +340,7 @@ export function editCell(page, before, i, op, shapes, ref) {
         : Math.max(0, Math.min(7, from + (action === 'clear' ? -1 : 1)));
     if (!eraser && (!absolute || action === 'clear') && from === to) return;
     page.h[i] = eraser ? 0 : to || 8;
-    if (page.h[i] !== before.h[i]) page.ridge[i] = 0;
+    if (page.h[i] !== before.h[i]) page.ridge[i] = page.notch[i] = 0;
     return;
   }
   if (mode === 'road' && surface === 'stamp') {

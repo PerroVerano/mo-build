@@ -4,7 +4,7 @@ import { flowerBeds } from '../cache/patterns.js';
 import { inBounds } from '../cache/lattice.js';
 
 export const isTree = ({ kind }) => kind === 'tree' || kind === 'arc';
-export const isTrim = ({ kind }) => kind === 'ridge' || kind === 'bank';
+export const isTrim = ({ kind }) => kind === 'ridge' || kind === 'notch' || kind === 'bank';
 export const isPlantSite = (p) => isTree(p) || p.kind === 'low';
 export const featureKey = (p) => [p.kind, p.x, p.z, isTrim(p) ? p.turn : p.axis].join('/');
 const inland = (island, p) => {
@@ -15,8 +15,9 @@ const inland = (island, p) => {
 
 // A mountain profile uses the summit and the three outward supports.
 // Recheck the resolved inland terrain, including after optional calibration.
-export function ridgeGroundProblem(island, { x, z, turn, level, sampled }) {
+export function ridgeGroundProblem(island, { kind, x, z, turn, level, sampled, inset }) {
   const [dx, dz] = corners[turn];
+  const inner = kind === 'notch';
   for (const [u, v] of [
     [0, 0],
     [dx, 0],
@@ -25,14 +26,20 @@ export function ridgeGroundProblem(island, { x, z, turn, level, sampled }) {
   ]) {
     const i = idx(x + u, z + v);
     const source = island.sources[i];
+    // Probes from the low side meet the high notch owner. From a convex
+    // summit they meet the low diagonal. Neither replaces a missing height.
+    const measuredInside =
+      inset && (inner ? !u && !v : u && v) && source === heightSource.uncovered;
     if (
       !inBounds(x + u, z + v) ||
-      (source !== heightSource.corner && !(sampled && source === heightSource.land))
+      (source !== heightSource.corner &&
+        !(sampled && (source === heightSource.land || measuredInside)))
     )
       return sampled ? '山角缺少可靠的干地支撑' : '缺少原始角点';
-    const h = level - (u || v ? 2 : 1);
+    const lower = inner ? u && v : u || v;
+    const h = level - (lower ? 2 : 1);
     if (
-      (sampled && island.shapes[3 * i] !== 3) ||
+      ((sampled || inner) && island.shapes[3 * i] !== 3) ||
       island.shapes[3 * i + 2] !== h ||
       [2, 3].includes(island.shapes[3 * i + 1])
     )
@@ -67,10 +74,23 @@ export function importFeatures(island, survey, houses = [], ignoredRoads = 0) {
   const obstacles = survey.obstacles.filter(
     (p) => inland(island, p) && !houses.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 0.25),
   );
-  const trims = survey.trims.filter((p) => !p.sampled || !ridgeGroundProblem(island, p));
+  const trims = survey.trims.filter(
+    (p) => (!p.sampled && p.kind !== 'notch') || !ridgeGroundProblem(island, p),
+  );
+  const shared = new Set(),
+    seen = new Set();
+  for (const p of trims) {
+    const i = idx(p.x, p.z);
+    if (seen.has(i)) shared.add(i);
+    seen.add(i);
+  }
   const entries = [...trims, ...survey.bridges, ...plants, ...obstacles]
     .filter((p) => inland(island, p))
-    .map((p) => ({ ...p, key: featureKey(p) }));
+    .map((p) => ({
+      ...p,
+      ...(isTrim(p) && shared.has(idx(p.x, p.z)) && { multiple: true }),
+      key: featureKey(p),
+    }));
   return { entries, beds, farmKnown: survey.farmKnown, bankKnown: survey.bankKnown };
 }
 

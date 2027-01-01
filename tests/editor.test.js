@@ -24,7 +24,7 @@ import { floorKind, roadCorner } from '../src/core/construction.js';
 import { readMap, readProject, createProject, writeProject } from '../src/core/project.js';
 import { town } from '../src/core/town.js';
 import { terrace } from './fixtures/terrace.js';
-import { placePart, detachPart } from '../src/core/components.js';
+import { blankPart, placePart, detachPart } from '../src/core/components.js';
 prepareItems(testItems())();
 const file = readFileSync(page, 'utf8');
 const island = readMap(file);
@@ -2634,6 +2634,75 @@ test('2D 四角悬停、点击、整笔撤销与锁定层回滚', () => {
   ]);
   assert.deepEqual(ed.sheet(), saved);
   assert.equal(b.stack.steps.length, steps);
+});
+
+test('2D 内角悬停、两处独立点击、吸管和整笔撤销都以高处格为准', () => {
+  const ed = setup();
+  const { chooseMode, chooseAction } = ed.construction;
+  chooseMode('mountain');
+  for (const [row, width] of [2, 3, 4, 4].entries())
+    drawStroke(ed, [
+      [389, 230 - row],
+      [388 + width, 230 - row],
+    ]);
+  chooseAction('trim');
+  const b2 = [390.3, 229.3],
+    c3 = [391.3, 228.3];
+  const sample = (r) => ed.surfaceAt({ world: [391 + r, 230 + r] }).level;
+  const cuts = () => [ed.sheet().notch[idx(390, 229)], ed.sheet().notch[idx(391, 228)]];
+  pointer(ed, 'move', ...b2);
+  assert.equal(ed.problem(390, 229, false, ed.state.hover.world), '');
+  assert.deepEqual(cuts(), [0, 0]);
+  drawStroke(ed, [b2]);
+  assert.deepEqual(cuts(), [6, 0]);
+  assert.deepEqual([sample(0.05), sample(0.21), sample(0.35)], [1, 0, 0]);
+  drawStroke(ed, [b2, c3]);
+  assert.deepEqual(cuts(), [2, 6]);
+  assert.deepEqual([sample(0.05), sample(0.21), sample(0.35)], [1, 1, 0]);
+  ed.travel(true);
+  assert.deepEqual(cuts(), [6, 0]);
+  ed.travel(false);
+  assert.deepEqual(cuts(), [2, 6]);
+  const b = ed.state.board;
+  b.stack = addLayer(toggleLock(b.stack, b.stack.active), '试修内角');
+  assert.match(ed.problem(390, 229, false, [390.8, 229.8]), /锁定/);
+  const saved = ed.snapshot();
+  drawStroke(ed, [[390.3, 230.3], b2]);
+  assert.deepEqual(ed.sheet(), saved);
+});
+
+test('内角不能从高处伸进相邻组件或锁定的低地，悬停和拖动整笔一致', () => {
+  for (const grouped of [true, false]) {
+    const ed = setup();
+    const b = ed.state.board;
+    ed.construction.chooseMode('mountain');
+    if (grouped) {
+      const part = blankPart('低地花圃', 1, 1);
+      part.terrain[0] = 8;
+      b.plan = placePart(island, b.plan, part, { x: 391, z: 230 }).plan;
+    } else {
+      ed.setHeight(0);
+      drawStroke(ed, [[391, 230]]);
+      b.stack = addLayer(toggleLock(b.stack, b.stack.active), '山体');
+      ed.setHeight(1);
+    }
+    drawStroke(ed, [
+      [390, 230],
+      [390, 229],
+      [391, 229],
+    ]);
+    assert.equal(ed.sheet().h[idx(390, 229)], 1);
+    ed.construction.chooseAction('trim');
+    assert.match(ed.problem(390, 229, false, [390.8, 229.8]), grouped ? /低地花圃/ : /锁定/);
+    const saved = ed.snapshot();
+    const steps = b.stack.steps.length;
+    drawStroke(ed, [
+      [390.3, 230.3],
+      [390.3, 229.3],
+    ]);
+    assert.deepEqual(ed.sheet(), saved);
+    assert.equal(b.stack.steps.length, steps);
+  }
 });
 
 test('地板单格禁修且无撤销步骤，两格端点按鼠标方向切换，同格悬停重算', () => {

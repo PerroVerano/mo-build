@@ -27,6 +27,10 @@
 - 编辑源码、`docs/`、`examples/` 和 `scripts/`，不要直接改 `dist/`、`release/` 或依赖目录。新增依赖同步更新锁文件。分发清单采用白名单，清理仅删除可再生成的已知文件。
 - 回答游戏攻略问题时，先查小忆的腾讯手册，再查专题 Wiki，最后通用搜索。
 
+## 推送约定
+
+只向 Gitea 的 `main` 分支推送（`git push origin main`）。GitHub 由 Gitea Actions 自动同步，禁止直接向 GitHub 推送。`github-start` 是固定的同步起点，禁止移动、删除或重建该标签。
+
 ## 提交前自检
 
 1. 使用 `npm ci` 安装锁定依赖。按需运行 `npm run format`。所有代码修改执行 `npm run check`。

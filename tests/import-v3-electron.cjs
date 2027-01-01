@@ -209,8 +209,17 @@ module.exports = async ({
   await button('closeProject');
   await button('discardClose');
 
-  await cacheSelection(run, 'zip', false, gardenFiles({ pillar: 'arc' }));
+  await cacheSelection(run, 'zip', false, gardenFiles({ pillar: 'arc', notch: true }));
   await button('reviewLayout');
+  await filterBy('山体内角');
+  assert.equal(await count('#surveyList input:checked'), 1);
+  assert.match(await text('surveyList'), /东北角.*内角.*斜边.*404.*216.*高处/);
+  await run("document.querySelector('#surveyList .survey-point').click()");
+  await frame();
+  await button('surveyNone');
+  assert.equal(await count('#surveyList input:checked'), 0);
+  await button('surveyChoose');
+  assert.equal(await count('#surveyList input:checked'), 1);
   await filterBy('山角圆弧');
   assert.equal(await count('#surveyList input:checked'), 4);
   assert.equal(
@@ -227,6 +236,7 @@ module.exports = async ({
   await button('confirmLayout');
   await submit();
   assert.deepEqual((await taskState()).ridge[0][4], [5, 7, 8]);
+  assert.deepEqual((await taskState()).notch, [[404, 216, 1, 1, 2]]);
   await button('closeProject');
   await button('discardClose');
 };

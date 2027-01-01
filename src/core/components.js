@@ -1,11 +1,18 @@
-import { rotateCut, ridgeCuts, ridgeCode } from './corners.js';
+import { corners, rotateCut, ridgeCuts, ridgeCode } from './corners.js';
 import { partIdentity } from './credits.js';
 import { habitats } from './habitats/catalog.js';
 import { checkGroups, copyGroups, lastGroupId } from './item-groups.js';
 import { requireHabitat } from './habitats/check.js';
 import { supportBounds } from './grid.js';
 import { idx, W, H } from './island.js';
-import { dimensions, floorKind, heightAt, intersectsTerrain, validItems } from './construction.js';
+import {
+  dimensions,
+  floorKind,
+  heightAt,
+  intersectsTerrain,
+  validItems,
+  visibleNotch,
+} from './construction.js';
 import { firstConflict, inspectPlan, describe, location, onLand } from './rules.js';
 
 // Parts use a north-west origin, positive column/row offsets. An interior
@@ -74,6 +81,7 @@ export function blankPart(name, w, d) {
     w,
     d,
     terrain: new Uint8Array(3 * w * d),
+    notch: new Uint8Array(w * d),
     floor: new Uint8Array(5 * (w - 1) * (d - 1)),
     items: [],
     labels: [],
@@ -104,6 +112,7 @@ export function capturePart(page, box, name, reference) {
         t = (v * w + u) * 3;
       part.terrain[t] = reference ? heightAt(page, reference, true, i) || 8 : page.h[i];
       part.terrain[t + 1] = page.ridge[i];
+      part.notch[v * w + u] = page.notch[i];
       part.terrain[t + 2] = page.ground[i] === 3 ? 1 + page.cut[i] : 0;
       if (u < w - 1 && v < d - 1) part.floor.set(readFloor(page, i), (v * (w - 1) + u) * 5);
     }
@@ -131,6 +140,7 @@ export function hasContent(part) {
     part.items.length ||
     part.labels.length ||
     part.floor.some(Boolean) ||
+    part.notch.some(Boolean) ||
     part.terrain.some(Boolean)
   );
 }
@@ -148,6 +158,7 @@ function clockwise(part) {
         next = 3 * (u * d + d - 1 - v);
       out.terrain[next] = terrain[t];
       out.terrain[next + 1] = ridgeCode(ridgeCuts(terrain[t + 1]).map(rotateCut));
+      out.notch[u * d + d - 1 - v] = ridgeCode(ridgeCuts(part.notch[v * w + u]).map(rotateCut));
       const water = terrain[t + 2];
       out.terrain[next + 2] = water ? 1 + rotateCut(water - 1) : 0;
       if (u === w - 1 || v === d - 1) continue;
@@ -204,6 +215,7 @@ export function stampPart(page, part, x, z) {
       const water = terrain[t + 2];
       page.h[i] = terrain[t];
       page.ridge[i] = terrain[t + 1];
+      page.notch[i] = part.notch[v * w + u];
       page.ground[i] = water ? 3 : k;
       page.paving[i] = paving;
       page.stamp[i] = print;
@@ -246,6 +258,7 @@ export function detachPart(page, id) {
 // matching river bank. Clearing an object, road or channel needs explicit cover.
 function onExistingSite(part, under) {
   if (under.items.length || under.labels.length) return;
+  if (under.notch.some((v, i) => v && v !== part.notch[i])) return;
   const terrain = part.terrain.slice();
   for (let i = 0; i < terrain.length; i += 3) {
     if (under.terrain[i + 2] && under.terrain[i + 2] !== terrain[i + 2]) return;
@@ -291,6 +304,28 @@ export function redecorate(island, page, id, items, ref = false, existing) {
     .concat(next.slice(cursor));
   verify(island, page, plan, ref, existing);
   return plan;
+}
+
+// A cropped component can keep the high square without the low one.
+// Test the actual destination after rotation and after lifting the old site.
+function checkNotchEdges(island, plan, part, box, ref, allowed) {
+  const { x, z, w, d } = box;
+  for (const [n, code] of part.notch.entries()) {
+    if (!code) continue;
+    const u = n % w,
+      v = Math.floor(n / w);
+    if (u && v && u < w - 1 && v < d - 1) continue;
+    const i = idx(x + u, z - v);
+    for (const cut of ridgeCuts(visibleNotch(plan, island.shapes, ref, i))) {
+      const [dx, dz] = corners[cut];
+      const a = x + u + dx,
+        b = z - v + dz;
+      if (contains(box, a, b)) continue;
+      const owner = ownerAt(plan, a, b);
+      if (owner) throw Error('山体内角伸入相邻组件「' + owner.name + '」');
+      if (allowed && !allowed(a, b)) throw Error('山体内角超出绘制范围');
+    }
+  }
 }
 
 // Preview and commit share this pure operation. No in-place removal, even
@@ -342,6 +377,7 @@ export function placePart(
   if (a.habitat) instance.habitat = a.habitat;
   Object.assign(instance, partIdentity(a));
   stampPart(plan, a, x, z);
+  checkNotchEdges(island, plan, a, box, ref, allowed);
   if (a.habitat) levelSite(island, plan, instance, ref);
   plan.instances.push(instance);
   verify(island, page, plan, ref, existing);

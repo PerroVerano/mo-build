@@ -26,6 +26,7 @@ export const stepKinds = [
 // Keep the existing five codes per height/material for square and diagonal
 // corners. Circular corners occupy a separate range of four codes per row.
 const heights = 9; // 0 is unspecified, 8 is explicit ground level.
+const outerStates = heights * (detailLimits.ridge + 1);
 const finishes = detailLimits.paving + 1;
 function packTrim(base, corner, rows) {
   if (corner > 8) return corner * rows + base;
@@ -39,7 +40,7 @@ function unpackTrim(value, rows) {
 export function cellValue(page, key, i) {
   switch (key) {
     case 'height':
-      return packTrim(page.h[i], page.ridge[i], heights);
+      return packTrim(page.h[i], page.ridge[i], heights) + outerStates * page.notch[i];
     case 'water':
       return page.ground[i] === 3 ? 1 + page.cut[i] : 0;
     case 'zone':
@@ -59,7 +60,8 @@ export function cellValue(page, key, i) {
 }
 function restoreCell(page, key, i, value) {
   if (key === 'height') {
-    [page.h[i], page.ridge[i]] = unpackTrim(value, heights);
+    [page.h[i], page.ridge[i]] = unpackTrim(value % outerStates, heights);
+    page.notch[i] = Math.floor(value / outerStates);
   } else if (key === 'print') page.stamp[i] = value;
   else {
     const zone = key === 'zone' ? value : cellValue(page, 'zone', i);
@@ -133,6 +135,7 @@ export function changes(before, after, indices) {
       before.h[i] === after.h[i] &&
       before.cut[i] === after.cut[i] &&
       before.ridge[i] === after.ridge[i] &&
+      before.notch[i] === after.notch[i] &&
       before.under[i] === after.under[i] &&
       before.stamp[i] === after.stamp[i] &&
       before.coveredRoad[i] === after.coveredRoad[i] &&
@@ -256,7 +259,7 @@ export function encodeDelta(delta, pack) {
   };
 }
 const maxValues = {
-  height: heights * (detailLimits.ridge + 1) - 1,
+  height: outerStates * (detailLimits.notch + 1) - 1,
   water: 5,
   zone: palette.length - 1,
   road: finishes * 9,

@@ -1,13 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, Path2D } from '@napi-rs/canvas';
 import { createIsland, fresh, idx, levels } from '../src/core/island.js';
 import { terrain } from '../scripts/terrain.js';
-import { drawFloor, drawTerrain } from '../src/renderer/map/decorations.js';
+import { drawFloor, drawTerrain, reliefPath } from '../src/renderer/map/decorations.js';
 import { drawOverview } from '../src/renderer/map/navigator.js';
-import { ridgeCode, ridgeCuts, isArc, ridgeCutAway } from '../src/core/corners.js';
+import {
+  corners,
+  cornerDirection,
+  ridgeCode,
+  ridgeCuts,
+  isArc,
+  ridgeCutAway,
+} from '../src/core/corners.js';
 import { createMesh } from '../src/renderer/preview/mesh.js';
-import { blankPart } from '../src/core/components.js';
+import { blankPart, capturePart } from '../src/core/components.js';
 import { partThumbnail } from '../src/renderer/parts/visual.js';
 
 const island = createIsland(terrain());
@@ -139,9 +146,9 @@ function meshFor(cellList) {
   const key = (x, z) => x * 512 + z;
   return createMesh(
     new Map(
-      cellList.map(([x, z, h, ridge]) => [
+      cellList.map(([x, z, h, ridge, notch]) => [
         key(x, z),
-        { x, z, h: [h], ridge, kind: 0, baseKind: 0 },
+        { x, z, h: [h], ridge, notch, kind: 0, baseKind: 0 },
       ]),
     ),
     key,
@@ -186,6 +193,100 @@ test('三维山体 · 四向圆弧的实心顶、下层补面和弯曲崖壁闭�
       assert.ok(Math.abs(top - (round ? 0.75 + Math.PI / 16 : 0.875)) < 0.002);
       assert.ok(Math.abs(top + low - 5) < 1e-5);
       assert.ok(Math.abs(wall - (3 + (round ? Math.PI / 4 : Math.SQRT2 / 2))) < 0.002);
+    }
+  }
+});
+
+test('内角的补面在对角低格，2D 高度、轮廓、缩略图和组件可区分直角、圆弧、斜边', (t) => {
+  const prior = globalThis.Path2D;
+  globalThis.Path2D = Path2D;
+  t.after(() => {
+    globalThis.Path2D = prior;
+  });
+  const p = fresh();
+  p.h[i] = p.h[idx(381, 250)] = p.h[idx(380, 251)] = 1;
+  p.h[idx(381, 251)] = 8;
+  const size = 160,
+    canvas = createCanvas(size * 2, size * 2),
+    ctx = canvas.getContext('2d');
+  const red = (x, y) => ctx.getImageData(x, y, 1, 1).data[0];
+  const X = (x) => (x - 380) * size,
+    Y = (z) => (251 - z) * size;
+  const samples = () => [red(168, 152), red(188, 132), red(230, 90)];
+  for (const [cut, expected] of [
+    [0, [0, 0, 0]],
+    [6, [1, 0, 0]],
+    [2, [1, 1, 0]],
+  ]) {
+    p.notch[i] = cut;
+    ctx.fillStyle = levels[0];
+    ctx.fillRect(0, 0, 320, 320);
+    drawTerrain(ctx, p, island, false, 1, size, X, Y, [380, 381, 250, 251]);
+    assert.deepEqual(
+      samples(),
+      expected.map((h) => (h ? 209 : 243)),
+    );
+    ctx.save();
+    ctx.scale(size, size);
+    ctx.translate(321 - 380, 251 - 310);
+    drawOverview(ctx, island, p, 1);
+    ctx.restore();
+    assert.deepEqual(
+      samples(),
+      expected.map((h) => (h ? 209 : 243)),
+    );
+    const part = capturePart(p, { x: 380, z: 251, w: 2, d: 2 }, '凹口');
+    partThumbnail(canvas, part, 0);
+    assert.deepEqual(
+      samples(),
+      expected.map((h) => (h ? 186 : 215)),
+    );
+    const path = reliefPath(ctx, p, island.shapes, false, size, X, Y, [380, 381, 250, 251]);
+    ctx.clearRect(0, 0, 320, 320);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.stroke(path);
+    assert.equal(!!red(160, 131), !cut);
+    assert.equal(!!red(191, 160), !cut);
+    assert.ok(red(160, 42));
+    if (cut === 2) assert.ok(red(200, 120));
+  }
+});
+
+test('实机阶梯山脊 · 三个斜外角和两个独立内角跨网格批次拼接，不留内部墙面', () => {
+  for (const [x0, z0] of [
+    [380, 249],
+    [391, 252],
+  ]) {
+    for (const [left, right] of [
+      [0, 0],
+      [6, 2],
+      [2, 2],
+    ]) {
+      const cells = [];
+      for (let j = -1; j <= 4; j++)
+        for (let k = -1; k <= 4; k++) {
+          const h = +(j >= 0 && k >= 0 && j < 4 && k < 4 && k <= j + 1);
+          const cut = h && k === j + 1 ? 2 : 0;
+          const notch = j === k && j === 1 ? left : j === k && j === 2 ? right : 0;
+          cells.push([x0 + k, z0 - j, h, cut, notch]);
+        }
+      const mesh = meshFor(cells);
+      const blocks = new Set(cells.map(([x, z]) => mesh.blockId(x, z)));
+      let total = 0,
+        summit = 0,
+        length = 0;
+      for (const block of blocks) {
+        const { top, wall, low } = areas(mesh.meshBlock(block));
+        total += top + low;
+        summit += top;
+        length += wall;
+      }
+      const fill = (cut) => (cut === 6 ? 0.25 - Math.PI / 16 : cut ? 0.125 : 0);
+      const shrink = (cut) => (cut === 6 ? 1 - Math.PI / 4 : cut ? 1 - Math.SQRT1_2 : 0);
+      assert.ok(Math.abs(total - 36) < 1e-5);
+      assert.ok(Math.abs(summit - (13 - 3 / 8 + fill(left) + fill(right))) < 0.002);
+      assert.ok(Math.abs(length - (16 - 3 * shrink(2) - shrink(left) - shrink(right))) < 0.002);
     }
   }
 });
@@ -240,6 +341,29 @@ test('81 种山角组合的顶面与补面拼满整格，崖壁长度与轮廓�
     const perimeter = 4 - cuts.length + straight * Math.SQRT1_2 + (arcs * Math.PI) / 4;
     assert.ok(Math.abs(top - face) < 0.002, '顶面 ' + code);
     assert.ok(Math.abs(top + low - 5) < 1e-5, '补面 ' + code);
+    assert.ok(Math.abs(wall - perimeter) < 0.002, '崖壁 ' + code);
+  }
+});
+
+test('低地四周的 81 种内角组合彼此独立，四面墙和补面没有重叠或空隙', () => {
+  for (let code = 0; code < 81; code++) {
+    const cuts = ridgeCuts(code);
+    const cells = [];
+    for (let x = -2; x <= 2; x++)
+      for (let z = -2; z <= 2; z++) {
+        const h = +(Math.max(Math.abs(x), Math.abs(z)) === 1);
+        const owner = cuts.find((c) => corners[c][0] === x && corners[c][1] === z);
+        const notch = owner && ((cornerDirection(owner) + 1) % 4) + 1 + (isArc(owner) ? 4 : 0);
+        cells.push([380 + x, 244 + z, h, 0, notch]);
+      }
+    const mesh = meshFor(cells);
+    const { top, low, wall } = areas(mesh.meshBlock(mesh.blockId(380, 244)));
+    const arcs = cuts.filter(isArc).length,
+      straight = cuts.length - arcs;
+    const face = 8 + straight / 8 + arcs * (0.25 - Math.PI / 16);
+    const perimeter = 16 - cuts.length + straight * Math.SQRT1_2 + (arcs * Math.PI) / 4;
+    assert.ok(Math.abs(top - face) < 0.002, '顶面 ' + code);
+    assert.ok(Math.abs(top + low - 25) < 1e-5, '补面 ' + code);
     assert.ok(Math.abs(wall - perimeter) < 0.002, '崖壁 ' + code);
   }
 });

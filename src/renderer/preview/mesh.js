@@ -1,4 +1,11 @@
-import { cornerDirection, exposedRidge, isArc, isExposed, ridgeCuts } from '../../core/corners.js';
+import {
+  cornerDirection,
+  exposedRidge,
+  isArc,
+  isExposed,
+  ridgeCuts,
+  notchGeometry,
+} from '../../core/corners.js';
 
 // A quarter circle of radius half a tile. With sixteen segments the sagitta is
 // less than 0.13 px at 100 px per tile. Use the exact endpoints below.
@@ -154,18 +161,31 @@ export function createMesh(cells, key, writable) {
         // tiles, sharing the side midpoints between adjacent quadrants.
         const code =
           h && cell.ridge && exposedRidge(cell.ridge, (dx, dz) => height(x + dx, z + dz) < h);
-        if (code) {
+        const { fill, joined } = notchGeometry(
+          (dx, dz) => height(x + dx, z + dz),
+          (dx, dz) => get(x + dx, z + dz)?.notch,
+        );
+        if (code || fill || joined) {
           const cuts = ridgeCuts(code);
+          const raised = ridgeCuts(fill);
           const center = midpoint(v[0], v[2]);
           const mid = v.map((p, j) => midpoint(p, v[(j + 1) % 4]));
-          const foot = v.map(([a, , b]) => [a, h - 1, b, shade(a, b, h - 1)]);
-          const base = foot.map((p, j) => midpoint(p, foot[(j + 1) % 4]));
+          const terrace = (level) => {
+            const corners = v.map(([a, , b]) => [a, level, b, shade(a, b, level)]);
+            return { corners, edges: corners.map((p, j) => midpoint(p, corners[(j + 1) % 4])) };
+          };
+          const below = code && terrace(h - 1),
+            above = fill && terrace(h + 1);
           for (let j = 0; j < 4; j++) {
             const prev = (j + 3) % 4;
-            const cut = cuts.find((c) => cornerDirection(c) === 4 - j);
+            const lifted = raised.find((c) => cornerDirection(c) === 4 - j);
+            const cut = lifted || cuts.find((c) => cornerDirection(c) === 4 - j);
             if (!cut) quad(center, mid[prev], v[j], mid[j], packed, 0, h, flags);
             else {
-              // Stitch the top, recessed floor and cliff to the same edge.
+              // The same arc encloses a lowered outer or a raised inner
+              // wedge. Reverse the wall when the high side is outside.
+              const { corners: rim, edges: base } = lifted ? above : below;
+              const level = lifted ? h + 1 : h - 1;
               const count = isArc(cut) ? segments : 1;
               const a = mid[prev],
                 b = mid[j];
@@ -186,14 +206,17 @@ export function createMesh(cells, key, writable) {
                 const low =
                   n === count
                     ? base[j]
-                    : [next[0], h - 1, next[2], base[prev][3] + (base[j][3] - base[prev][3]) * t];
+                    : [next[0], level, next[2], base[prev][3] + (base[j][3] - base[prev][3]) * t];
                 triangle(center, last, next, packed, 0, h, flags);
-                triangle(low, bottom, foot[j], 0, 0, h - 1, flags);
-                wall(last, next, h, h - 1, k, 1 + prev + (n - 0.5) / count, flags);
+                triangle(low, bottom, rim[j], 0, 0, level, flags);
+                const side = 1 + (lifted ? (prev + 2) % 4 : prev) + (n - 0.5) / count;
+                if (lifted) wall(low, bottom, level, h, 0, side, flags);
+                else wall(last, next, h, level, k, side, flags);
                 last = next;
                 bottom = low;
               }
             }
+            if (lifted || joined & (1 << (4 - j))) continue;
             const upper = cut ? h - 1 : h;
             for (const side of [prev, j]) {
               const [dx, dz] = dirs[side];

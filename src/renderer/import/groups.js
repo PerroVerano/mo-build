@@ -40,15 +40,30 @@ export function describePoint(p) {
       level + ' · 内侧等高段 ' + p.span + ' 格',
     ];
   if (isTrim(p)) {
-    const label = p.kind === 'bank' ? '河岸' : p.isolated ? '独立山角' : '山角';
+    const label =
+      p.kind === 'bank'
+        ? '河岸'
+        : p.kind === 'notch'
+          ? '山体内角'
+          : p.isolated
+            ? '独立山角'
+            : '山角';
     const shape =
       p.corner === null ? '待核' : p.corner === 0 ? '直角' : p.corner > 4 ? '圆弧' : '斜边';
     const direction = turns[p.turn] + '角';
     const detail = [level];
     if (!p.multiple) detail.push(direction);
-    if (p.sampled) detail.push('地形按支撑点推算');
+    if (p.kind === 'notch') detail.push('从高处点向凹口');
+    if (p.inset)
+      detail.push(p.kind === 'notch' ? '格心缺测，按格内山顶推算' : '格心缺测，按格内山脚推算');
+    else if (p.sampled) detail.push('地形按支撑点推算');
     if (!p.corner) detail.push(p.reason || '保留原貌');
-    return [title((p.multiple ? direction : label) + ' · ' + shape), detail.join(' · ')];
+    return [
+      title(
+        (p.multiple ? direction + (p.kind === 'notch' ? ' · 内角' : '') : label) + ' · ' + shape,
+      ),
+      detail.join(' · '),
+    ];
   }
   if (p.kind === 'missing') return [title('未见标记'), '与重复排布不同，不补种'];
   const type = {
@@ -90,7 +105,7 @@ export function sections(features, comparison) {
     'trim',
     '修边',
     trim,
-    '坐标按地形格显示。同一格的山角可以分别勾选。河岸斜切会在原水面写入河流和切角。直角与待核山角保留原貌。',
+    '山体内角标在朝向凹口的高处格。每个角可单独勾选。河岸斜切会在原水面写入河流和切角。直角与待核山角保留原貌。',
     {
       count,
       filters: [
@@ -101,6 +116,7 @@ export function sections(features, comparison) {
         ['河岸斜切', (p) => p.kind === 'bank'],
         ['保留直角', (p) => p.corner === 0],
         ['待核山角', (p) => p.corner === null],
+        ['山体内角', (p) => p.kind === 'notch'],
       ],
     },
   );

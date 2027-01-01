@@ -10,6 +10,8 @@ import {
   floorKind,
   heightAt,
   visibleCorner,
+  visibleNotch,
+  notchRelief,
   definitions,
 } from './construction.js';
 
@@ -75,11 +77,14 @@ function supportProblem(island, page, ref, x, z, w, d, allowed, covered, plant =
       h ??= level;
       if (level !== h) return '先把地板格下方的地形调到同一高度';
       // A half-grid footprint only loses support in the trimmed quadrant.
-      for (const cut of ridgeCuts(visibleCorner(page, shapes, ref, i, true))) {
+      const overlapsCorner = (cut) => {
         const [dx, dz] = corners[cut];
-        if ((dx < 0 ? x < a : x + w > a) && (dz < 0 ? z < b + 1 : z + d > b + 1))
-          return '地板格下方缺角。先用「修边」还原山体直角';
-      }
+        return (dx < 0 ? x < a : x + w > a) && (dz < 0 ? z < b + 1 : z + d > b + 1);
+      };
+      if (ridgeCuts(visibleCorner(page, shapes, ref, i, true)).some(overlapsCorner))
+        return '地板格下方缺角。先用「修边」还原山体直角';
+      if (ridgeCuts(notchRelief(page, shapes, ref, i).fill).some(overlapsCorner))
+        return '山体内角占用了这格。先用「修边」还原内角';
       if (plant && shapes[3 * i] !== 3) return '只能种在内陆草地或带嫩芽的土路上';
     }
   return '';
@@ -231,7 +236,15 @@ export function inspectPlan(island, page, ref, { onFall, formatLocation = locati
   const wet = (i) => shapes[3 * i] === 3 && page.ground[i] === 3 && !fixed(i);
   for (let i = 0; i < N; i++) {
     const h = heightAt(page, shapes, ref, i);
-    if (!page.h[i] && !page.ridge[i] && !page.ground[i] && !page.stamp[i] && h <= maxRise) continue;
+    if (
+      !page.h[i] &&
+      !page.ridge[i] &&
+      !page.notch[i] &&
+      !page.ground[i] &&
+      !page.stamp[i] &&
+      h <= maxRise
+    )
+      continue;
     if (fixed(i)) continue;
     const water = page.ground[i] === 3;
     if (shapes[3 * i] !== 3) {
@@ -239,11 +252,20 @@ export function inspectPlan(island, page, ref, { onFall, formatLocation = locati
     } else {
       // Keep reference terrain and explicit flat land. Different keys prevent
       // swapping one old violation for another while still allowing repairs.
-      if ((water || page.h[i] || page.ridge[i]) && nearShore(shapes, i)) {
+      if ((water || page.h[i] || page.ridge[i] || page.notch[i]) && nearShore(shapes, i)) {
         if (water) report('shore', i, shoreProblem, 'water');
         const delta = h - (ref ? shapes[3 * i + 2] : 0);
         if (delta) report('shore', i, shoreProblem, delta > 0 ? 'raise' : 'lower', Math.abs(delta));
         if (page.ridge[i]) report('shore', i, shoreProblem, 'ridge');
+        if (page.notch[i]) report('shore', i, shoreProblem, 'notch');
+      }
+      for (const cut of ridgeCuts(visibleNotch(page, shapes, ref, i))) {
+        const [dx, dz] = corners[cut];
+        const square = [i, i + dx, i - dz * W, i + dx - dz * W];
+        if (square.some(locked))
+          report('trim', i, '山体内角碰到固定用地或内陆边界', 'notch/' + cut);
+        else if (square.some(wet))
+          report('trim', i, '山体内角与河流重叠，先还原内角或填河', 'notch/' + cut);
       }
       if (h > maxRise) {
         const min = requiredBase(h),

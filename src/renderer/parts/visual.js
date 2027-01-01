@@ -1,8 +1,8 @@
 import { drawHabitat } from './habitat-plan.js';
 import { palette } from '../../core/island.js';
 import { dimensions, surfaces } from '../../core/construction.js';
-import { exposedRidge, exposedRoad, isExposed } from '../../core/corners.js';
-import { ridgePath, trimFace } from '../map/trim.js';
+import { exposedRidge, exposedRoad, isExposed, notchGeometry } from '../../core/corners.js';
+import { ridgePath, ridgeWedges, trimFace } from '../map/trim.js';
 import { inFront, polygon } from '../overlay.js';
 
 const relief = [
@@ -30,11 +30,11 @@ export function partThumbnail(canvas, part, padding = 6) {
   );
   c.scale(scale, scale);
   const expand = 0.6 / scale;
-  function neighbours(i, width, depth, open) {
+  function neighbours(i, width, depth, read, outside = true) {
     return (dx, dz) => {
       const x = (i % width) + dx,
         y = Math.floor(i / width) - dz;
-      return x < 0 || x >= width || y < 0 || y >= depth || open(x + y * width);
+      return x < 0 || x >= width || y < 0 || y >= depth ? outside : read(x + y * width);
     };
   }
   function tile(x, y, corner = 0, under, hill = false) {
@@ -51,6 +51,7 @@ export function partThumbnail(canvas, part, padding = 6) {
     } else trimFace(c, corner, false, x, y);
     c.fill();
   }
+  const notches = part.notch.some(Boolean);
   for (let i = 0; i < w * d; i++) {
     const h = terrain[i * 3] % 8,
       ridge = terrain[i * 3 + 1];
@@ -63,6 +64,16 @@ export function partThumbnail(canvas, part, padding = 6) {
       );
     c.fillStyle = relief[h];
     tile(i % w, Math.floor(i / w), corner, relief[h - 1], true);
+    if (notches) {
+      const { fill } = notchGeometry(
+        neighbours(i, w, d, (j) => terrain[j * 3] % 8, -1),
+        neighbours(i, w, d, (j) => part.notch[j], 0),
+      );
+      if (fill) {
+        c.fillStyle = relief[h + 1];
+        ridgeWedges(c, fill, i % w, Math.floor(i / w), 1);
+      }
+    }
   }
   for (let i = 0; i < floor.length; i += 5) {
     const k = floor[i],

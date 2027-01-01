@@ -8,11 +8,13 @@ import {
   referenceRoads,
   referenceTerrain,
   visibleCorner,
+  notchRelief,
 } from '../../core/construction.js';
 import { clamp } from './index.js';
-import { ridgePath } from './trim.js';
+import { ridgePath, ridgeWedges } from './trim.js';
 
 export function drawOverview(bg, island, page, layer = 0, original = false) {
+  const notches = page.notch.some(Boolean);
   bg.fillStyle = '#244e65';
   bg.fillRect(0, 0, W, H);
   for (let i = 0; i < W * H; i++) {
@@ -37,6 +39,13 @@ export function drawOverview(bg, island, page, layer = 0, original = false) {
       bg.fillStyle = levels[h];
       bg.fill();
     } else bg.fillRect(x, y, 1, 1);
+    if (notches) {
+      const { fill } = notchRelief(page, island.shapes, original, i);
+      if (fill) {
+        bg.fillStyle = levels[h + 1];
+        ridgeWedges(bg, fill, x, y, 1);
+      }
+    }
   }
   if (!layer) {
     for (let i = 0; i < W * H; i++) {

@@ -30,6 +30,7 @@ import {
   referenceTerrain,
   referenceFloor,
   visibleCorner,
+  notchRelief,
   floorKind,
   roadCorner,
   touchesFloor,
@@ -101,6 +102,7 @@ export function createMap(island, state, $, forecast, drawLoads) {
       stamp = 0;
     if (!lock && ti >= 0) {
       if (clipped(terrain, 0, visibleCorner(page, shapes, ref, ti, true), ridgeCutAway)) level--;
+      if (clipped(terrain, 0, notchRelief(page, shapes, ref, ti).fill, ridgeCutAway)) level++;
       if (
         page.ground[ti] === 3 &&
         !clipped(terrain, 0, visibleCorner(page, shapes, ref, ti, false))

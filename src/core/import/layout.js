@@ -7,6 +7,7 @@ import {
   occupiedCells,
   validItems,
   visibleCorner,
+  visibleNotch,
   referenceRoads,
 } from '../construction.js';
 import { addLayer, appendStep, initialStack, newStack } from '../layers.js';
@@ -49,10 +50,23 @@ function trimProblem(island, plan, occupied, p) {
   )
     return '没有可导入的修边';
   if (nearShore(island.shapes, i)) return shoreProblem;
-  if (plan.ground[i] || (water && plan.ridge[i])) return '同格已有其他标记';
+  if (plan.ground[i] || (water && (plan.ridge[i] || plan.notch[i]))) return '同格已有其他标记';
   if (!water) {
-    if (ridgeCuts(plan.ridge[i]).some((c) => cornerDirection(c) === turn))
+    if (ridgeCuts(plan[p.kind][i]).some((c) => cornerDirection(c) === turn))
       return '这个山角已有修边';
+    if (p.kind === 'notch') {
+      const [dx, dz] = corners[turn];
+      for (const [a, b] of [
+        [x + dx, z],
+        [x, z + dz],
+        [x + dx, z + dz],
+      ]) {
+        if (!land(island, a, b) || nearShore(island.shapes, idx(a, b)))
+          return '山体内角碰到固定用地或内陆边界';
+        if (plan.ground[idx(a, b)] === 3) return '山体内角与河流重叠';
+      }
+      if (occupied.has(idx(x + dx, z + dz))) return '山体内角占地已有物品';
+    }
     return ridgeGroundProblem(island, p);
   }
   if (
@@ -137,7 +151,7 @@ function planting(island, plan, taken, loads, p, symbol) {
 }
 
 const groups = [
-  ['导入山角', (p) => p.kind === 'ridge'],
+  ['导入山角', (p) => p.kind === 'ridge' || p.kind === 'notch'],
   ['导入河岸', (p) => p.kind === 'bank'],
   ['导入桥位', (p) => p.kind === 'bridge'],
   ['导入树木', isTree],
@@ -181,11 +195,16 @@ export function assessImport(island, houses, entries, selection, record = false)
         problem = trimProblem(island, plan, occupied, p);
         if (!problem && symbol === 'mark') {
           const i = idx(p.x, p.z);
-          if (p.kind === 'ridge') {
-            const previous = plan.ridge[i];
-            plan.ridge[i] = setRidgeCorner(previous, p.turn, p.corner);
-            if (!ridgeCuts(visibleCorner(plan, island.shapes, true, i, true)).includes(p.corner)) {
-              plan.ridge[i] = previous;
+          if (p.kind !== 'bank') {
+            const field = plan[p.kind];
+            const previous = field[i];
+            field[i] = setRidgeCorner(previous, p.turn, p.corner);
+            const visible =
+              p.kind === 'notch'
+                ? visibleNotch(plan, island.shapes, true, i)
+                : visibleCorner(plan, island.shapes, true, i, true);
+            if (!ridgeCuts(visible).includes(p.corner)) {
+              field[i] = previous;
               problem = '切角方向未露出';
             }
           } else {

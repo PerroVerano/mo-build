@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 import { terrainSnapshot } from '../scripts/terrain.js';
 import { createIsland, fresh, idx } from '../src/core/island.js';
 import { ridgeCuts, ridgeCode, cornerDirection, rotateCut } from '../src/core/corners.js';
-import { editCell, roadCorner, visibleCorner } from '../src/core/construction.js';
+import {
+  editCell,
+  roadCorner,
+  visibleCorner,
+  notchRelief,
+  visibleNotch,
+} from '../src/core/construction.js';
 import {
   capturePart,
   transformPart,
@@ -250,12 +256,20 @@ test('三态修边示例 · 三种建设模式覆盖每个方向，逐步回放�
       const values = guide.steps.filter((s) => s.kind === kind).map((s) => s.value);
       assert.deepEqual([...new Set(values)].sort(), [1, 2, 3, 4, 5, 6, 7, 8]);
     }
+    assert.deepEqual(
+      guide.steps
+        .filter((s) => s.kind === 'notch')
+        .map((s) => s.value)
+        .sort(),
+      [2, 6],
+    );
     for (const [n, step] of guide.steps.entries()) {
       const frame = buildFrame(guide, n + 1);
       assert.deepEqual(inspectPlan(guide.island, frame, guide.ref), [], mode + ' ' + step.title);
       if (n === guide.steps.length - 1) {
         assert.deepEqual(frame.cut, b.plan.cut);
         assert.deepEqual(frame.ridge, b.plan.ridge);
+        assert.deepEqual(frame.notch, b.plan.notch);
       }
     }
   }
@@ -287,6 +301,168 @@ test('单格山体四角独立，临时补邻格只遮住相接的角', () => {
   assert.deepEqual(read(), [8]);
   p.h[at(1)] = 0;
   assert.deepEqual(read(), [2, 3, 8]);
+});
+
+// Player's 4×4 staircase. A2, B3, C4 are convex. B2 and C3 control the
+// two intervening notches, with the added triangles in A3 and B4.
+function staircase() {
+  const p = fresh();
+  for (const [row, width] of [2, 3, 4, 4].entries())
+    for (let x = 0; x < width; x++) p.h[at(x, -row)] = 1;
+  for (const j of [at(1), at(2, -1), at(3, -2)]) {
+    trim(p, 'mountain', j, 2);
+    trim(p, 'mountain', j, 2);
+  }
+  return p;
+}
+
+test('连续山边的凹口由高处格选中，两端外角和两个内角独立循环', () => {
+  const p = staircase();
+  const b2 = at(1, -1),
+    c3 = at(2, -2),
+    a3 = at(2),
+    b4 = at(3, -1);
+  const snapshot = structuredClone(p);
+  const read = (j) => notchRelief(p, shapes, false, j).fill;
+  assert.equal(trim(p, 'mountain', b2, 2), undefined);
+  assert.equal(p.notch[b2], 6);
+  assert.deepEqual([read(a3), read(b4)], [8, 0]);
+  trim(p, 'mountain', c3, 2);
+  trim(p, 'mountain', c3, 2);
+  assert.deepEqual([read(a3), read(b4)], [8, 4]);
+  assert.deepEqual(p.ridge, snapshot.ridge);
+  assert.deepEqual(p.h, snapshot.h);
+  assert.match(trim(p, 'mountain', a3, 4), /升高/);
+  trim(p, 'mountain', b2, 2);
+  assert.deepEqual([read(a3), read(b4)], [4, 4]);
+  p.h[a3] = 1;
+  assert.equal(read(a3), 0);
+  assert.ok(trim(p, 'mountain', b2, 2));
+  p.h[a3] = 8;
+  assert.equal(read(a3), 4);
+  p.h[a3] = 0;
+  p.h[at(1)] = 0;
+  assert.equal(read(a3), 0);
+  p.h[at(1)] = 1;
+  trim(p, 'mountain', b2, 2);
+  trim(p, 'mountain', c3, 2);
+  assert.deepEqual(p, snapshot);
+});
+
+test('一格可以控制四个内角，外角隐藏后不会自动补成内角', () => {
+  const p = fresh();
+  p.h[i] = 1;
+  trim(p, 'mountain', i, 1);
+  for (const j of [at(1), at(-1), at(0, 1), at(0, -1)]) p.h[j] = 1;
+  const read = () => ridgeCuts(visibleNotch(p, shapes, false, i));
+  assert.deepEqual(read(), []);
+  for (let d = 1; d <= 4; d++) trim(p, 'mountain', i, d);
+  trim(p, 'mountain', i, 2);
+  assert.deepEqual(read(), [5, 2, 7, 8]);
+  assert.deepEqual(inspectPlan(island, p, false), []);
+  p.h[at(-1)] = p.h[at(0, 1)] = 0;
+  assert.deepEqual(read(), [7]);
+  assert.equal(visibleCorner(p, shapes, false, i, true), 5);
+  editCell(p, structuredClone(p), i, { mode: 'mountain', action: 'clear' }, shapes, false);
+  assert.equal(p.notch[i], 0);
+});
+
+test('内角随图层回看、项目重开、Agent 选区和分步建设保留在高处格', () => {
+  const doc = createProject(island),
+    b = doc.boards[0];
+  b.plan = staircase();
+  b.stack = initialStack(b.plan, '外角');
+  const j = at(1, -1);
+  for (let k = 0; k < 2; k++) {
+    const next = structuredClone(b.plan);
+    trim(next, 'mountain', j, 2);
+    b.stack = appendStep(b.stack, b.plan, next, 'mountain', '修内角');
+    b.plan = next;
+  }
+  const saved = readProject(writeProject(doc), shapes).boards[0];
+  assert.deepEqual(saved, b);
+  assert.equal(planWithout(island, saved, new Set([3])).notch[j], 6);
+  const api = createAgent(island),
+    state = { page: 'main', plan: b.plan, ref: false };
+  const task = api.context(state, [382, 250, 1, 1]);
+  assert.deepEqual(task.state.notch, [[381, 249, 1, 1, 2]]);
+  const apply = (op) => api.check(state, { ...task.reply, ops: [op] }, task.reply.scope).plan;
+  const low = [382, 250, 1, 1];
+  const raised = apply({ rect: low, height: 1 });
+  assert.deepEqual(raised.notch, b.plan.notch);
+  assert.equal(visibleNotch(raised, shapes, false, j), 0);
+  assert.equal(visibleNotch(b.plan, shapes, false, j), 2);
+  assert.throws(() => apply({ rect: low, ground: 'water' }), /内角/);
+  assert.throws(() => apply({ rect: [381, 249, 1, 1], height: 0 }), /范围/);
+  const stale = structuredClone(state);
+  stale.plan.notch[j] = 6;
+  assert.throws(
+    () => api.check(stale, { ...task.reply, ops: [{ rect: low, height: 1 }] }),
+    /不一致/,
+  );
+  for (const mode of ['learn', 'efficient', 'area']) {
+    const guide = boardGuide(doc, b, ref, false, undefined, mode);
+    assert.deepEqual(guide.issues, []);
+    const inner = guide.steps.find((s) => s.kind === 'notch');
+    assert.match(inner.title, /内角/);
+    assert.deepEqual(inner.cells, [j]);
+    assert.deepEqual(buildFrame(guide, guide.steps.length).notch, b.plan.notch);
+  }
+});
+
+test('内角组件旋转、移位、覆盖、拆开和移除，恢复每个高处格的原貌', () => {
+  const p = staircase();
+  trim(p, 'mountain', at(1, -1), 2);
+  const part = readPart(writePart(capturePart(p, { x: 380, z: 250, w: 4, d: 4 }, '两处凹口')));
+  assert.equal(part.notch[5], 6);
+  const turned = transformPart(part, 1);
+  assert.equal(turned.notch[6], 7);
+  assert.deepEqual(transformPart(turned, 3), part);
+  const base = staircase();
+  trim(base, 'mountain', at(2, -2), 2);
+  const { plan, instance } = placePart(island, base, part, { x: 380, z: 250, cover: true });
+  assert.equal(plan.notch[at(1, -1)], 6);
+  const moved = placePart(island, plan, part, {
+    x: 381,
+    z: 250,
+    turn: 1,
+    move: instance.id,
+    cover: true,
+  });
+  assert.equal(detachPart(moved.plan, instance.id).notch[at(3, -1)], 7);
+  assert.deepEqual(removePart(island, moved.plan, instance.id, false), base);
+});
+
+test('组件边缘的内角不能伸入受保护的对角格，缺少支撑时保持隐藏', () => {
+  const p = staircase();
+  trim(p, 'mountain', at(1, -1), 2);
+  const part = capturePart(p, { x: 381, z: 249, w: 1, d: 1 }, '高地');
+  const place = (base, allowed) =>
+    placePart(island, base, part, { x: 381, z: 249, cover: true, allowed });
+  const low = at(2);
+  const empty = place(fresh()).plan;
+  assert.equal(notchRelief(empty, shapes, false, low).fill, 0);
+  assert.equal(notchRelief(place(staircase()).plan, shapes, false, low).fill, 8);
+  const base = staircase();
+  base.h[low] = 8;
+  const protectedPart = capturePart(base, { x: 382, z: 250, w: 1, d: 1 }, '低地');
+  const grouped = placePart(island, base, protectedPart, { x: 382, z: 250, cover: true }).plan;
+  assert.throws(() => place(grouped), /低地|其他组件/);
+  assert.throws(() => place(base, (x) => x < 382), /范围/);
+  assert.equal(notchRelief(grouped, shapes, false, low).fill, 0);
+});
+
+test('凹口只影响低地对应的四分之一格，不能伸入河流、固定地或物品', () => {
+  const p = staircase();
+  trim(p, 'mountain', at(1, -1), 2);
+  const item = { id: 'custom', w: 0.5, d: 0.5, x: 381.5, z: 250.5, turn: 0 };
+  assert.match(itemProblem(island, p, false, item), /内角/);
+  assert.equal(itemProblem(island, p, false, { ...item, x: 382 }), '');
+  p.ground[at(2)] = 3;
+  assert.ok(inspectPlan(island, p, false).some((q) => q.code === 'trim'));
+  p.ground[at(2)] = 0;
+  const locked = { ...island, fixedAt: (x, z) => +(x === 382 && z === 250) };
+  assert.ok(inspectPlan(locked, p, false).some((q) => q.code === 'trim'));
 });
 
 test('地板必须共边，横竖单排的两端都能选圆弧方向，只有两边延伸的外角能切斜边', () => {

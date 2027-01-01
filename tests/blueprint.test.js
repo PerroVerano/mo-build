@@ -109,6 +109,7 @@ test('拒绝无效模式、图层和物品占地', () => {
     ['coveredRoad', 1],
     ['coveredRoad', 10],
     ['ridge', 81],
+    ['notch', 81],
     ['under', 1],
     ['cut', 3],
   ]) {

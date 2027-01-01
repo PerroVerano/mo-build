@@ -23,7 +23,7 @@ export function trimFace(c, k, removed = false, left = 0, top = 0, s = 1) {
 
 // Walk clockwise, one quadrant at a time. The clipped edge and the two
 // straight half-edges have the same endpoints at the side midpoints.
-export function ridgePath(path, code, left, top, s, sides) {
+export function ridgePath(path, code, left, top, s, sides, joined = 0) {
   const r = s / 2,
     cx = left + r,
     cy = top + r;
@@ -36,7 +36,10 @@ export function ridgePath(path, code, left, top, s, sides) {
     const a = j % 2 ? x : cx,
       b = j % 2 ? cy : y;
     const cut = cuts.find((c) => cornerDirection(c) === j + 1);
-    if (cut) {
+    if (joined & (1 << (j + 1))) {
+      // An adjoining inner cut replaces the cliff on this half-edge.
+      path.moveTo(a, b);
+    } else if (cut) {
       if (isArc(cut)) path.arcTo(x, y, a, b, r);
       else path.lineTo(a, b);
     } else {
@@ -47,4 +50,21 @@ export function ridgePath(path, code, left, top, s, sides) {
     }
   }
   if (!sides) path.closePath();
+}
+
+// Use the same half-tile boundary to lower an outer corner or to raise
+// the wedge across an inner corner. The centre of the tile stays put.
+export function ridgeWedges(c, code, left, top, s, stroke = false) {
+  for (const cut of ridgeCuts(code)) {
+    const [dx, dz] = corners[cut];
+    const x = left + (dx > 0 ? s / 2 : 0),
+      y = top + (dz < 0 ? s / 2 : 0);
+    trimFace(c, cut, true, x, y, s / 2);
+    c.fill();
+    if (stroke) {
+      c.beginPath();
+      trimEdge(c, cut, x, y, s / 2);
+      c.stroke();
+    }
+  }
 }

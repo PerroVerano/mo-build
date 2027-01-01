@@ -29,6 +29,39 @@ export function setRidgeCorner(code, direction, next) {
   return ridgeCode(cuts);
 }
 
+// The selected corner belongs to the high square diagonally opposite the
+// notch. A one-level ledge must turn along both of its neighbouring squares.
+export function isNotch(corner, h, height) {
+  if (!corner || !h) return false;
+  const [dx, dz] = corners[corner];
+  return height(dx, 0) === h && height(0, dz) === h && height(dx, dz) === h - 1;
+}
+
+const directionOf = (x, z) => (z > 0 ? (x > 0 ? 2 : 1) : x > 0 ? 3 : 4);
+
+// Project high-square edits into the other three quadrants at a vertex.
+// The low square gains a wedge. Each shoulder loses one half of a cliff
+// edge. All reads stay within the surrounding 3×3, including at mesh seams.
+export function notchGeometry(height, notch) {
+  let fill = 0,
+    joined = 0;
+  for (let x = -1; x <= 1; x++)
+    for (let z = -1; z <= 1; z++) {
+      if (!x && !z) continue;
+      const code = notch(x, z);
+      if (!code) continue;
+      for (const cut of ridgeCuts(code)) {
+        const [dx, dz] = corners[cut];
+        if ((x && x !== -dx) || (z && z !== -dz)) continue;
+        if (!isNotch(cut, height(x, z), (u, v) => height(x + u, z + v))) continue;
+        const d = directionOf(x || dx, z || dz);
+        if (x && z) fill = setRidgeCorner(fill, d, isArc(cut) ? d + 4 : d);
+        else joined |= 1 << d;
+      }
+    }
+  return { fill, joined };
+}
+
 // Open sides are supplied by the plan, a component or the frozen 3D surface.
 export function isExposed(corner, open) {
   if (!corner) return false;

@@ -121,6 +121,7 @@ export function fresh() {
     stamp: new Uint8Array(N),
     cut: new Uint8Array(N),
     ridge: new Uint8Array(N),
+    notch: new Uint8Array(N),
     under: new Uint8Array(N),
     items: [],
     instances: [],

@@ -156,7 +156,7 @@ export function terrainHit(ray, sample) {
     if (crossX) tx += sx;
     if (crossZ) tz += sz;
     if (th <= t + 1e-9) th += sh;
-    t = Math.min(tx, tz, th, cell?.ridge ? t + 0.06 : Infinity);
+    t = Math.min(tx, tz, th, cell?.ridge || cell?.fill ? t + 0.06 : Infinity);
   }
   return null;
 }

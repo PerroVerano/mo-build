@@ -25,6 +25,7 @@ export function habitatSites(island, plan, part, center, allowed, ref) {
             !allowed(x + u, z - v) ||
             occupied.has(i) ||
             plan.ridge[i] ||
+            plan.notch[i] ||
             level !== heightAt(plan, island.shapes, ref, i)
           )
             continue next;

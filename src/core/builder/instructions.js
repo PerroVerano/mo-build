@@ -46,17 +46,18 @@ function instruction(kind, v) {
         '用「升高一层」，从' + level(v - 1) + '垫到' + level(v) + '。整段同高后再往上建。',
       ];
     case 'ridge':
+    case 'notch':
     case 'roadCut': {
-      const hill = kind === 'ridge';
+      const hill = kind !== 'roadCut';
       const tool = hill ? '山体' : '路面';
       const corner = corners[cornerDirection(v)];
       const shape = isArc(v) ? '圆弧' : '斜边';
       return [
         hill ? '整理山体' : '铺路与印花',
-        tool + '修边 · ' + corner + shape,
+        tool + (kind === 'notch' ? '内角' : '修边') + ' · ' + corner + shape,
         '用' +
           tool +
-          '「修边」点每个标记格的' +
+          (kind === 'notch' ? '「修边」在高处标记格上，点朝向凹口的' : '「修边」点每个标记格的') +
           corner +
           '角。从直角开始，点' +
           (isArc(v) ? '一次' : '两次') +

@@ -79,6 +79,7 @@ export function attachPaint(editor, view, controls) {
       old?.h[0] === q?.h[0] &&
       old?.cut === q?.cut &&
       old?.ridge === q?.ridge &&
+      old?.notch === q?.notch &&
       old?.kind === q?.kind
     )
       return;
@@ -251,7 +252,7 @@ export function attachPaint(editor, view, controls) {
       }
     } else if (j.problem) flash(j.problem);
     else if (j.obstructed) flash('先移开或收回这里的物品');
-    else if (state.action === 'trim') flash('只能修剪向外凸出的角');
+    else if (state.action === 'trim') flash('请点可以修剪的边角');
     showPin();
     draw();
   }

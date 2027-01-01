@@ -18,7 +18,7 @@ function paving(x,z) {
   return 0;
 }
 
-function blocks(pillar){
+function blocks(pillar,notch){
   const base=blockFile().subarray(0,40);
   const out=[];
   for(let x=392;x<=452;x+=4) for(let z=192;z<=244;z+=4) {
@@ -26,7 +26,11 @@ function blocks(pillar){
     const samples=fn=>Array.from({length:25},(_,i)=>fn(x+i%5,z+Math.floor(i/5)-1));
     const flags=samples((u,v)=>radius(u,v)>0.97?3:Number(river(u,v)));
     const pattern=Array.from({length:16},(_,i)=>paving(x+i%4,z+Math.floor(i/4)));
-    const levels=samples((u,v)=>pillar && u===409 && v===218 ? 3 : height(u,v));
+    const levels=samples((u,v)=>{
+      if(pillar && u===409 && v===218) return 3;
+      if(notch && u>=404 && u<=405 && v>=216 && v<=217 && (u===404 || v===216)) return 3;
+      return height(u,v);
+    });
     const block=Buffer.from([10,4,8,x/4,16,z/4,50,25,...levels,58,25,...flags,66,16,...pattern]);
     out.push(Buffer.from([10,block.length]),block);
   }
@@ -34,7 +38,7 @@ function blocks(pillar){
   data.writeUInt32LE(data.length-40,36);
   return data;
 }
-function garden(side,pillar) {
+function garden(side,pillar,notch) {
   const tiles=[];
   function quad(points,level=2,area=3) {
     tiles.push(tileBytes(points.map(([x,z])=>[(x-415.5)*0.6,level*0.6,(z-207.5)*0.6]),area));
@@ -49,6 +53,13 @@ function garden(side,pillar) {
     const inner=diamond((round ? 14 : 11)+side),outer=diamond(20);
     for(let j=0;j<4;j++)
       quad(local([inner.at(j-1),inner[j],outer[j],outer.at(j-1)]));
+  }
+  if(notch) {
+    // Look south-west from the low tile (405,217) toward the high owner.
+    const point=(t,s)=>[404.5-(t+s)/12,217.5-(t-s)/12];
+    const strip=(a,b,h)=>quad([point(a,-5),point(a,5),point(b,5),point(b,-5)],h);
+    strip(0,-5,2);
+    if(!side || notch!=='partial') strip(5+side,11,3);
   }
   for(const [l,t] of plots) for(let u=0;u<4;u++) for(let v=0;v<4;v++) {
     if((u+v)%2===0 || (l===400 && t===208 && u===0 && v===3))
@@ -66,11 +77,11 @@ function garden(side,pillar) {
   }
   return navSurface(side,tiles);
 }
-export function gardenFiles({pillar}={}) {
+export function gardenFiles({pillar,notch}={}) {
   const files=gameFiles();
   const path=ext=>Object.keys(files).find(key=>key.endsWith(ext));
-  files[path('.nav')]=Buffer.concat([navFile().subarray(0,20),garden(0,pillar),garden(1,pillar)]);
-  files[path('.cache')]=blocks(pillar);
+  files[path('.nav')]=Buffer.concat([navFile().subarray(0,20),garden(0,pillar,notch),garden(1,pillar,notch)]);
+  files[path('.cache')]=blocks(pillar,notch);
   files[path('Beach.bin')]=gridFile(1,[[421,200]]);
   files[path('Farmland.bin')]=gridFile(5,[[404,219],[405,219],[406,219]]);
   files['BlockTerrainInfo/Uid_100/2_10000030_RiverBank.bin']=gridFile(100,[[437,211],[442,211]]);

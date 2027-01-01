@@ -1,4 +1,4 @@
-import { cornerDirection, ridgeCuts, setRidgeCorner } from '../corners.js';
+import { corners, cornerDirection, ridgeCuts, setRidgeCorner } from '../corners.js';
 import { createIsland, fresh, H, W, N, heightMarker } from '../island.js';
 import { contains, partOf, stampPart } from '../components.js';
 import {
@@ -8,6 +8,7 @@ import {
   referenceRoads,
   roadCorner,
   visibleCorner,
+  visibleNotch,
 } from '../construction.js';
 import { floorFits } from '../grid.js';
 import { inspectPlan, isPlant, onLand, requiredBase } from '../rules.js';
@@ -135,7 +136,7 @@ function planGuide(mode, island, plan, ref, baseline, box, local = false, initia
     if (!editable(x, z)) continue;
     const h = level(i),
       water = plan.ground[i] === 3;
-    if (plan.h[i] || plan.ridge[i] || water) {
+    if (plan.h[i] || plan.ridge[i] || plan.notch[i] || water) {
       footprintCell(i);
       if (plan.h[i]) {
         const from = start(i);
@@ -153,6 +154,13 @@ function planGuide(mode, island, plan, ref, baseline, box, local = false, initia
         for (const step of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) check(i + step);
       const ridge = visibleCorner(plan, shapes, ref, i, true);
       for (const cut of ridgeCuts(ridge)) add('ridge', i, cut);
+      for (const cut of ridgeCuts(visibleNotch(plan, shapes, ref, i))) {
+        const [dx, dz] = corners[cut];
+        check(i + dx);
+        check(i - dz * W);
+        footprintCell(i + dx - dz * W);
+        add('notch', i, cut);
+      }
       if (water) {
         count.water++;
         add('water', i, h);
@@ -256,7 +264,8 @@ export function buildFrame(guide, completed) {
           frame.h[i] = value || 8;
           break;
         case 'ridge':
-          frame.ridge[i] = setRidgeCorner(frame.ridge[i], cornerDirection(value), value);
+        case 'notch':
+          frame[kind][i] = setRidgeCorner(frame[kind][i], cornerDirection(value), value);
           break;
         case 'stamp':
         case 'cut':

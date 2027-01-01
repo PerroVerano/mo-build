@@ -310,7 +310,7 @@ export function attachMapInput(editor, { canvas, changeTool, zoom }) {
       } else if (d.stroke.problem) flash(d.stroke.problem);
       else if (d.stroke.obstructed) flash('先移开或收回这里的物品');
       else if (fixedAt(p.x, p.z)) flash('固定用地已锁定');
-      else if (state.action === 'trim') flash('只能修剪向外凸出的角');
+      else if (state.action === 'trim') flash('请点可以修剪的边角');
       else if (!writable(p.x, p.z)) flash('超出绘制范围');
     } else if (d.type === 3) editLabel(p);
     else if (d.type === 4) state.measure[1] = p;

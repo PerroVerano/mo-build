@@ -29,7 +29,17 @@ function symbol(ctx, p, x, y, size, key, active) {
   const ink = colors[key];
   const r = clamp(size * 0.38, 3, 10);
   ctx.beginPath();
-  if (p.multiple && size > 5) {
+  if (p.kind === 'notch' && size > 5) {
+    const [dx, dz] = corners[p.turn];
+    ctx.moveTo(x - dx * r, y - dz * r);
+    ctx.lineTo(x - dx * r * 0.35, y - dz * r);
+    ctx.lineTo(x - dx * r * 0.35, y - dz * r * 0.2);
+    ctx.lineTo(x + dx * r * 0.2, y + dz * r * 0.35);
+    ctx.lineTo(x + dx * r, y + dz * r * 0.35);
+    ctx.lineTo(x + dx * r, y + dz * r);
+    ctx.lineTo(x - dx * r, y + dz * r);
+    ctx.closePath();
+  } else if (p.multiple && size > 5) {
     if (p.corner) trimFace(ctx, p.corner, false, x - size / 2, y - size / 2, size);
     else ctx.rect(x - size / 2, y - size / 2, size, size);
   } else if (p.kind === 'ridge' && p.corner && size > 9)

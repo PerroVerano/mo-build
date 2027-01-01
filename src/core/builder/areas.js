@@ -107,9 +107,9 @@ export function areaSchedule({ ref, island, plan }, areas) {
   function cell(i, kind, value) {
     if (kind === 'lower' || kind === 'raise') return earth(i, kind, value);
     let area = home[i];
-    if (kind === 'ridge') {
+    if (kind === 'ridge' || kind === 'notch') {
       area = Math.max(area, heights[i]);
-      for (const d of sides) area = Math.max(area, heights[i + d] || 0);
+      for (const d of kind === 'notch' ? around : sides) area = Math.max(area, heights[i + d] || 0);
       return (terrain[i] = area);
     }
     if (kind === 'cut') {

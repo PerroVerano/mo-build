@@ -30,7 +30,7 @@ import {
   touchesFloor,
   prints,
 } from '../../core/construction.js';
-import { exposedRidge, ridgeCutAway } from '../../core/corners.js';
+import { exposedRidge, ridgeCutAway, notchGeometry } from '../../core/corners.js';
 import { drawPartFrame } from '../parts/visual.js';
 import { boxOf } from '../../core/components.js';
 import { drawTableTarget } from '../items/target.js';
@@ -143,6 +143,7 @@ export function attachPreview(editor, graphics = initGL) {
       stamp: lock ? 0 : page.stamp[i],
       cut: lock ? 0 : page.cut[i],
       ridge: lock ? 0 : page.ridge[i],
+      notch: lock ? 0 : page.notch[i],
       under: lock ? 0 : page.under[i],
     };
   }
@@ -516,13 +517,20 @@ export function attachPreview(editor, graphics = initGL) {
     function sample(x, z, read = get) {
       const p = cellAt(x, z);
       const q = read(p.x, p.z);
-      if (!q?.ridge) return q;
+      if (!q) return q;
       // Match the mesh's exposed edge and the ground below it. Looking up
       // neighbours on the same frozen surface keeps a whole drag stable.
       const h = q.h[0];
-      const code = exposedRidge(q.ridge, (dx, dz) => (read(p.x + dx, p.z + dz)?.h[0] ?? -1) < h);
-      if (!h || !ridgeCutAway(code, x - p.x - 0.5, z - p.z - 0.5)) return q;
-      return { ...q, h: [h - 1, h - 1, h - 1, h - 1] };
+      const nearby = (dx, dz) => read(p.x + dx, p.z + dz);
+      const height = (dx, dz) => nearby(dx, dz)?.h[0] ?? -1;
+      const code = h && q.ridge && exposedRidge(q.ridge, (dx, dz) => height(dx, dz) < h);
+      const { fill } = notchGeometry(height, (dx, dz) => nearby(dx, dz)?.notch);
+      if (!code && !fill) return q;
+      const u = x - p.x - 0.5,
+        v = z - p.z - 0.5;
+      if (code && ridgeCutAway(code, u, v)) return { ...q, h: Array(4).fill(h - 1) };
+      if (!fill) return q;
+      return { ...q, fill, h: ridgeCutAway(fill, u, v) ? Array(4).fill(h + 1) : q.h };
     }
     function hit(u, v, source = cells) {
       const ray = projection(view).ray(u, v);

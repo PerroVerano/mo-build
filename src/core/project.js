@@ -263,11 +263,12 @@ const int = (n, max) => Number.isInteger(n) && n >= 0 && n < max;
 const validName = (value) =>
   typeof value === 'string' && value.length <= 64 && value.trim() && !/[\p{Cc}]/u.test(value);
 const label = (value) => typeof value === 'string' && value.length <= 24;
-function packPart({ author, sourceUrl, ...p }) {
+function packPart({ author, sourceUrl, notch, ...p }) {
   return {
     ...p,
     ...creditsOf({ author, sourceUrl }),
     terrain: encode(p.terrain),
+    ...(notch.some(Boolean) && { notch: encode(notch) }),
     floor: encode(p.floor),
   };
 }
@@ -304,7 +305,9 @@ function unpackPart(raw) {
   const { name, w, d, items, labels } = raw ?? {};
   if (!validSize(w, d) || !validName(name)) throw Error('组件名称或尺寸无效');
   const terrain = decode(raw.terrain, 3 * w * d),
+    notch = raw.notch === undefined ? new Uint8Array(w * d) : decode(raw.notch, w * d),
     floor = decode(raw.floor, 5 * (w - 1) * (d - 1));
+  if (notch.some((v) => v > detailLimits.notch)) throw Error('组件山体内角无效');
   for (let i = 0; i < terrain.length; i += 3)
     if (terrain[i] > 8 || terrain[i + 1] > detailLimits.ridge || terrain[i + 2] > 5)
       throw Error('组件地形无效');
@@ -337,7 +340,7 @@ function unpackPart(raw) {
     )
   )
     throw Error('组件物品无效');
-  const part = { name, w, d, terrain, floor, items, labels, ...partDetails(raw) };
+  const part = { name, w, d, terrain, notch, floor, items, labels, ...partDetails(raw) };
   if (raw.turn !== undefined && !int(raw.turn, 4)) throw Error('组件朝向无效');
   if (raw.turn) part.turn = raw.turn;
   const placed = globalItems(part, 321, 310);

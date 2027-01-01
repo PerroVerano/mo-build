@@ -7,6 +7,7 @@ import { plantSurvey } from '../src/core/cache/vegetation.js';
 import { trimSurvey } from '../src/core/cache/trims.js';
 import { windowScan, SurveyLimit, unit } from '../src/core/cache/lattice.js';
 import { flowerBeds } from '../src/core/cache/patterns.js';
+import { ledges } from './fixtures/ledges.js';
 
 test('V3 支撑点按真实边连片，合并跨块重复顶点，不合并点接触和高度不同的重叠面', () => {
   const vertices = [],
@@ -276,6 +277,30 @@ test('过度重叠的轮廓受工作量限制，防止异常输入反复扫描�
   }, SurveyLimit);
 });
 
+// Remove local blocks and let only a distant block vote on water or land.
+function sampledSupports(cells, votes) {
+  const regions = new Uint16Array(N),
+    levels = new Uint8Array(N);
+  for (const floor of cells) {
+    if (!floor) continue;
+    for (const [j, h] of floor.heights.entries()) {
+      const i = idx(floor.x + (j % 2), floor.z + (j >> 1) - 1);
+      regions[i] = levels[i] = h;
+    }
+  }
+  cells.fill(undefined);
+  if (votes.length) {
+    const x = cx + 12,
+      z = cz + 12;
+    cells[idx(x, z)] = { x, z, heights: [1, 1, 2, 2], flags: votes };
+    for (const u of [x, x + 1]) {
+      regions[idx(u, z - 1)] = 1;
+      regions[idx(u, z)] = 2;
+    }
+  }
+  return { regions, levels };
+}
+
 // A dry 90-degree ledge with two independently sampled diagonal profiles.
 // Distances are measured in twelfths, with the terrain half-cell shift.
 function cornerCase({
@@ -288,6 +313,8 @@ function cornerCase({
   plain = true,
   ends,
   supportVotes,
+  notch = false,
+  sharedVertex = false,
 }) {
   const cells = new Array(N);
   for (const u of [-1, 0])
@@ -298,43 +325,28 @@ function cornerCase({
       cells[idx(x, z)] = {
         x,
         z,
-        heights: inside.map((on) => (bank || on ? 2 : 1)),
+        heights: inside.map((on) => (bank || on !== notch ? 2 : 1)),
         flags: inside.map((on) => Number(bank && on)),
       };
     }
-  let supports;
-  if (supportVotes) {
-    // Remove all local block records. Both heights now come from the
-    // navigation surface. The only land/water votes are further inland.
-    const regions = new Uint16Array(N),
-      levels = new Uint8Array(N);
-    for (const floor of cells) {
-      if (!floor) continue;
-      for (const [j, h] of floor.heights.entries()) {
-        const i = idx(floor.x + (j % 2), floor.z + (j >> 1) - 1);
-        regions[i] = levels[i] = h;
-      }
-    }
-    cells.fill(undefined);
-    if (supportVotes.length) {
-      const x = cx + 12,
-        z = cz + 12;
-      cells[idx(x, z)] = { x, z, heights: [1, 1, 2, 2], flags: supportVotes };
-      for (const u of [x, x + 1]) {
-        regions[idx(u, z - 1)] = 1;
-        regions[idx(u, z)] = 2;
-      }
-    }
-    supports = { regions, levels };
-  }
+  const supports = supportVotes && sampledSupports(cells, supportVotes);
   const point = (a, b, h) => [(cx - 0.5) * unit + dx * a, (cz + 0.5) * unit + dz * b, h * 0.6];
   const survey = trimSurvey(cells, supports),
     scan = windowScan();
   for (const [side, l] of [foot, second].entries()) {
-    const a = point(-6, 2 * top + 6, 2),
-      b = point(2 * top + 6, -6, 2);
+    const near = notch ? 1 : 2,
+      far = notch ? 2 : 1;
+    const a = point(-6, 2 * top + 6, near),
+      b = point(2 * top + 6, -6, near);
     survey.segment(side, a, b, scan);
-    survey.polygon(side, 3, [point(-8, -8, 2), b, a], scan);
+    if (side && sharedVertex) {
+      const vertex = point(0, 0, near),
+        west = point(-6, 0, near),
+        south = point(0, -6, near);
+      survey.polygon(side, 4, [vertex, west, point(-6, -6, near), south], scan);
+      survey.polygon(side, 3, [vertex, west, a], scan);
+      if (sharedVertex !== 'one') survey.polygon(side, 3, [vertex, south, b], scan);
+    } else survey.polygon(side, 3, [point(-8, -8, near), b, a], scan);
     if (ends) {
       const end = ends[side],
         wall = 9 + side;
@@ -347,13 +359,48 @@ function cornerCase({
       survey.polygon(side, plain ? 3 : 4, [n, o, point(end + 8, 20, 1), point(end, 20, 1)], scan);
       continue;
     }
-    const c = point(-6, 2 * l + 6, 1),
-      d = point(2 * l + 6, -6, 1);
+    const c = point(-6, 2 * l + 6, far),
+      d = point(2 * l + 6, -6, far);
     survey.segment(side, c, d, scan);
-    survey.polygon(side, plain ? 3 : 4, [c, d, point(24, 24, 1)], scan);
+    survey.polygon(side, plain ? 3 : 4, [c, d, point(24, 24, far)], scan);
   }
   return survey.results();
 }
+test('内角从低地反向测量，落笔标在对角高处，四向都需两张网格吻合', () => {
+  for (const [n, [dx, dz]] of [
+    [-1, 1],
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+  ].entries()) {
+    const read = (options = {}) =>
+      cornerCase({ notch: true, dx, dz, ...options }).filter((p) => p.kind === 'notch');
+    const [point] = read();
+    const turn = ((n + 2) % 4) + 1;
+    assert.deepEqual(
+      [point?.x, point?.z, point?.turn, point?.corner, point?.level],
+      [cx + dx, cz + dz, turn, turn, 3],
+    );
+    assert.equal(read({ supportVotes: [0, 0, 0, 0] })[0]?.sampled, true);
+    for (const config of [
+      { plain: false },
+      { second: 8 },
+      { top: 2, foot: 7 },
+      { top: 3, foot: 8 },
+      { supportVotes: [1, 0, 0, 0] },
+    ])
+      assert.deepEqual(read(config), []);
+  }
+});
+
+test('剖面恰好经过特殊地面的顶点时，左右紧邻的普通平面都要连续', () => {
+  for (const notch of [false, true]) {
+    const read = (sharedVertex) =>
+      cornerCase({ notch, sharedVertex }).find((p) => p.kind === (notch ? 'notch' : 'ridge'));
+    assert.equal(read(true)?.corner, notch ? 1 : 3);
+    assert.ok(!read('one')?.corner);
+  }
+});
 test('山角剖面保留四种方向、直角与弧线，证据不齐不写修边，河岸只认斜切', () => {
   for (const [turn, [dx, dz]] of [
     [-1, 1],
@@ -408,6 +455,203 @@ test('缺地块时用同片区的干地支撑点补查山角，两张网格仍�
   assert.deepEqual(sampled({ supportVotes: [1, 1, 0, 0] }), []);
   assert.deepEqual(sampled({ supportVotes: [0, 0, 1, 0] }), []);
   assert.deepEqual(sampled({ bank: true }), []);
+});
+
+function ledgeCase(traces, options = {}) {
+  const { dx = 1, dz = 1, neighbour = 0, partial = false, missing = false, depth = 6 } = options;
+  const cells = new Array(N);
+  for (let i = -2; i <= 1; i++)
+    for (let j = -2; j <= 1; j++) {
+      const x = cx + i,
+        z = cz + j + 1;
+      const heights = [0, 1, 2, 3].map((n) => {
+        const u = (i + (n % 2)) * dx,
+          v = (j + (n >> 1)) * dz;
+        const next = (neighbour && u === 1 && v <= -1) || (missing && v === 1 && u <= -1);
+        return (u <= 0 && v <= 0) || next ? 2 : 1;
+      });
+      cells[idx(x, z)] = { x, z, heights, flags: [0, 0, 0, 0] };
+    }
+  const supports = missing && sampledSupports(cells, [0, 0, 0, 0]);
+  if (missing) {
+    const { regions } = supports;
+    regions[idx(cx + dx, cz + dz)] = 0;
+    if (options.missingNext) regions[idx(cx + 2 * dx, cz)] = 0;
+    if (options.split) regions[idx(cx + dx, cz)] = 3;
+  }
+  const survey = trimSurvey(cells, supports),
+    scan = windowScan();
+  for (const [side, [top, foot]] of traces.entries()) {
+    // Extrude each short edge towards the inside of its walkable surface.
+    const strip = (points, h, offset = 0, plain = true) => {
+      const point = ([u, v], d = 0) => [
+        (cx - 0.5) * unit + (u + offset + d) * dx,
+        (cz + 0.5) * unit + (v - offset + d) * dz,
+        h * 0.6,
+      ];
+      const d = h === 2 ? -6 : depth;
+      for (let k = 1; k < points.length; k++) {
+        const a = points[k - 1],
+          b = points[k];
+        survey.segment(side, point(a), point(b), scan);
+        survey.polygon(side, plain ? 3 : 4, [point(a), point(b), point(b, d), point(a, d)], scan);
+      }
+    };
+    strip(top, 2);
+    strip(foot, 1, 0, !partial || !side);
+    if (!neighbour) continue;
+    for (const offset of missing ? [-unit, unit] : [unit]) {
+      strip(
+        [
+          [-5, 5],
+          [5, -5],
+        ],
+        2,
+        offset,
+      );
+      const distance = neighbour + side;
+      strip(
+        [
+          [0, distance],
+          [distance, 0],
+        ],
+        1,
+        offset,
+      );
+    }
+  }
+  return survey.results().find((p) => p.x === cx && p.z === cz);
+}
+
+test('连续山边两端的斜边由两张网格的山顶、山脚和两侧剖面共同确认', () => {
+  for (const [dx, dz, turn] of [
+    [-1, 1, 1],
+    [1, 1, 2],
+    [1, -1, 3],
+    [-1, -1, 4],
+  ]) {
+    assert.equal(ledgeCase(ledges.rightPair, { dx, dz }).corner, turn);
+    assert.equal(ledgeCase(ledges.leftEnd, { dx, dz }).corner, turn);
+  }
+  assert.equal(ledgeCase(ledges.rightPair, { partial: true }).corner, null);
+  const gap = structuredClone(ledges.rightPair);
+  gap[1][1].shift(); // The central reading survives, the left flank no longer does.
+  assert.equal(ledgeCase(gap).corner, null);
+});
+
+test('连续山边中间和末端的小圆弧需要同层斜边作证，不能只靠中央读数', () => {
+  for (const trace of [ledges.middleArc, ledges.endArc]) {
+    assert.equal(ledgeCase(trace, { neighbour: 11 }).corner, 6);
+    assert.equal(ledgeCase(trace, { neighbour: 11, dx: -1, dz: -1 }).corner, 8);
+    assert.equal(ledgeCase(trace, { neighbour: 16 }).corner, null);
+    assert.equal(ledgeCase(trace).corner, null);
+    assert.equal(ledgeCase(trace, { neighbour: 11, partial: true }).corner, null);
+  }
+});
+
+test('外侧格心被遮挡时，格内低地与两端实测斜边共同确认中间圆弧', () => {
+  // The low surfaces extend into the diagonal tile, but stop short of its centre.
+  const read = (opts = {}) =>
+    ledgeCase(ledges.obstructedArc, { missing: true, neighbour: 11, depth: 4, ...opts });
+  const point = read();
+  assert.equal(point?.corner, 6);
+  assert.equal(point.inset, true);
+  assert.equal(point.sampled, true);
+  assert.equal(read({ dx: -1 })?.corner, 5);
+  for (const opts of [
+    { depth: 2 },
+    { neighbour: 16 },
+    { partial: true },
+    { split: true },
+    { missingNext: true, depth: 6 },
+  ])
+    assert.equal(read(opts), undefined);
+});
+
+test('内角高处格心缺测，必须两侧外角实测为斜边且两张网格的山顶连续', () => {
+  function trial({ shoulder = true, gap = false, split = false, short = false } = {}) {
+    const cells = new Array(N);
+    for (let u = -1; u <= 0; u++)
+      for (let v = -1; v <= 0; v++) {
+        const x = cx + u,
+          z = cz + v + 1;
+        const heights = [0, 1, 2, 3].map((j) => {
+          const a = u + (j % 2),
+            b = v + (j >> 1);
+          return a >= 0 && b >= 0 && a + b > 0 ? 2 : 1;
+        });
+        cells[idx(x, z)] = { x, z, heights, flags: [0, 0, 0, 0] };
+      }
+    const supports = sampledSupports(cells, [0, 0, 0, 0]);
+    supports.regions[idx(cx + 1, cz + 1)] = 0;
+    if (split) supports.regions[idx(cx, cz + 1)] = 3;
+    const survey = trimSurvey(cells, supports),
+      scan = windowScan();
+    for (const side of [0, 1]) {
+      // Slice the ledge into strips parallel to its two outer corners.
+      const point = (t, s, h) => [(cx - 0.5) * unit + t + s, (cz + 0.5) * unit + t - s, h * 0.6];
+      function strip(h, start, end, outline = true) {
+        const a = (t) => point(t, -13, h),
+          b = (t) => point(t, shoulder ? 13 : 3, h);
+        if (outline) survey.segment(side, a(start), b(start), scan);
+        survey.polygon(side, 3, [a(start), b(start), b(end), a(end)], scan);
+      }
+      strip(1, 0, -6);
+      strip(2, 6 + side / 2, 8);
+      strip(2, gap && side ? 9 : 8, short ? 9.5 : 11, false);
+    }
+    return survey.results().find((p) => p.kind === 'notch');
+  }
+  const p = trial();
+  assert.deepEqual([p?.x, p?.z, p?.corner, p?.sampled, p?.inset], [cx + 1, cz + 1, 4, true, true]);
+  assert.equal(trial({ shoulder: false }), undefined);
+  assert.equal(trial({ split: true }), undefined);
+  assert.equal(trial({ short: true }), undefined);
+  assert.equal(trial({ gap: true }), undefined);
+});
+
+test('山脚偏远时还需两张网格在同一条直边同时转折，横竖方向一致', () => {
+  const traces = structuredClone(ledges.straightWall);
+  assert.equal(ledgeCase(traces).corner, 2);
+  const swap = traces.map((layers) => layers.map((line) => line.map(([x, z]) => [z, x])));
+  assert.equal(ledgeCase(swap).corner, 2);
+  traces[1][1][0][0] = -6;
+  assert.equal(ledgeCase(traces).corner, null);
+});
+
+test('两直壁的转折之间须有连续斜边，端点相同的弯曲山脚不套用斜边判据', () => {
+  const straight = ledges.pairedWalls;
+  const mirror = straight.map((pair) => pair.map((line) => line.map(([x, z]) => [z, x])));
+  for (const trace of [straight, mirror]) {
+    assert.equal(ledgeCase(trace).corner, 2);
+    assert.equal(ledgeCase(trace, { dx: -1 }).corner, 1);
+    assert.equal(ledgeCase(trace, { partial: true }).corner, null);
+  }
+  const bent = structuredClone(straight);
+  bent[0][1].splice(2, 0, [6, 8], [7, 7]);
+  assert.equal(ledgeCase(bent).corner, null);
+  bent[1][1].splice(2, 0, [6, 9], [7, 8], [8, 7]);
+  assert.equal(ledgeCase(bent).corner, 6);
+  const short = structuredClone(straight);
+  short[1][1].at(-1)[1] = -5;
+  assert.equal(ledgeCase(short).corner, null);
+});
+
+test('待核山角区分临水、落差过大、低地不齐和寻路面缺失', () => {
+  function reason(heights, flags = [0, 0, 0, 0]) {
+    const cells = new Array(N);
+    const x = cx,
+      z = cz + 1;
+    cells[idx(x, z)] = { x, z, heights, flags };
+    const [p] = trimSurvey(cells).results();
+    assert.equal(p.corner, null);
+    return p.reason;
+  }
+  assert.match(reason([3, 2, 2, 2], [0, 1, 0, 0]), /水/);
+  assert.match(reason([3, 1, 1, 1]), /多层|超过一层/);
+  assert.match(reason([3, 2, 1, 1]), /不齐|不一致/);
+  assert.match(reason([3, 2, 2, 2]), /山顶|山脚/);
+  assert.match(cornerCase({ foot: 5, second: 8 })[0].reason, /形状|区分/);
 });
 
 test('花田需至少四块同尺寸围合地，逐块排除自己投票，区分缺株、额外标记和常规格', () => {

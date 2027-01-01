@@ -1,4 +1,5 @@
 import { cellCenter, gridShift, shiftedBounds } from '../core/grid.js';
+import { corners } from '../core/corners.js';
 import { circleAt, visitCircle } from '../core/circle.js';
 import { circleName, circlePen } from './circle/tool.js';
 import { idx, palette } from '../core/island.js';
@@ -174,7 +175,15 @@ export function startStroke(editor, first, pen, width, onChange = () => {}, prev
               continue;
             }
             if (!cellFields.some((key) => before[key][i] !== page[key][i])) continue;
-            const message = cellLock(state.board.stack, before, page, i);
+            let message = cellLock(state.board.stack, before, page, i);
+            // The high square stores the cut, but the new face occupies
+            // the opposite low square. Respect its component and layer too.
+            if (!message && op.direction && !op.eraser && before.notch[i] !== page.notch[i]) {
+              const [dx, dz] = corners[op.direction];
+              message =
+                map.targetProblem(x + dx, z + dz) ||
+                lockAt(state.board.stack, 'height', idx(x + dx, z + dz));
+            }
             if (message) {
               for (const key of cellFields) page[key][i] = before[key][i];
               stroke.problem = message;

@@ -9,12 +9,13 @@ import {
   roadCorner,
   surfaces,
   visibleCorner,
+  notchRelief,
   heightAt,
 } from '../../core/construction.js';
 import { drawTableTarget } from '../items/target.js';
 import { itemFaces } from '../item-model.js';
 import { corners, ridgeCuts } from '../../core/corners.js';
-import { ridgePath, trimEdge, trimFace } from './trim.js';
+import { ridgePath, ridgeWedges, trimEdge, trimFace } from './trim.js';
 
 function drawPrint(c, n) {
   const dot = (x, y, r, color) => {
@@ -213,17 +214,19 @@ function drawWater(c, page, island, ref, x, z, h, a, b, s, color) {
 
 export function drawTerrain(c, page, island, ref, layer, s, X, Y, bounds) {
   const { shapes } = island;
+  const notches = layer && page.notch.some(Boolean);
   const [xmin, xmax, zmin, zmax] = bounds;
   for (let z = zmin; z <= zmax; z++)
     for (let x = xmin; x <= xmax; x++) {
       const i = idx(x, z);
-      if (layer ? !page.ridge[i] : page.ground[i] !== 3) continue;
+      const fill = notches ? notchRelief(page, shapes, ref, i).fill : 0;
+      if (layer ? !page.ridge[i] && !fill : page.ground[i] !== 3) continue;
       const k = visibleCorner(page, shapes, ref, i, !!layer);
       const level = heightAt(page, shapes, ref, i);
       const water = gameLevel(level) >= 3 ? '#53c9bc' : palette[3][1];
       const a = X(x),
         b = Y(z);
-      if (!k) {
+      if (!k && !fill) {
         if (!layer) drawWater(c, page, island, ref, x, z, level, a, b, s, water);
         continue;
       }
@@ -233,15 +236,17 @@ export function drawTerrain(c, page, island, ref, layer, s, X, Y, bounds) {
       c.fillStyle = layer ? levels[Math.max(0, level - 1)] : water;
       c.strokeStyle = '#33555482';
       c.lineWidth = 1 / s;
-      for (const cut of ridgeCuts(k)) {
-        const [dx, dz] = corners[cut];
-        const left = layer && dx > 0 ? 0.5 : 0,
-          top = layer && dz < 0 ? 0.5 : 0,
-          size = layer ? 0.5 : 1;
-        trimFace(c, cut, !!layer, left, top, size);
+      if (layer) {
+        if (k) ridgeWedges(c, k, 0, 0, 1, true);
+        if (fill) {
+          c.fillStyle = levels[level + 1];
+          ridgeWedges(c, fill, 0, 0, 1, true);
+        }
+      } else {
+        trimFace(c, k);
         c.fill();
         c.beginPath();
-        trimEdge(c, cut, left, top, size);
+        trimEdge(c, k);
         c.stroke();
       }
       c.restore();
@@ -325,6 +330,7 @@ export function drawObjects(c, page, draft, s, X, Y, bounds, batch) {
 // its historical palette, while the height map carries exact numerical levels.
 export function reliefPath(c, page, shapes, ref, s, X, Y, [xmin, xmax, zmin, zmax]) {
   const outline = new Path2D();
+  const notches = page.notch.some(Boolean);
   const height = (x, z) =>
     x < 321 || x > 514 || z < 132 || z > 310 ? 0 : heightAt(page, shapes, ref, idx(x, z));
   const offsets = [
@@ -337,11 +343,25 @@ export function reliefPath(c, page, shapes, ref, s, X, Y, [xmin, xmax, zmin, zma
   for (let z = zmin; z <= zmax; z++)
     for (let x = xmin; x <= xmax; x++) {
       const h = height(x, z);
-      if (!h) continue;
-      const i = idx(x, z),
-        cut = visibleCorner(page, shapes, ref, i, true);
+      if (!h && !notches) continue;
+      const i = idx(x, z);
       const left = X(x),
         top = Y(z);
+      const relief = notches ? notchRelief(page, shapes, ref, i) : null;
+      if (relief?.fill) {
+        for (const k of ridgeCuts(relief.fill)) {
+          const [dx, dz] = corners[k];
+          trimEdge(outline, k, left + (dx > 0 ? s / 2 : 0), top + (dz < 0 ? s / 2 : 0), s / 2);
+        }
+        if (!ref) {
+          c.fillStyle = levels[h + 1];
+          c.globalAlpha = 0.28;
+          ridgeWedges(c, relief.fill, left, top, s);
+          c.globalAlpha = 1;
+        }
+      }
+      if (!h) continue;
+      const cut = visibleCorner(page, shapes, ref, i, true);
       if (!ref) {
         c.fillStyle = levels[h];
         c.globalAlpha = 0.28;
@@ -353,7 +373,7 @@ export function reliefPath(c, page, shapes, ref, s, X, Y, [xmin, xmax, zmin, zma
         c.globalAlpha = 1;
       }
       const sides = offsets.map(([dx, dz]) => height(x + dx, z + dz) < h);
-      if (sides.some(Boolean)) ridgePath(outline, cut, left, top, s, sides);
+      if (sides.some(Boolean)) ridgePath(outline, cut, left, top, s, sides, relief?.joined);
     }
   c.restore();
   return outline;

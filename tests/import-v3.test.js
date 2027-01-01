@@ -324,6 +324,24 @@ test('两张寻路网格分别核对孤柱四角，选择、比较、保存和�
   assert.match(known.after, /东北圆弧/);
 });
 
+test('从模拟缓存导入阶梯形内角，缺一张寻路面的山顶时不补角', async () => {
+  for (const notch of [true, 'partial']) {
+    const { survey, csv, houses } = cacheTable(Object.values(gardenFiles({ notch })));
+    const terrain = await importTerrain(csv, null, survey);
+    const island = createIsland(terrain.shapes, terrain.sources);
+    const { entries } = importFeatures(island, survey, houses);
+    const points = entries.filter((p) => p.kind === 'notch');
+    const expected = notch === true ? [[404, 216, 2]] : [];
+    assert.deepEqual(
+      points.map((p) => [p.x, p.z, p.corner]),
+      expected,
+    );
+    const result = assessImport(island, fresh(), entries, defaultChoices(entries));
+    assert.equal(result.plan.notch[idx(404, 216)], notch === true ? 2 : 0);
+    assert.equal(result.plan.h[idx(405, 217)], 0);
+  }
+});
+
 test('山角只要求对应的外侧有实测低地，另一角缺失、重复或被遮挡时不影响已选角', async () => {
   const { island, base } = await layout();
   const x = 403,
@@ -418,6 +436,113 @@ test('按支撑点测得的山角在校准、对比和创建时重查地基，�
   a.island.shapes[j * 3 + 2]++;
   assert.equal(defaultChoices(importFeatures(a.island, a.survey).entries).size, 0);
   assert.throws(create, /重新核对/);
+});
+
+test('格内山脚只补对角格心的缺测，创建与比较不能忽略水面、高度或两侧支撑变化', async () => {
+  const a = await layout();
+  const p = { ...a.rows[0], sampled: true, inset: true };
+  const i = idx(p.x, p.z);
+  const diagonal = idx(p.x - 1, p.z + 1);
+  a.island.sources[diagonal] = heightSource.uncovered;
+  const review = (point) => importFeatures(a.island, { ...a.survey, trims: [point] });
+  assert.deepEqual(
+    review({ ...p, inset: false }).entries.filter((q) => q.kind === 'ridge'),
+    [],
+  );
+  const features = review(p);
+  const result = assessImport(a.island, a.base, features.entries, defaultChoices(features.entries));
+  assert.equal(result.plan.ridge[i], 5);
+  const create = () => createProject(a.terrain, '树旁山角', 'import', a.houses, result.accepted);
+  const saved = readProject(writeProject(create()));
+  assert.equal(saved.boards[0].plan.ridge[i], 5);
+  assert.equal(saved.terrain.sources[diagonal], heightSource.uncovered);
+  assert.deepEqual(
+    compareSurveys({ ...a, features }, { ...a, features: review({ ...p, inset: false }) }).changes,
+    [],
+  );
+  for (const source of [heightSource.ambiguous, heightSource.water]) {
+    a.island.sources[diagonal] = source;
+    assert.throws(create, /重新核对/);
+  }
+  a.island.sources[diagonal] = heightSource.uncovered;
+  a.island.shapes[diagonal * 3 + 2]++;
+  assert.throws(create, /重新核对/);
+  a.island.shapes[diagonal * 3 + 2]--;
+  a.island.sources[idx(p.x - 1, p.z)] = heightSource.uncovered;
+  assert.throws(create, /重新核对/);
+});
+
+test('内角与外角按高处格分别勾选、复核、重开和移除，不把对角低地升高', async () => {
+  const a = await layout();
+  const { island, terrain, base, houses } = a;
+  const point = feature('notch', 404, 214, { turn: 2, corner: 2, level: 4 });
+  cell(island, 405, 214, 0, 3);
+  const rows = [a.rows[0], point],
+    choice = defaultChoices(rows);
+  assert.equal(choice.size, 2);
+  const result = assessImport(island, base, rows, choice);
+  assert.deepEqual([...result.problems], []);
+  assert.equal(result.plan.notch[idx(404, 214)], 2);
+  assert.equal(result.plan.ridge[idx(403, 215)], 5);
+  assert.deepEqual(result.plan.h, base.h);
+  const create = () => createProject(terrain, '内角试摆', 'import', houses, result.accepted);
+  const [b] = readProject(writeProject(create())).boards;
+  assert.deepEqual(b.plan, result.plan);
+  assert.deepEqual(planWithout(island, b, new Set([b.stack.steps.at(-1).id]), true), base);
+  choice.delete(point.key);
+  assert.deepEqual(assessImport(island, base, rows, choice).plan.notch, base.notch);
+  for (const config of [
+    [3, 2],
+    [0, 3],
+    [0, 2, heightSource.ambiguous],
+  ]) {
+    cell(island, 405, 215, ...config);
+    assert.throws(create, /重新核对/);
+  }
+});
+
+test('格内补测的内角只允许高处格心缺测，底图保留待定且对比不报假变化', async () => {
+  const a = await layout();
+  const { island, base, terrain, houses } = a;
+  cell(island, 405, 214, 0, 3);
+  const high = idx(404, 214),
+    low = idx(405, 215);
+  const p = feature('notch', 404, 214, {
+    turn: 2,
+    corner: 2,
+    level: 4,
+    sampled: true,
+    inset: true,
+  });
+  const review = (trims) => ({
+    ...a,
+    features: importFeatures(island, { ...a.survey, trims }, houses),
+  });
+  const standard = { ...p, inset: false, sampled: false };
+  const empty = review([]);
+  const [change] = compareSurveys(empty, review([standard])).changes;
+  assert.deepEqual([change.type, change.after], ['山体内角', '东北斜边']);
+  island.sources[high] = heightSource.uncovered;
+  assert.deepEqual(compareSurveys(empty, review([p])).changes, []);
+  const rows = review([p]).features.entries;
+  assert.ok(rows.some((row) => row.key === p.key));
+  const result = assessImport(island, base, rows, defaultChoices(rows));
+  assert.equal(result.plan.notch[high], 2);
+  assert.equal(result.plan.h[low], 0);
+  const create = () => createProject(terrain, '树旁内角', 'import', houses, result.accepted);
+  const doc = readProject(writeProject(create()));
+  assert.equal(doc.terrain.sources[high], heightSource.uncovered);
+  assert.equal(doc.boards[0].plan.notch[high], 2);
+  for (const source of [heightSource.ambiguous, heightSource.water]) {
+    island.sources[high] = source;
+    assert.throws(create, /重新核对/);
+  }
+  island.sources[high] = heightSource.corner;
+  for (const i of [low, idx(405, 214), idx(404, 215)]) {
+    island.sources[i] = heightSource.uncovered;
+    assert.throws(create, /重新核对/);
+    island.sources[i] = heightSource.corner;
+  }
 });
 
 test('前后布局对比区分植物、住宅门向与障碍外框旋转，开放区滞后单列，测量缺失不制造假差异', async () => {
