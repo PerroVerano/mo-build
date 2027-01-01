@@ -31,19 +31,27 @@ small,
   font-size: var(--text-small);
   color: var(--dim);
 }
+.version-badge,
 .beta-badge {
   display: inline-block;
   flex: none;
   vertical-align: middle;
   padding: 0 5px;
-  border: 1px solid var(--accent-border);
   border-radius: var(--radius-sm);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+.version-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+  line-height: 18px;
+}
+.beta-badge {
+  border: 1px solid var(--accent-border);
   background: var(--tint);
   color: var(--accent);
-  font-size: 10px;
   font-weight: 700;
   line-height: 16px;
-  letter-spacing: 0.5px;
 }
 button,
 select,

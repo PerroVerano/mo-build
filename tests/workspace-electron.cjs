@@ -23,6 +23,22 @@ function controls(run) {
   return { click, type, frame, key, appearance };
 }
 
+async function checkAgentBadges(run, click) {
+  await click('#agentButton');
+  const badges = await run(`['.version-badge', '.beta-badge'].map(selector => {
+    const badge = document.querySelector('#agentTitle ' + selector);
+    const sample = document.querySelector('#projectForm ' + selector);
+    const style = getComputedStyle(badge), reference = getComputedStyle(sample);
+    const matches = ['fontSize', 'fontWeight', 'lineHeight', 'color', 'backgroundColor', 'border']
+      .every(key => style[key] === reference[key]);
+    const box = badge.getBoundingClientRect();
+    const close = document.getElementById('closeAgent').getBoundingClientRect();
+    return matches && box.width > 0 && box.right < close.left && badge.textContent;
+  })`);
+  assert.deepEqual(badges, ['V1', 'BETA'], 'AI 方案标题标签应与导入地形样式一致并避开关闭按钮');
+  await click('#closeAgent');
+}
+
 async function layoutChecks(openWindow) {
   const win = await openWindow({ show: false });
   try {
@@ -51,6 +67,7 @@ async function layoutChecks(openWindow) {
     assert.match(notice, /项目保存在本地，生成物品库时需要联网/);
     assert.match(notice, /导入包可能含有敏感信息，请勿分享给他人！/);
     assert.ok(await visible('#agentButton .beta-badge'));
+    await checkAgentBadges(run, click);
     assert.ok(await visible('footer #buildInfo'));
     await click('#exampleProject');
     const original = await base();
@@ -346,6 +363,7 @@ module.exports = async ({ win, run, files, openWindow }) => {
   await click('#accentOptions button:nth-child(2)');
   await click('#applyTheme');
   assert.equal(await run('JSON.parse(localStorage.getItem("mobuild.theme")).appearance'), 'light');
+  await checkAgentBadges(run, click);
   const reopened = await openWindow({ show: false });
   await require('./welcome-electron.cjs').dismiss(reopened);
   try {
@@ -473,6 +491,7 @@ module.exports.offline = async (win) => {
   })`);
   for (const width of [320, 375, 480, 650, 760, 1024]) {
     await fit(width);
+    if (width === 320) await checkAgentBadges(run, click);
     const notice = await run(`(()=>{
       const bar=document.getElementById('workspaceNotice'), box=bar.getBoundingClientRect();
       const text=bar.querySelector('p');

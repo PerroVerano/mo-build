@@ -8,12 +8,13 @@
 }
 #agentTitle {
   font-size: 17px;
+  gap: 5px;
 }
 #agentDialog small {
   display: block;
   line-height: 1.65;
 }
-#agentDialog :is(label, b) {
+.agentLayout :is(label, b) {
   font-size: var(--text-base);
   font-weight: 600;
 }
