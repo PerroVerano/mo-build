@@ -1,0 +1,175 @@
+#about {
+  width: min(804px, 96vw);
+  height: min(602px, 90dvh);
+  background: var(--panel);
+  padding: 0;
+  overflow: hidden;
+}
+#about[open] {
+  display: flex;
+  flex-direction: column;
+}
+#about .dialog-head {
+  padding: 13px 18px 13px 20px;
+  border-bottom: 1px solid var(--line);
+}
+#helpTitle .icon {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+#helpModes button {
+  min-width: 84px;
+}
+.help-columns {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.help-index,
+.help-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.help-index {
+  background: var(--shell);
+  border-right: 1px solid var(--line);
+}
+.help-index label {
+  margin: 16px 12px 10px;
+}
+#helpSearch {
+  margin: 0;
+  padding: 0 6px 0 32px;
+  height: 34px;
+}
+#helpTopics,
+#helpContent {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#helpTopics {
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 10px 12px;
+}
+#helpTopics button {
+  width: 100%;
+  height: 35px;
+  background: transparent;
+  color: var(--secondary);
+  font-weight: 450;
+  justify-content: start;
+  gap: 10px;
+}
+#helpTopics button:hover {
+  background: var(--ghost-hover);
+}
+#helpTopics .icon {
+  width: 16px;
+}
+#helpTopics button[aria-current='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+#helpHeading {
+  margin: 22px 28px 0;
+  font-size: 19px;
+  line-height: 1.5;
+}
+#helpContent {
+  margin: 0;
+  padding: 4px 28px 22px;
+  user-select: text;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+#helpContent:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+#helpContent div {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+#helpContent div:last-child {
+  border-bottom: none;
+}
+#helpContent dt {
+  font-weight: 600;
+  font-size: 14px;
+}
+#helpContent dd {
+  margin: 3px 0 0;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+#helpContent kbd {
+  color: var(--ink);
+  margin: 0 3px;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+}
+#helpContent.key-table div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  padding: 9px 0;
+  flex-wrap: wrap;
+}
+#helpContent.key-table dt {
+  font-size: var(--text-base);
+  font-weight: 450;
+}
+#helpContent.key-table dd {
+  margin: 0 0 0 auto;
+}
+#helpEmpty {
+  padding: 0 28px;
+}
+@media (max-width: 632px) {
+  .help-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #about .dialog-head {
+    padding: 9px 12px;
+    gap: 6px;
+  }
+  #helpTopics {
+    flex-direction: row;
+    padding: 0 10px 8px;
+  }
+  #helpTopics:empty {
+    display: none;
+  }
+  #helpTopics button {
+    width: auto;
+    padding: 0 8px;
+    height: 32px;
+  }
+  #helpTopics .icon {
+    display: none;
+  }
+  .help-index label {
+    margin: 10px 12px 8px;
+  }
+  #helpHeading {
+    margin: 16px 18px 0;
+    font-size: var(--text-title);
+  }
+  #helpContent,
+  #helpEmpty {
+    padding-inline: 18px;
+  }
+  #helpModes button {
+    min-width: 62px;
+    padding-inline: 7px;
+  }
+}

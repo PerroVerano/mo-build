@@ -1,0 +1,151 @@
+<aside id="projectDock" aria-label="项目、图层与组件库">
+  <div class="dock-head row">
+    <h2 data-icon="sheet">
+      蓝图
+      <small id="boardCount"></small>
+    </h2>
+    <div class="tools">
+      <button id="newBoard" data-icon="plus" title="新建蓝图"></button>
+      <button id="duplicateBoard" data-icon="copy" title="复制蓝图"></button>
+      <button
+        id="boardActions"
+        data-icon="more"
+        title="蓝图操作"
+        popovertarget="boardMenu"
+      ></button>
+    </div>
+  </div>
+  <nav id="boards" aria-label="切换蓝图"></nav>
+  <section id="layerPanel" aria-label="图层">
+    <div class="dock-head row">
+      <nav id="outlineTabs" class="panel-tabs" role="tablist" aria-label="当前蓝图">
+        <button id="layersTab" role="tab" aria-controls="layerTree" data-icon="layers">
+          图层
+          <small id="layerCount"></small>
+        </button>
+        <button
+          id="placedTab"
+          role="tab"
+          aria-controls="placedGroup"
+          title="本蓝图已放置的组件"
+          hidden
+        >
+          已放置
+          <small id="instanceCount"></small>
+        </button>
+      </nav>
+      <small id="usedSpace" title="已放置组件共占用的地形格" hidden></small>
+      <div id="layerTools" class="tools">
+        <button
+          id="expandLayers"
+          data-icon="expandPane"
+          title="展开图层面板 (F7)"
+          aria-pressed="false"
+        ></button>
+        <button id="newLayer" data-icon="plus" title="新建图层 (⇧⌘N)"></button>
+        <button id="layerOptions" data-icon="more" title="图层操作" aria-haspopup="true"></button>
+      </div>
+    </div>
+    <div id="layerTree" role="tabpanel" aria-labelledby="layersTab">
+      <div id="layerList" aria-label="图层与编辑步骤"></div>
+      <div id="stepSelection" hidden>
+        <span id="selectedStepCount"></span>
+        <button id="moveSelectedSteps" title="将选中步骤移动到其他图层">移到…</button>
+        <button id="deleteSelectedSteps" data-icon="trash" title="删除所选步骤"></button>
+        <button id="clearStepSelection" data-icon="close" title="取消选择"></button>
+      </div>
+    </div>
+    <div id="placedGroup" role="tabpanel" aria-labelledby="placedTab" hidden>
+      <div id="instances"></div>
+      <div id="selectedActions" hidden>
+        <button id="editHabitat" data-icon="grid" hidden>调整布景与检查</button>
+        <div class="row">
+          <button id="locatePart" data-icon="locate" title="定位到此组件"></button>
+          <button id="movePart" data-icon="move">移动</button>
+          <button id="copyPart" data-icon="copy">复制</button>
+          <button
+            id="instanceActions"
+            data-icon="more"
+            title="更多组件操作"
+            popovertarget="instanceMenu"
+          ></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="dock-head row" id="libraryHeader">
+    <h2 data-icon="part">组件库</h2>
+    <div class="tools">
+      <button
+        id="expandLibrary"
+        data-icon="expandPane"
+        title="展开组件库"
+        aria-pressed="false"
+        aria-controls="libraryContents"
+      ></button>
+      <button
+        id="libraryList"
+        data-icon="list"
+        title="列表显示组件"
+        aria-pressed="false"
+        aria-controls="libraryContents"
+      ></button>
+      <button id="importPart" data-icon="import" title="导入组件（.mopart）">导入</button>
+    </div>
+  </div>
+  <div id="partTools">
+    <label class="search-field" data-icon="search">
+      <input
+        id="findPart"
+        type="search"
+        aria-label="搜索组件、小栖地或作者"
+        placeholder="搜索组件、小栖地或作者"
+      />
+    </label>
+    <div class="row library-actions">
+      <button id="capturePart" data-icon="rect" title="框选创建组件 (⇧⌘B)">框选创建</button>
+      <button id="onlyHabitats" aria-pressed="false" title="只看内置小栖地">
+        小栖地
+        <span id="habitatCount"></span>
+      </button>
+    </div>
+  </div>
+  <div class="library-scroll" id="libraryContents">
+    <div id="projectLibrary">
+      <h3>本项目</h3>
+      <div id="localParts" class="part-list"></div>
+    </div>
+    <div id="builtinLibrary">
+      <h3>内置</h3>
+      <div id="builtins" class="part-list"></div>
+    </div>
+    <div id="habitatLibrary">
+      <div class="row habitat-filter">
+        <h3>
+          小栖地
+          <span id="foundHabitats"></span>
+        </h3>
+        <select id="habitatFilter" aria-label="筛选小栖地">
+          <option value="">全部</option>
+          <optgroup label="场地">
+            <option>陆地</option>
+            <option>临水</option>
+            <option>沙滩</option>
+          </optgroup>
+          <optgroup label="类型">
+            <option>生态</option>
+            <option>友邻</option>
+            <option>其他</option>
+          </optgroup>
+          <optgroup label="星级">
+            <option>一星</option>
+            <option>二星</option>
+            <option>三星</option>
+          </optgroup>
+        </select>
+      </div>
+      <div id="habitatParts" class="part-list"></div>
+    </div>
+    <p id="noParts" hidden>没有匹配的组件</p>
+  </div>
+</aside>

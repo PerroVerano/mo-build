@@ -1,0 +1,190 @@
+.in3d #board {
+  visibility: hidden;
+}
+.in3d :is(#toolbox, #navigation2, #hint, #status) {
+  display: none;
+}
+#view3,
+#scene,
+#tags3 {
+  position: absolute;
+  inset: 0;
+}
+#view3 {
+  background: var(--canvas-sky);
+}
+#stage #scene {
+  cursor: grab;
+}
+#stage #scene.drawing,
+.placing #stage #scene {
+  cursor: crosshair;
+}
+:where(body:not(.multiselect)) #stage #scene.selecting-item {
+  cursor: default;
+}
+.moving-items #stage #scene {
+  cursor: move;
+}
+#stage.hand #scene {
+  cursor: grab;
+}
+#stage #scene:is(.orbit, .pan) {
+  cursor: grabbing;
+}
+#tags3 {
+  pointer-events: none;
+}
+.camera-controls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.camera-controls button {
+  pointer-events: auto;
+  color: var(--dim);
+  border-radius: 50%;
+  background: var(--float);
+  border-color: var(--line);
+}
+#dial3 {
+  touch-action: none;
+  cursor: grab;
+  height: 48px;
+  width: 48px;
+  padding: 4px;
+}
+.camera-controls button:is(:hover, :focus-visible),
+#dial3.turning {
+  background: var(--hover);
+  color: var(--accent);
+}
+#dial3.turning {
+  cursor: grabbing;
+  border-color: var(--accent-border);
+}
+#dial3 svg {
+  width: 100%;
+  pointer-events: none;
+}
+#cameraHint3 {
+  display: none;
+}
+.in3d footer .hintbox {
+  display: flex;
+  align-items: center;
+  container-type: inline-size;
+  gap: 12px;
+}
+#read3,
+#hint3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (min-width: 222px) {
+  .in3d #cameraHint3 {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    flex: none;
+    color: var(--secondary);
+  }
+}
+@container (max-width: 295px) {
+  #cameraHint3 .camera-pan {
+    display: none;
+  }
+}
+@container (max-width: 355px) {
+  #cameraHint3 .icon {
+    display: none;
+  }
+}
+@container (max-width: 413px) {
+  #cameraModifier3 {
+    display: none;
+  }
+}
+#projection3 {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+#projection3 .icon {
+  width: 20px;
+  height: 20px;
+}
+#projection3:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  right: calc(100% + 10px);
+  pointer-events: none;
+  padding: 5px 9px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-small);
+}
+@container (max-width: 320px) {
+  #viewControls {
+    right: 9px;
+    bottom: 9px;
+  }
+  #viewControls > button {
+    width: 28px;
+    padding: 0;
+  }
+}
+#ramp3 {
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#ramp3 span {
+  flex: 1;
+  text-align: center;
+  font-size: var(--text-small);
+  line-height: 22px;
+}
+#ramp3:empty {
+  display: none;
+}
+#gainText {
+  color: var(--accent);
+}
+#viewName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 58%;
+}
+#info3 {
+  white-space: pre-line;
+  color: var(--secondary);
+  line-height: 1.7;
+}
+#gain {
+  width: calc(100% - 8px);
+}
+#viewPanel .views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#viewPanel small {
+  line-height: 1.6;
+}
+#viewPanel label {
+  gap: 9px;
+}
+#pens3 button {
+  padding: 0 2px;
+}

@@ -1,0 +1,28 @@
+<dialog id="commandDialog" aria-label="查找命令">
+  <div data-icon="search" class="command-field">
+    <input
+      id="commandQuery"
+      role="combobox"
+      aria-controls="commandList"
+      aria-expanded="true"
+      aria-autocomplete="list"
+      placeholder="查找命令或工具"
+      aria-label="查找命令或工具"
+      spellcheck="false"
+      autocomplete="off"
+      autofocus
+    />
+    <button data-dismiss title="关闭" data-icon="close" type="button"></button>
+  </div>
+  <div id="commandList" role="listbox" aria-label="可用命令"></div>
+  <p id="commandEmpty" role="status" hidden>没有匹配的命令。试试「图层」「画笔」或「主题」。</p>
+  <div class="command-hint">
+    <kbd>↑</kbd>
+    <kbd>↓</kbd>
+    选择
+    <kbd>Enter</kbd>
+    执行
+    <kbd>Esc</kbd>
+    关闭
+  </div>
+</dialog>

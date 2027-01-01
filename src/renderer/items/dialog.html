@@ -1,0 +1,128 @@
+<dialog id="itemBrowser" aria-labelledby="dbTitle">
+  <div class="db-heading row">
+    <h2 id="dbTitle" data-icon="cube">物品数据库</h2>
+    <small id="dbSource"></small>
+    <button id="dbManage" data-icon="layers" aria-haspopup="dialog">管理物品库</button>
+    <button id="closeItems" data-dismiss data-icon="close" title="关闭物品数据库"></button>
+  </div>
+  <div class="db-controls">
+    <label class="db-search" data-icon="search">
+      <input
+        id="dbSearch"
+        type="search"
+        aria-label="搜索家具和建筑"
+        placeholder="名称、系列、屋主、编号或尺寸，如 4×5"
+        maxlength="80"
+        autofocus
+      />
+    </label>
+    <div class="select">
+      <select id="dbGroup" aria-label="数据库分类">
+        <option value="">全部分类</option>
+        <option value="building">全部房屋建筑</option>
+        <option value="furniture">全部家具</option>
+      </select>
+      <span data-icon="down"></span>
+    </div>
+    <div class="select">
+      <select id="dbFilter" aria-label="占地筛选">
+        <option value="">全部记录</option>
+        <option value="plan">可规划</option>
+        <option value="half">含半格尺寸</option>
+        <option value="table">可布置台面</option>
+        <option value="decoration">台面摆件</option>
+        <option value="surface">有附属平面</option>
+        <option value="mismatch">尺寸有差异</option>
+        <option value="reference">仅查询</option>
+      </select>
+      <span data-icon="down"></span>
+    </div>
+    <button id="dbReset">重置</button>
+  </div>
+  <div class="db-panes">
+    <div class="db-results">
+      <div class="db-list-head row">
+        <span id="dbCount" role="status"></span>
+        <span>宽 × 深</span>
+      </div>
+      <div id="dbList" aria-label="物品搜索结果"></div>
+      <div id="dbEmpty" hidden>没有匹配的物品，请换个关键词或重置筛选。</div>
+      <div class="db-pages row">
+        <button id="dbPrevious" data-icon="right" title="上一页"></button>
+        <span id="dbPage"></span>
+        <button id="dbNext" data-icon="right" title="下一页"></button>
+      </div>
+    </div>
+    <div class="db-inspector">
+      <div id="dbDetail">
+        <div class="db-record">
+          <div id="dbIcon" aria-hidden="true"></div>
+          <div>
+            <div class="db-name">
+              <h2 id="dbName"></h2>
+              <span id="dbId"></span>
+            </div>
+            <div id="dbMeta"></div>
+          </div>
+        </div>
+        <div class="db-preview">
+          <div class="row db-switch">
+            <div class="seg">
+              <button id="dbFootprint">配置占地</button>
+              <button id="dbSurface">附属平面</button>
+              <button id="dbSecondSurface" hidden>附属 2</button>
+            </div>
+            <button id="dbRotate" data-icon="rotate" title="顺时针旋转 90°"></button>
+          </div>
+          <div id="dbDiagram"></div>
+          <span id="dbLegend"></span>
+        </div>
+        <div class="db-measure row">
+          <strong id="dbSize"></strong>
+          <span id="dbAngle"></span>
+          <span id="dbLoad"></span>
+          <span id="dbStatus"></span>
+        </div>
+        <div id="dbComparison"></div>
+        <div id="dbNote"></div>
+      </div>
+      <div id="dbBlank" hidden data-icon="grid">选择物品查看占地</div>
+      <div class="db-action row">
+        <small id="dbHint"></small>
+        <button id="dbPlace" class="primary" data-icon="plus">
+          <span id="dbPlaceLabel">开始摆放</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dbSetup" aria-labelledby="dbSetupTitle" aria-describedby="dbSetupInfo">
+  <div class="row db-setup-head">
+    <h2 id="dbSetupTitle">在本机生成物品库</h2>
+    <button id="dbSetupClose" data-icon="close" title="关闭"></button>
+  </div>
+  <p id="dbSetupInfo"></p>
+  <div class="db-inputs">
+    <div>
+      <span data-icon="cube">CozyGameData</span>
+      <small>占地、附属平面和区域负荷</small>
+      <span id="dbCozy"></span>
+    </div>
+    <div>
+      <span data-icon="grid">星布谷地 BWIKI</span>
+      <small>家具分类、系列和尺寸核对</small>
+      <span id="dbWiki"></span>
+    </div>
+  </div>
+  <div id="dbSetupStatus" role="status" aria-live="polite"></div>
+  <progress id="dbProgress" hidden aria-label="已读取的数据文件"></progress>
+  <small class="db-credits">仅供非商业参考。BWIKI 文本按 CC BY-NC-SA 4.0 共享。</small>
+  <div class="row db-setup-actions">
+    <input id="dbFile" type="file" accept=".json" hidden />
+    <button id="dbImport" data-icon="import">导入本地库</button>
+    <button id="dbExport" data-icon="export" hidden>导出备份</button>
+    <button id="dbGenerate" class="primary" autofocus>一键生成</button>
+    <button id="dbCancel" hidden>取消生成</button>
+  </div>
+</dialog>

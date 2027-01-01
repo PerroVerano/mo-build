@@ -1,0 +1,193 @@
+#boxItems {
+  height: 26px;
+  padding: 0 6px;
+  font-size: var(--text-small);
+  margin-left: auto;
+}
+#boxItems .icon {
+  width: 15px;
+  height: 15px;
+}
+#boxItems[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--tint);
+}
+#batchToolbar {
+  position: absolute;
+  z-index: 4;
+  inset: 33px 12px auto 41px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.in3d #batchToolbar {
+  inset: 15px 60px auto 12px;
+}
+#batchBar {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  background: var(--float);
+  box-shadow:
+    0 4px 18px var(--shadow),
+    0 1px 3px var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  pointer-events: auto;
+}
+#batchTitle {
+  padding: 0 8px;
+  color: var(--accent);
+  font-size: var(--text-base);
+  white-space: nowrap;
+}
+#batchActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+#batchBar button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  font-size: var(--text-small);
+  gap: 5px;
+  border-radius: var(--radius);
+}
+#batchBar button:not(.primary, :hover, :focus-visible) {
+  background: transparent;
+  border-color: transparent;
+}
+#batchBar #batchDelete {
+  color: var(--danger);
+}
+#batchBar button .icon {
+  width: 16px;
+  height: 16px;
+}
+#batchNote:not(:empty) {
+  max-width: 100%;
+  background: var(--float);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: var(--text-small);
+  line-height: 1.45;
+  text-align: center;
+  color: var(--ink);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+#batchNote.error:not(:empty) {
+  background: var(--danger-tint);
+  color: var(--ink);
+}
+@container (max-width: 584px) {
+  #batchActions button span {
+    display: none;
+  }
+  #batchBar button {
+    padding: 0 5px;
+  }
+  #batchTitle {
+    padding: 0 3px;
+  }
+}
+@container (max-width: 350px) {
+  #batchBar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  #batchActions {
+    order: 1;
+    padding: 0;
+    border: none;
+    justify-content: center;
+    flex: 0 0 100%;
+  }
+  #batchTitle {
+    padding-left: 7px;
+  }
+}
+#batchInfo {
+  display: grid;
+  gap: 9px;
+  background: var(--tint);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-lg);
+  padding: 10px;
+  margin: 4px 0 12px;
+}
+#batchStats {
+  font-size: var(--text-base);
+  color: var(--accent);
+}
+#batchSize {
+  margin-left: auto;
+}
+.batch-position {
+  gap: 6px;
+}
+.batch-position label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  font-size: var(--text-small);
+}
+#batchInfo input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 4px;
+  height: 28px;
+}
+#batchLocate {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+}
+#batchMembers {
+  display: grid;
+  gap: 4px;
+  max-height: 146px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#batchMembers > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-small);
+}
+#batchMembers .tile {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#batchMembers span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#batchMembers small {
+  margin-left: auto;
+}
+#batchHelp {
+  line-height: 1.55;
+}
+body.multiselect #board,
+body.multiselect #scene {
+  cursor: crosshair;
+}
+body.multiselect.moving-items #board,
+body.multiselect.moving-items #scene {
+  cursor: move;
+}

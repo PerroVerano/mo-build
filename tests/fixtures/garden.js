@@ -1,0 +1,78 @@
+// An invented, self-contained island for both the reader and the UI. The
+// sparse surfaces only cover the sites under test. No captured game data.
+import {blockFile,gameFiles,gridFile,navFile,navSurface,tileBytes} from './game.js';
+
+const plots = [[400,214],[406,214],[400,208],[406,208]];
+const river=(x,z)=>x>=438 && x<=441 && z>=203 && z<=226;
+const height=(x,z)=>x>=399 && x<=412 && z>=222 && z<=234 ? 3:2;
+const radius=(x,z)=>Math.hypot((x-423)/31,(z-218)/26);
+function paving(x,z) {
+  for(const [l,t] of plots) {
+    const u=x-l,v=t-z;
+    if(u>=-1 && u<=4 && v>=-1 && v<=4 && (u===-1 || u===4 || v===-1 || v===4)) return 12;
+  }
+  if(z===211 && x>=410 && x<=445 && !river(x,z)) return 12;
+  if(x===444 && z>=210 && z<=225) return 12;
+  if((x===412 || x===435) && z>=204 && z<=233) return 37;
+  if((z===204 || z===233) && x>=412 && x<=435) return 37;
+  return 0;
+}
+
+function blocks(pillar){
+  const base=blockFile().subarray(0,40);
+  const out=[];
+  for(let x=392;x<=452;x+=4) for(let z=192;z<=244;z+=4) {
+    if(radius(x+2,z+2)>1.05) continue;
+    const samples=fn=>Array.from({length:25},(_,i)=>fn(x+i%5,z+Math.floor(i/5)-1));
+    const flags=samples((u,v)=>radius(u,v)>0.97?3:Number(river(u,v)));
+    const pattern=Array.from({length:16},(_,i)=>paving(x+i%4,z+Math.floor(i/4)));
+    const levels=samples((u,v)=>pillar && u===409 && v===218 ? 3 : height(u,v));
+    const block=Buffer.from([10,4,8,x/4,16,z/4,50,25,...levels,58,25,...flags,66,16,...pattern]);
+    out.push(Buffer.from([10,block.length]),block);
+  }
+  const data=Buffer.concat([base,...out]);
+  data.writeUInt32LE(data.length-40,36);
+  return data;
+}
+function garden(side,pillar) {
+  const tiles=[];
+  function quad(points,level=2,area=3) {
+    tiles.push(tileBytes(points.map(([x,z])=>[(x-415.5)*0.6,level*0.6,(z-207.5)*0.6]),area));
+  }
+  const rect=(x,z,w,d,h,area)=>quad([[x,z],[x+w,z],[x+w,z+d],[x,z+d]],h,area);
+  if(pillar) {
+    // A one-cell summit and the surrounding lower walkable ring on each mesh.
+    const local=points=>points.map(([u,v])=>[408.5+u/12,218.5+v/12]);
+    const diamond=r=>[[0,r],[r,0],[0,-r],[-r,0]];
+    const round=pillar==='arc';
+    quad(local(round ? [[-3,3],[3,3],[3,-3],[-3,-3]] : diamond(2)),3);
+    const inner=diamond((round ? 14 : 11)+side),outer=diamond(20);
+    for(let j=0;j<4;j++)
+      quad(local([inner.at(j-1),inner[j],outer[j],outer.at(j-1)]));
+  }
+  for(const [l,t] of plots) for(let u=0;u<4;u++) for(let v=0;v<4;v++) {
+    if((u+v)%2===0 || (l===400 && t===208 && u===0 && v===3))
+      rect(l+u-0.5,t-v-0.5,1,1,2,4);
+  }
+  rect(436.5,210.5,6,1,2);
+  rect(437.5,211.5,4,1,1);
+  rect(437.5,209.5,4,1,1);
+  quad([[436.5,225.5],[438.5,227.5],[440.5,227.5],[440.5,225.5]]);
+  const octagon=(r,a)=>[[a,r],[-a,r],[-r,a],[-r,-a],[-a,-r],[a,-r],[r,-a],[r,a]];
+  for(const [x,z] of [[402,225],[407,225],[403,229],[408,229],[414,236],[425,236],[437,228],[445,218],[422,200],[430,199]]) {
+    const ring=octagon(9+side,4),outer=octagon(18,8).map(([u,v])=>[u,v+4]);
+    for(let i=0;i<ring.length;i++) quad([outer.at(i-1),outer[i],ring[i],ring.at(i-1)]
+      .map(([u,v])=>[x+u/12,z+v/12]),height(x,z));
+  }
+  return navSurface(side,tiles);
+}
+export function gardenFiles({pillar}={}) {
+  const files=gameFiles();
+  const path=ext=>Object.keys(files).find(key=>key.endsWith(ext));
+  files[path('.nav')]=Buffer.concat([navFile().subarray(0,20),garden(0,pillar),garden(1,pillar)]);
+  files[path('.cache')]=blocks(pillar);
+  files[path('Beach.bin')]=gridFile(1,[[421,200]]);
+  files[path('Farmland.bin')]=gridFile(5,[[404,219],[405,219],[406,219]]);
+  files['BlockTerrainInfo/Uid_100/2_10000030_RiverBank.bin']=gridFile(100,[[437,211],[442,211]]);
+  return files;
+}

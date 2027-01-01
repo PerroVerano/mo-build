@@ -1,0 +1,116 @@
+#openCommands {
+  border-color: var(--line);
+  gap: 5px;
+  color: var(--dim);
+}
+#openCommands kbd {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-small);
+  background: transparent;
+  border: 0;
+}
+#commandDialog {
+  padding: 0;
+  background: var(--panel);
+  width: min(532px, 94vw);
+  margin-top: min(14dvh, 130px);
+  max-height: 78dvh;
+  overflow: hidden;
+}
+#commandDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.command-field {
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding-inline: 18px 12px;
+  color: var(--dim);
+}
+.command-field button {
+  height: 27px;
+  padding-inline: 5px;
+  color: var(--secondary);
+  background: none;
+}
+.command-field button:hover {
+  background: var(--control);
+}
+#commandQuery {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  height: 54px;
+  outline: none;
+  font-size: 15px;
+  color: var(--ink);
+}
+.command-field:focus-within > .icon {
+  color: var(--accent);
+}
+#commandList {
+  max-height: 360px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 7px;
+}
+#commandList:empty {
+  display: none;
+}
+#commandList [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--secondary);
+  border-radius: var(--radius);
+  height: 37px;
+  cursor: pointer;
+  padding: 0 11px;
+}
+#commandList [aria-selected='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+#commandList kbd {
+  color: var(--dim);
+  margin-left: auto;
+}
+#commandEmpty {
+  padding: 26px;
+  text-align: center;
+}
+.command-hint {
+  border-top: 1px solid var(--line);
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dim);
+  font-size: var(--text-small);
+}
+.command-hint kbd {
+  padding-inline: 5px;
+  margin-left: 0;
+}
+.command-hint kbd:nth-child(n + 3) {
+  margin-left: 10px;
+}
+@media (max-width: 1190px) {
+  #openCommands {
+    border-color: transparent;
+  }
+  #openCommands kbd {
+    display: none;
+  }
+}
+@media (max-width: 425px) {
+  #agentButton span,
+  #png span {
+    display: none;
+  }
+}

@@ -1,0 +1,135 @@
+/* Structural colours. Only this file defines the workbench palette.
+   Materials, map legends and printed plans have their own fixed colours. */
+:root {
+  color-scheme: dark;
+  --shell: #1b2029;
+  --panel: #242a35;
+  --ink: #eff3f8;
+  --dim: #acbacb;
+  --accent: #67d9bc;
+  --on-accent: #10221f;
+  --warning: #ffcd80;
+  --danger: #ff9c91;
+  --info: #9ecbff;
+  --part: #cbb8fc;
+  --success: #83d9a8;
+  --switch-knob: #fff;
+  --shadow: #060c1852;
+  --backdrop: #080f1d80;
+  --material-shadow: #0b131c33;
+  --canvas-sea: #183747;
+  --canvas-sky: #92d5df;
+  --height-estimate: #2458a6;
+  --height-pending: #b64b0b;
+  --mark-ink: #fff;
+  --mark-fill: #163247;
+}
+:root[data-tone='graphite'] {
+  --shell: #1b1b1e;
+  --panel: #29292c;
+  --ink: #f4f4f6;
+  --dim: #b8b8c0;
+}
+:root[data-tone='sand'] {
+  --shell: #25211e;
+  --panel: #302b27;
+  --ink: #f6f1e9;
+  --dim: #c4b9ad;
+}
+:root[data-scheme='light'] {
+  color-scheme: light;
+  --shell: #edf1f6;
+  --panel: #f9fbfe;
+  --ink: #1c2939;
+  --dim: #4b6074;
+  --on-accent: #fff;
+  --warning: #874904;
+  --danger: #a63429;
+  --info: #205d91;
+  --part: #6345a4;
+  --success: #176d43;
+  --shadow: #192f4d2b;
+  --backdrop: #1d324c47;
+  --material-shadow: #293f571e;
+}
+:root[data-scheme='light'][data-tone='graphite'] {
+  --shell: #efeff0;
+  --panel: #fafafb;
+  --ink: #242428;
+  --dim: #575760;
+}
+:root[data-scheme='light'][data-tone='sand'] {
+  --shell: #f1ece4;
+  --panel: #fcfaf6;
+  --ink: #33271e;
+  --dim: #67594e;
+}
+
+:root {
+  /* Shared surfaces and states. Mixes inherit the current tone and accent. */
+  --well: color-mix(in srgb, var(--shell) 90%, black);
+  --field: var(--well);
+  --raised: color-mix(in srgb, var(--panel) 96%, var(--ink));
+  --control: color-mix(in srgb, var(--panel) 92%, var(--ink));
+  --hover: color-mix(in srgb, var(--panel) 86%, var(--ink));
+  --ghost-hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --line: color-mix(in srgb, var(--panel) 87%, var(--ink));
+  --edge: color-mix(in srgb, var(--shell) 72%, black);
+  --stroke: color-mix(in srgb, var(--panel) 75%, var(--ink));
+  --track: color-mix(in srgb, var(--panel) 66%, var(--ink));
+  --secondary: color-mix(in srgb, var(--ink) 86%, var(--panel));
+  --tint: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  --tint-hover: color-mix(in srgb, var(--accent) 17%, var(--panel));
+  --accent-border: color-mix(in srgb, var(--accent) 55%, var(--panel));
+  --accent-hover: color-mix(in srgb, var(--accent) 84%, var(--ink));
+  --warning-tint: color-mix(in srgb, var(--warning) 12%, var(--panel));
+  --warning-border: color-mix(in srgb, var(--warning) 52%, var(--panel));
+  --danger-tint: color-mix(in srgb, var(--danger) 13%, var(--panel));
+  --info-tint: color-mix(in srgb, var(--info) 13%, var(--panel));
+  --part-tint: color-mix(in srgb, var(--part) 12%, var(--panel));
+  --float: color-mix(in srgb, var(--panel) 97%, transparent);
+  --shadow-sm: 0 2px 6px var(--shadow);
+  --shadow-md: 0 6px 22px var(--shadow);
+  --shadow-lg: 0 18px 66px var(--shadow);
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 9px;
+  --radius-dialog: 12px;
+  --font-ui: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-code: ui-monospace, Consolas, monospace;
+  --text-small: 12px;
+  --text-base: 13px;
+  --text-title: 16px;
+  --section-pad: 14px;
+  --section-gap: 10px;
+  --row-height: 32px;
+  --tool-size: 36px;
+  --tile-height: 66px;
+  --rail-width: 52px;
+  --bar-height: 52px;
+  --footer-height: 32px;
+}
+:root[data-scheme='light'] {
+  --well: color-mix(in srgb, var(--shell) 95%, var(--ink));
+  --field: #fff;
+  --raised: #fff;
+  --edge: color-mix(in srgb, var(--shell) 83%, var(--ink));
+}
+:root[data-density='compact'] {
+  --section-pad: 10px;
+  --section-gap: 7px;
+  --row-height: 28px;
+  --tool-size: 31px;
+  --tile-height: 55px;
+  --rail-width: 46px;
+  --bar-height: 46px;
+  --footer-height: 28px;
+}
+/* Both modes are visible side by side in the appearance chooser. */
+:root {
+  --example-dark: #303844;
+  --example-dark-well: #19222d;
+  --example-light: #e2e8ef;
+  --example-light-well: #fafcff;
+  --preview-line: #8091a36b;
+}

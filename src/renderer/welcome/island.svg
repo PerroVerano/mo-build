@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="bay-sky" x2="0" y2="1">
+      <stop stop-color="#60bdd5"/>
+      <stop offset=".44" stop-color="#a5dfe0"/>
+      <stop offset=".8" stop-color="#ffe0ab"/>
+      <stop offset="1" stop-color="#ffb880"/>
+    </linearGradient>
+    <radialGradient id="bay-light">
+      <stop stop-color="#fffbd4" stop-opacity=".95"/>
+      <stop offset=".44" stop-color="#ffebb0" stop-opacity=".58"/>
+      <stop offset="1" stop-color="#ffdea3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bay-sea" x2=".18" y2="1">
+      <stop stop-color="#a7e2d5"/>
+      <stop offset=".22" stop-color="#73d6cd"/>
+      <stop offset=".59" stop-color="#34b9bc"/>
+      <stop offset="1" stop-color="#148da3"/>
+    </linearGradient>
+    <linearGradient id="bay-meadow" x2=".28" y2="1">
+      <stop stop-color="#ddea82"/>
+      <stop offset=".42" stop-color="#a7d15d"/>
+      <stop offset="1" stop-color="#479e73"/>
+    </linearGradient>
+    <linearGradient id="bay-rock" x2=".8" y2=".25">
+      <stop stop-color="#ffc583"/>
+      <stop offset="1" stop-color="#b27860"/>
+    </linearGradient>
+    <g id="bay-pine">
+      <path fill="#664e48" d="M-3 0v-35h6V0z"/>
+      <path fill="currentColor" d="M0-104-18-63l8-3-17 33 10-4-18 29Q1 1 34-10L17-37l10 4-18-34 9 4Z"/>
+      <path fill="#fff69f" opacity=".25" d="M0-104-18-63l8-3-17 33 10-4-18 29 28-14 9-21-10 4L2-71l-6 4Z"/>
+      <path fill="#113b52" opacity=".21" d="m1-53 23 18-9-1 9 12-28-12ZM0-82l16 18-14-4Z"/>
+    </g>
+    <g id="bay-fir">
+      <use href="#bay-pine" transform="translate(-22) scale(.61)"/>
+      <use href="#bay-pine" transform="translate(19) scale(.78)"/>
+      <use href="#bay-pine" transform="scale(.94)"/>
+    </g>
+    <g id="bay-gull" fill="#204e61">
+      <path d="M-25-6Q-9-6 0 3 8-9 26-11 9-5 1 9H-1Q-9-1-25-6Z"/>
+    </g>
+    <g id="bay-shine" fill="#fff7cc">
+      <path d="m0-11 1.7 9.3L9 0 1.7 1.7 0 11l-1.7-9.3L-9 0l7.3-1.7Z"/>
+    </g>
+    <g id="bay-bush">
+      <path fill="currentColor" d="M-50 0q-3-26 23-28 8-24 30-11 22-9 27 16Q47-24 51 0Z"/>
+      <path fill="#f6f387" opacity=".33" d="M-50 0q-3-26 23-28 8-24 30-11 18-9 26 12-19-11-24 3-19-10-24 6Q-35-21-50 0Z"/>
+    </g>
+    <g id="bay-blossoms">
+      <path stroke="#9ac66b" stroke-width="2" fill="none" d="m0 0-6-18M2-3l7-21M5 4l12-9"/>
+      <circle cx="-6" cy="-18" r="4" fill="#fff6be"/>
+      <circle cx="9" cy="-24" r="5" fill="#ffb347"/>
+      <circle cx="17" cy="-5" r="3" fill="#ffe092"/>
+    </g>
+  </defs>
+
+  <!-- The last sun over the far ridge. -->
+  <path fill="url(#bay-sky)" d="M0 0h1200v256H0z"/>
+  <ellipse cx="366" cy="148" rx="344" ry="320" fill="url(#bay-light)"/>
+  <circle cx="366" cy="144" r="58" fill="#fffcdb"/>
+  <path fill="#fff7dd" opacity=".85" d="M0 97V39q31 2 45 30 15-13 37 5 13-30 47-16 24-26 60-8 13 7 19 20 12-3 20 9 42-4 69 7l-121 1 41 8Z"/>
+  <path fill="#ffcf9c" opacity=".7" d="m0 97 171-2-29-6 62-4-96-1-7-5-26 7-48 2 18 4Z"/>
+  <path fill="#fff9e2" d="m99 114 120-2 78 3-151 3zm158 36 142-4-70 7zm-60 10 95-1-66 3zm227-88 74-3 31 4-99 2zm-39 48 91-5q22-12 51-9 5-16 34-20 17-29 61-10 21-25 60 4l19 13 56 13-87 4 29 5Zm31 19 119-4-28 5zm496-60 33-3q13-14 29-10 21-28 65-10 32-10 52 9 30-5 38 7l71 7Z"/>
+  <path fill="#ffd5a0" d="m385 120 149-8-18-3 57-1 11-6 68-2-21 5 70 1-18 5 50 5Zm114 8 112-4-61 5Z"/>
+  <path fill="#ffefc6" d="m0 171 143-10 29 8 247 2-115 7 97 3-401 7zm469-16 138-4 88 3-82 2z"/>
+  <path fill="#99c9cb" d="m0 179 93-27 95 28 74-22 75 43 59-14 21 4 69-40 23 3 67-44 34 6 40 33 69-18 86 39 114-48 69 34 105-27 117-14v134H0Z"/>
+  <path fill="#71b2bd" d="m576 110 34 6 40 33 61-14 55 71-129-5-38-30 18 29-41-28 11-29Zm-314 48 75 43-17 8-61-29-41-1Z"/>
+  <path fill="#ffe6b1" opacity=".75" d="m486 151 23 3 67-44-26 30-12-1-28 25zm90-41 34 6 40 33-47-27-9 2Z"/>
+  <path fill="#5a9eaf" d="m0 132 46-16 34 12 67 43 58 4 30 16 64 7 44 30 87-20 58-16 53-4 85-29 30-1 43-35 41 6 67 42 63 19 22-6 69-34 36 9 78-48 54 10 81-11v137H0Z"/>
+  <path fill="#367e94" d="m0 148 36 9 42 25 33 2 58 23 46 6 38 22 101 12H0zm486 92 71-31 49-7 52-26 26-5 76 33 83-10 93-30 39 15 78-30 32 1 39-19 76-19v138H486Z"/>
+  <g color="#367e94">
+    <use href="#bay-fir" transform="translate(94 203) scale(.29)"/>
+    <use href="#bay-fir" transform="translate(127 207) scale(.2)"/>
+    <use href="#bay-fir" transform="translate(667 194) scale(.3)"/>
+    <use href="#bay-fir" transform="translate(1039 185) scale(.45)"/>
+  </g>
+  <path fill="#397f8c" d="m0 204 49-7 26 9 69 9 37 18 100 9 153-4 71-7 27 2 76-14 54 1 107-33 61 18 78-15 44 3 76-13 125-40 47-3v115H0Z"/>
+  <g>
+    <use href="#bay-gull" transform="translate(507 61) rotate(-12) scale(.72)"/>
+    <use href="#bay-gull" transform="translate(566 42) rotate(11) scale(.47)"/>
+    <use href="#bay-gull" transform="translate(457 90) rotate(8) scale(.38)"/>
+    <use href="#bay-gull" transform="translate(252 139) rotate(-14) scale(.36)"/>
+    <use href="#bay-gull" transform="translate(220 152) rotate(17) scale(.22)"/>
+  </g>
+
+  <!-- Reflecting water and a single gaff-rigged boat. -->
+  <path fill="url(#bay-sea)" d="M0 238h1200v242H0z"/>
+  <path fill="#e3f6db" d="m0 238 504-2 162 6-394 1 109 3-208 1zm151 15 131-3-60 5zm376 10 155-6-45 6zm-494 30 165-9-19 8zm-33 34 219-11-145 14zm172 32 214-7-97 9zm253 24 163-13-68 10zm-152 44 211-13-104 11zm176 21 77-3-63 6z"/>
+  <path fill="#f5eca7" opacity=".62" d="m275 240 213 2-89 7 31 6-18 4 28 5-47 8 33 3-26 8 20 4-88 8 60 3-40 16 2 7-61 9 23-8-29-3 60-14-38-2 23-12-36-8 55-7-63-4 53-7-28-5 22-6-62-3 51-6Z"/>
+  <path fill="#fffbd5" d="m243 243 204-2-101 5zm63 11 172-4-64 6zm-78 19 190-9-61 8zm74 9 164-4-139 9zm-47 26 122-8-51 8zm81 8 55-4-33 6zm-92 20 108-8-44 8zm13 18 56-5-32 6zm18 35 89-6-27 6z"/>
+  <path fill="#138da4" opacity=".72" d="m6 277 243-5-136 12zm182 34 75-8-29 7zm308-36 108-2-55 6zm23 37 130-6-37 7zm-72 49 77-1-20 5zm-273 30 73-13-39 10zm147 12 230-11-116 11zm215 18 136-12-56 12z"/>
+  <g transform="translate(437 337)">
+    <path fill="#277c96" d="m-41 11 129-6-64 12 12 5-49 3 23-6Z"/>
+    <path fill="#a5e8d2" d="m-68 7 139-4-9 4-76 6zm40 14 28-1-14 4zm29 10 33-4-6 4Z"/>
+    <path stroke="#804640" stroke-width="3" d="M0 2v-84"/>
+    <path fill="#e85239" d="m-1-81-26 5 26 6Zm-31 77 69-4L24 4h-46Z"/>
+    <path fill="#233f53" d="m-23 0 52-1-5 6h-42Z"/>
+    <path fill="#fffae2" d="M-4-68Q-37-31-34-10l30-3Zm9 6v48l29-1Z"/>
+    <path fill="#eed091" d="M-4-68q-15 29-11 56l11-1Zm9 6 21 47h8Z"/>
+  </g>
+  <use href="#bay-shine" transform="translate(238 285) scale(.6)"/>
+  <use href="#bay-shine" transform="translate(316 317)"/>
+  <use href="#bay-shine" transform="translate(299 326) scale(.5)"/>
+  <use href="#bay-shine" transform="translate(361 265) scale(.45)"/>
+  <use href="#bay-shine" transform="translate(537 346) scale(.6)"/>
+  <use href="#bay-shine" transform="translate(379 390) scale(.66)"/>
+  <use href="#bay-shine" transform="translate(267 411) scale(.48)"/>
+
+  <!-- The cliff, the scalloped tideline and the spreading shoal below it. -->
+  <path fill="#80e1c5" d="m1200 236-476 11-104 23-77 19 85 5-51 12 39 4-70 23 81-5 88 10-114 19 39 13-76 25 117-4-48 22 105 2-93 39-59 26h614Z"/>
+  <path fill="#ddf9da" d="m1199 261-482-2-121 28 121-6-79 12 69 1-99 22 115-2-45 11 102 11-116 19 54 14 133-9-59 14-152 8 57 5 104-4-96 23 101-6-107 44 9 15-70 21h562Z"/>
+  <path fill="#258ca0" d="m1200 247-472 15-91 17 112-4-98 24 114-4-47 9-71 3 111 4 47 15 70-3-61 17-103 14 106 1 130-8-142 25 2 13 104 18-93 36 382 41Z"/>
+  <path fill="url(#bay-rock)" d="M661 278 685 240 752 212 873 216 934 204 1002 224 1104 196 1200 186V434L911 394 804 361 780 331 742 317 723 282Z"/>
+  <path fill="#785d5b" d="m682 245 38 9-15 18-44 6Zm34 13 79 3-12 18-48 31-12-28-29 1Zm74 15 124-4-54 72-32-1-9-26-43 9Zm173-9 81-13-74 114-67-5Z"/>
+  <path fill="#a16c5c" d="m746 262-8 43 18-5 7-36zm40 8-29 48 25 9 14-19 8-41zm62 30-35 27 14 31 56 13 30-72Z"/>
+  <path fill="#ffcf88" d="m674 259 11-19 67-28 34 45-65 1-8 14-17-14Zm64 9 24-4-24 35zm36 4 16 2-28 29zm82 24-24 42-31-13 19-30Z"/>
+  <path fill="#e39a62" d="m700 244 52-32 76 19-46 31-58-6Zm37 22 27-11-14 25-12 29Zm48 9 25-14-13 39-12 19Z"/>
+  <path fill="#2c7164" d="m674 249 17-16 55-22 149-18 91 8 94-39 120 5v116l-132 36-202-11-94-31-24-23Z"/>
+  <path fill="url(#bay-meadow)" d="M682 244Q728 212 774 211T892 208L965 224 1086 170 1200 175V317L1042 338Q925 314 833 286L771 258 732 245Z"/>
+  <path fill="#e2ed77" d="M682 244Q758 206 821 218L776 223 728 241 783 237 798 242 751 250 732 245Z"/>
+  <g color="#27796e">
+    <use href="#bay-fir" transform="translate(764 222) scale(.53)"/>
+    <use href="#bay-fir" transform="translate(793 225) scale(.34)"/>
+    <use href="#bay-fir" transform="translate(930 232) scale(.76)"/>
+    <use href="#bay-fir" transform="translate(978 236) scale(.5)"/>
+    <use href="#bay-fir" transform="translate(1083 217) scale(.76)"/>
+    <use href="#bay-fir" transform="translate(1152 210) scale(1.04)"/>
+  </g>
+
+  <!-- Lantern room, cast shadow and keeper's house. -->
+  <path fill="#458862" d="m802 240 77-13 75 13 34 10-52 4-56-6-30 4Z"/>
+  <path fill="#fff7d9" d="M808 241 822 108h47l16 133q-40 10-77 0Z"/>
+  <path fill="#d5dada" d="m847 244 2-136h20l16 133-21 4Z"/>
+  <path fill="#83acb3" d="m868 244-9-136h10l16 133Z"/>
+  <path fill="#e8563e" d="m817 150 57 1 4 32-65 1Z"/>
+  <path fill="#c33d38" d="m848 151 26 0 4 32h-30Z"/>
+  <path fill="#97343a" d="m862 151 12 0 4 32h-13Z"/>
+  <path fill="#f79652" d="m817 150 10 1-4 32-10 1Z"/>
+  <path fill="#315568" d="M830 126h6v14h-6zm-4 70h7v12h-7zm29-33h6v11h-6zm-20 80v-19a9 9 0 0 1 18 0v20Z"/>
+  <path fill="#e78a4b" d="M838 243v-19q1-6 6-6v25Z"/>
+  <path fill="#fff0bc" d="M810 240h72v6h-72Z"/>
+  <path fill="#bb7450" d="M832 244h26v5h-26zm-4 5h35v4h-35Z"/>
+  <g fill="#20465b">
+    <path d="M843 34h4v28h-4zM813 103h65l-9 13h-48Z"/>
+    <path d="M824 76h42v24h-42Z"/>
+    <circle cx="845" cy="38" r="4"/>
+  </g>
+  <path fill="#f05c3e" d="M812 77q18-22 33-25 19 5 33 25z"/>
+  <path fill="#ab3a38" d="M845 52q19 5 33 25h-28Z"/>
+  <path fill="#ffae59" d="M812 77q18-22 33-25l-14 25Z"/>
+  <path fill="#263e56" d="M811 76h68v5h-68zm-4 25h76v6h-76z"/>
+  <path fill="#ffcf66" d="M828 81h12v18h-12zm15 0h9v18h-9zm12 0h6v18h-6Z"/>
+  <path fill="#fffda8" d="M828 81h12l-12 16Zm15 0h9l-9 12Z"/>
+  <path fill="none" stroke="#254357" stroke-width="2.6" d="M809 103V90h14m44 0h14v13m-66-13v12m59-12v12"/>
+  <path fill="#f25237" d="M843 39c-15-10-24 6-42-3 13 17 25 2 42 13Z"/>
+  <path fill="#4d9162" d="m945 263 121-11 86 25-113 10Z"/>
+  <path fill="#ece1bb" d="M956 222h100v41H956Z"/>
+  <path fill="#fff4cb" d="m957 224 24-33 24 33v40h-48Z"/>
+  <path fill="#cda478" d="M1004 225h53v39h-53Z"/>
+  <path fill="#a34838" d="M1025 181h11v38h-11Z"/>
+  <path fill="#ffebc4" d="M1024 180h14v5h-14Z"/>
+  <path fill="#ed6037" d="m947 226 32-41h57l30 41h-62l-23-32-24 32Z"/>
+  <path fill="#b13b31" d="m947 226 32-41 31 41-5 4-24-35-24 33Zm63 0h56v5h-56Z"/>
+  <path fill="#ff9750" d="m979 185 57 0 5 7h-57Z"/>
+  <path fill="#285262" d="M975 239h12v25h-12zm41 0h11v13h-11zm21 0h11v13h-11zm-61-22h10v10h-10Z"/>
+  <path fill="#f7d072" d="M1019 239h3v13h-3zm21 0h3v13h-3Z"/>
+  <use href="#bay-bush" color="#428f58" transform="translate(1048 271) scale(.49)"/>
+  <use href="#bay-bush" color="#498e55" transform="translate(918 260) scale(.52)"/>
+  <use href="#bay-bush" color="#509553" transform="translate(939 265) scale(.4)"/>
+  <path fill="#ffdda0" d="M842 253C852 277 915 266 967 282S952 318 923 335L1002 365Q1092 302 1003 279L990 264H975L978 277C931 265 857 266 853 253Z"/>
+  <path fill="none" stroke="#fff4c2" stroke-width="4" d="m732 236 55-4 29 22 42 13 57 6m-177-43v14m21-17v13m24-14v13m17 0v13m15-5v13m22-5v15m27-8v14m24-13v14m24-12v15"/>
+  <use href="#bay-bush" color="#74ac4e" transform="translate(799 266) scale(.48)"/>
+  <use href="#bay-blossoms" transform="translate(771 257) scale(.48)"/>
+  <use href="#bay-blossoms" transform="translate(872 288) scale(.5)"/>
+  <use href="#bay-blossoms" transform="translate(892 298) scale(.4)"/>
+  <path fill="#4e9b62" d="M818 279q99 48 160 9l38 23 39-15 145-7v191H955l-132-89 63-43Z"/>
+  <path fill="#92c15d" d="M845 293q50 21 133-5l-54 25 65-7-63 23-42-11Z"/>
+
+  <!-- Near headlands framing the inlet. -->
+  <path fill="#285667" d="m0 257 58 13 34 29 44 13 14 27 29 9 7 20 54 13-57 12 124 39 76 48H0Z"/>
+  <path fill="#477374" d="m96 303 42 12-20 34 30-5 31 4-13 31 35 8-56 7-44-46Z"/>
+  <path fill="#fcbd71" d="m120 318 16-6 14 27-32 10 9-17zm43 36 16-6 7 20-12 8Zm25 17 52 10-57 12Z"/>
+  <path fill="#1c6467" d="m0 246 62 18 8 17 59 23-35 15 78 39-34 47 89 20 69 55H0Z"/>
+  <use href="#bay-fir" color="#256c65" transform="translate(90 311) scale(.82)"/>
+  <use href="#bay-fir" color="#205362" transform="translate(9 300) scale(1.46)"/>
+  <use href="#bay-bush" color="#428954" transform="translate(98 337) scale(.8)"/>
+  <use href="#bay-fir" color="#194e56" transform="translate(61 390) scale(1.14)"/>
+  <path fill="#7ab24d" d="M0 378Q79 367 148 402T317 443L395 480H0Z"/>
+  <path fill="#1c665a" d="M0 379Q110 393 150 414T298 454L384 480H0Z"/>
+  <g color="#154952">
+    <use href="#bay-bush" transform="translate(9 429) scale(1.65)"/>
+    <use href="#bay-bush" transform="translate(141 457) scale(1.36)"/>
+    <use href="#bay-bush" transform="translate(222 479) scale(.98)"/>
+    <path fill="currentColor" d="M0 409q136 36 306 71H0Z"/>
+  </g>
+  <g color="#1b625e">
+    <use href="#bay-fir" transform="translate(1113 306) scale(1.2)"/>
+    <use href="#bay-pine" transform="translate(1180 317) scale(1.87)"/>
+    <use href="#bay-fir" transform="translate(1062 343) scale(.74)"/>
+  </g>
+  <path fill="#236f68" d="M774 480 879 412 1024 333 1108 297 1200 266v214Z"/>
+  <path fill="url(#bay-meadow)" d="M698 480Q754 425 873 386L1024 333Q1087 307 1200 302v178Z"/>
+  <path fill="#ffdc91" d="M1022 295Q943 301 931 328C902 370 1157 331 978 401Q903 427 835 480H978C1048 417 1158 396 1096 361S932 356 963 326Q986 304 1022 295Z"/>
+  <path fill="#fff0af" d="M835 480q68-53 143-79 91-33 49-45 52 6-34 49-66 26-117 75Z"/>
+  <path fill="#28595c" d="M699 408 724 380 765 378 794 406 746 411zm-62 7 29-20 23 20zm-94 24 16-13 32-3 29 13Z"/>
+  <path fill="#e9a86e" d="m699 408 25-28 41-2-31 14-10 16zm-62 7 29-20-14 20zm-94 24 16-13 32-3-19 10Z"/>
+  <path fill="#dcf6d4" d="m636 409 62 2 114-5-35 6-95 3zm-123 27 139 1-41 5z"/>
+  <g color="#20635a">
+    <use href="#bay-bush" transform="translate(1174 375) scale(1.3)"/>
+    <use href="#bay-bush" transform="translate(1118 431) scale(.81)"/>
+    <use href="#bay-bush" transform="translate(718 482) scale(.88)"/>
+  </g>
+  <path fill="#164d52" d="M1002 480q58-47 108-38 14-56 90-64v102Z"/>
+  <path fill="#236058" d="m0 480 29-31-1-31 25 26 4-43 25 49 58-17-13 28 48 19Zm1200-56-39-55-1 48-57-38 33 63-54 19 118 19Z"/>
+  <use href="#bay-blossoms" transform="translate(108 467) scale(1.18)"/>
+  <use href="#bay-blossoms" transform="translate(174 445) scale(.72)"/>
+  <use href="#bay-blossoms" transform="translate(216 462) scale(.88)"/>
+  <use href="#bay-blossoms" transform="translate(277 471) scale(.52)"/>
+  <use href="#bay-blossoms" transform="translate(1142 443) scale(1.5)"/>
+  <use href="#bay-blossoms" transform="translate(1101 450)"/>
+  <use href="#bay-blossoms" transform="translate(805 449) scale(.88)"/>
+  <use href="#bay-blossoms" transform="translate(839 429) scale(.58)"/>
+</svg>

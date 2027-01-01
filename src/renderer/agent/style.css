@@ -1,0 +1,180 @@
+#agentDialog {
+  width: min(790px, 96vw);
+  line-height: 1.5;
+  padding: 22px;
+}
+#agentPage {
+  overflow-wrap: anywhere;
+}
+#agentTitle {
+  font-size: 17px;
+}
+#agentDialog small {
+  display: block;
+  line-height: 1.65;
+}
+#agentDialog :is(label, b) {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.agentLayout {
+  display: grid;
+  grid-template-columns: minmax(205px, 270px) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 18px;
+}
+#agentDialog textarea {
+  resize: vertical;
+  display: block;
+  width: 100%;
+  line-height: 1.6;
+  margin: 8px 0;
+  user-select: text;
+}
+#agentDialog :is(#answer, #taskSource) {
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  word-break: break-all;
+}
+#scopeMap {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  margin-bottom: 12px;
+}
+#agentDialog nav {
+  margin: 10px 0 15px;
+}
+#agentDialog #agentSteps {
+  margin-top: 0;
+}
+#agentDialog .tools {
+  margin: 15px 0;
+}
+#agentDialog .tools button {
+  flex: 1;
+}
+#agentDialog #exampleAgent {
+  width: 100%;
+  background: var(--part-tint);
+  color: var(--part);
+  border-color: var(--stroke);
+}
+#agentDialog #exampleAgent:hover {
+  background: var(--hover);
+}
+#rawTask {
+  margin: 12px 0;
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+.edgeInputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.edgeInputs label {
+  display: block;
+  text-align: center;
+}
+.edgeInputs input[type='number'] {
+  padding: 5px;
+  margin: 4px 0;
+}
+#selectAgentBox,
+#stageAgent,
+#scopeFromPatch {
+  width: 100%;
+  margin: 8px 0;
+}
+#agentResult {
+  font-size: var(--text-base);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+}
+#agentResult.error {
+  color: var(--danger);
+}
+#reviewBar,
+#regionBar {
+  padding: 8px 16px;
+  background: var(--info-tint);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  z-index: 2;
+  border-bottom: 1px solid var(--edge);
+}
+#reviewBar small {
+  color: var(--secondary);
+}
+#reviewName {
+  max-width: 16em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--accent);
+}
+#reviewStats,
+#regionBar span {
+  flex: 1;
+}
+:is(.reviewing, .selecting)
+  :is(
+    .rail,
+    .documents,
+    .actions .divider,
+    #save,
+    #openCommands,
+    #openPlan,
+    #agentButton,
+    #menu,
+    #coords,
+    #remaining,
+    #footTool,
+    #locate3
+  ),
+.reviewing:not(.in3d) #drawer,
+.selecting #drawer,
+.selecting #modes,
+.in3d #reviewLayers {
+  display: none;
+}
+.reviewing #stage #board {
+  cursor: grab !important;
+}
+.selecting #stage #board {
+  cursor: crosshair !important;
+}
+@media (max-width: 930px) {
+  #reviewStats {
+    flex-basis: 100%;
+    order: 2;
+  }
+  #reviewBar {
+    gap: 5px;
+    padding: 7px;
+  }
+  #reviewBar button {
+    padding: 5px 7px;
+  }
+}
+@media (max-width: 650px) {
+  .agentLayout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  #scopeMap {
+    display: none;
+  }
+  #agentDialog {
+    padding: 14px;
+  }
+  #reviewName {
+    max-width: 9em;
+  }
+}

@@ -1,0 +1,93 @@
+<dialog id="agentDialog" aria-labelledby="agentTitle">
+  <div class="row">
+    <div>
+      <h2 id="agentTitle" data-icon="agent">AI 方案</h2>
+      <small id="agentPage"></small>
+    </div>
+    <button id="closeAgent" data-icon="close" title="关闭"></button>
+  </div>
+  <div class="agentLayout">
+    <div class="scopeSide">
+      <canvas id="scopeMap" width="500" height="420" aria-label="设计范围预览"></canvas>
+      <div class="row">
+        <b>设计范围</b>
+        <small id="capacity"></small>
+      </div>
+      <nav class="seg" id="scopes">
+        <button>全岛</button>
+        <button>内陆</button>
+        <button>局部</button>
+      </nav>
+      <div id="coordsAgent" hidden>
+        <div class="edgeInputs">
+          <label>
+            左下 X
+            <input type="number" id="ax" value="361" />
+          </label>
+          <label>
+            左下 Z
+            <input type="number" id="az" value="237" />
+          </label>
+          <label>
+            宽
+            <input type="number" id="aw" value="44" />
+          </label>
+          <label>
+            高
+            <input type="number" id="ad" value="36" />
+          </label>
+        </div>
+        <button id="selectAgentBox">在 2D 中框选</button>
+      </div>
+      <small id="scopeCaption"></small>
+    </div>
+    <div class="taskSide">
+      <nav class="seg" id="agentSteps">
+        <button>导出任务</button>
+        <button>导入方案</button>
+      </nav>
+      <div id="agSend">
+        <label for="brief">设计要求</label>
+        <textarea
+          id="brief"
+          rows="4"
+          maxlength="2400"
+          placeholder="在小镇里建一座花园，接通东侧主路，保留农田。"
+        ></textarea>
+        <small>将任务发给 AI，再把回复导入这张蓝图。任务含规划数据和地名，不会自动发送。</small>
+        <div class="tools">
+          <button class="on" id="taskFile">保存任务文件…</button>
+          <button id="taskCopy">复制任务</button>
+        </div>
+        <details id="rawTask">
+          <summary>查看任务 JSON</summary>
+          <textarea
+            readonly
+            rows="5"
+            aria-label="任务 JSON 原文"
+            id="taskSource"
+            spellcheck="false"
+          ></textarea>
+        </details>
+        <button id="exampleAgent">预览西北水庭示例</button>
+      </div>
+      <div id="agReceive" hidden>
+        <div class="row">
+          <label for="answer">方案 JSON</label>
+          <button id="chooseAgent">选择文件…</button>
+          <input type="file" hidden id="agentFile" accept=".json,application/json" />
+        </div>
+        <textarea
+          id="answer"
+          rows="6"
+          spellcheck="false"
+          placeholder="粘贴 AI 返回的 JSON"
+        ></textarea>
+        <small>点击「应用方案」前，蓝图保持不变。</small>
+        <button id="scopeFromPatch" hidden>改用方案中的范围</button>
+        <button class="on" id="stageAgent">预览方案</button>
+      </div>
+      <div id="agentResult" role="status"></div>
+    </div>
+  </div>
+</dialog>

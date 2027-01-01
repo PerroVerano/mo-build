@@ -1,0 +1,25 @@
+/* Local imports are bundled into the single offline HTML document by esbuild. */
+@import './theme/tokens.css';
+@import './ui/base.css';
+@import './ui/canvas.css';
+@import './ui/shell.css';
+@import './ui/overlays.css';
+@import './ui/inspector.css';
+@import './ui/dock.css';
+@import './projects.css';
+@import './import/style.css';
+@import './welcome/style.css';
+@import './construction.css';
+@import './loads.css';
+@import './circle/style.css';
+@import './items/style.css';
+@import './items/tabletop.css';
+@import './items/multi.css';
+@import './preview/style.css';
+@import './agent/style.css';
+@import './parts/habitat.css';
+@import './layers/style.css';
+@import './builder/style.css';
+@import './theme/style.css';
+@import './help/style.css';
+@import './ui/finder.css';

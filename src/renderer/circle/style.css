@@ -1,0 +1,228 @@
+#circlePanel {
+  display: grid;
+  gap: 8px;
+}
+#circlePanel .seg button.on,
+#circleMethod button.on {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+#circleConnectivity button::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  margin: 0 7px 0 5px;
+  background: currentColor;
+  box-shadow:
+    -5px 5px,
+    5px -5px;
+}
+#circleConnectivity button[value='4']::before {
+  box-shadow:
+    -5px 5px,
+    0 5px,
+    5px 0,
+    5px -5px;
+}
+#circlePanel .circle-size {
+  display: grid;
+  grid-template-columns: minmax(42px, 1fr) 26px 70px 26px 18px;
+  align-items: center;
+  gap: 4px;
+}
+.circle-size span {
+  color: var(--dim);
+  text-align: right;
+}
+.circle-size button {
+  padding: 0;
+  height: 26px;
+}
+.circle-size .icon {
+  width: 14px;
+  height: 14px;
+}
+#circlePanel input {
+  background: var(--shell);
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  height: 27px;
+  margin: 0;
+  width: 100%;
+  color: var(--ink);
+  text-align: center;
+  appearance: textfield;
+}
+#circlePanel input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#circleGuide {
+  color: var(--accent);
+  font-size: var(--text-small);
+  height: 26px;
+  padding: 0 7px;
+}
+#circleGuide .icon {
+  width: 14px;
+  height: 14px;
+}
+#circleSheet {
+  width: min(930px, 96vw, calc(94dvh + 42px));
+  max-height: 95dvh;
+  padding: 0;
+  background: var(--shell);
+}
+.circle-head,
+.circle-foot {
+  display: flex;
+  align-items: center;
+  padding: 14px 18px;
+  gap: 8px;
+}
+.circle-head h2 {
+  flex: 1;
+  line-height: 1.4;
+}
+#circleHeading {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+#circleMethod button {
+  min-width: 60px;
+  padding: 0 7px;
+}
+#circleCaption {
+  padding: 0 18px 12px;
+  color: var(--secondary);
+}
+.circle-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 254px;
+  border-block: 1px solid var(--line);
+  background: var(--panel);
+}
+#circleMap {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.circle-rows {
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  min-block-size: 100%;
+}
+.circle-rows .row {
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+}
+#circleList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+}
+#circleList button {
+  justify-content: start;
+  height: 34px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  padding: 0 5px;
+  gap: 10px;
+}
+#circleList button:hover {
+  background: var(--control);
+}
+#circleList b {
+  width: 26px;
+  flex: none;
+  color: var(--dim);
+  font-weight: 500;
+  font-size: var(--text-small);
+  text-align: center;
+}
+#circleList small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  padding-right: 6px;
+}
+#circleList button[aria-current] {
+  color: var(--warning);
+  background: var(--warning-tint);
+}
+#circleList button[aria-current] b {
+  color: inherit;
+  font-weight: bold;
+}
+.circle-foot > div {
+  flex: 1;
+}
+#circleInstruction {
+  font-size: var(--text-title);
+  margin-left: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+#circleOffset {
+  display: block;
+  color: var(--secondary);
+  margin-top: 3px;
+}
+#circleResult {
+  display: block;
+  color: var(--accent);
+  padding: 0 18px 10px;
+}
+@media (max-width: 720px) {
+  #circleSheet {
+    width: min(96vw, max(310px, calc(95dvh - 226px)));
+  }
+  .circle-head,
+  .circle-foot {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+  .circle-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .circle-rows {
+    display: none;
+  }
+  .circle-foot > div {
+    flex: 1 1 100%;
+  }
+  .circle-foot button {
+    flex: 1;
+  }
+  .circle-head h2 {
+    font-size: 14px;
+  }
+  #circleMethod {
+    order: 1;
+    width: 100%;
+  }
+  #circleCaption {
+    padding: 0 12px 10px;
+  }
+  #circleInstruction {
+    font-size: 14px;
+    margin-left: 6px;
+  }
+}
+@media (max-height: 630px) {
+  .circle-head,
+  .circle-foot {
+    padding: 7px 12px;
+    gap: 6px;
+  }
+  .circle-head h2 {
+    font-size: 14px;
+  }
+  #circleCaption {
+    padding-bottom: 7px;
+  }
+}

@@ -1,0 +1,55 @@
+<div id="viewPanel">
+  <section>
+    <div class="row">
+      <h2 data-icon="cube">3D 视图</h2>
+      <small id="viewName"></small>
+    </div>
+    <nav id="styles3" class="seg">
+      <button>地面</button>
+      <button>层高</button>
+    </nav>
+    <div id="ramp3"></div>
+    <div class="row">
+      <label for="gain" title="只改变显示比例，不改变实际层高">高度比例</label>
+      <strong id="gainText">2.0×</strong>
+    </div>
+    <input id="gain" type="range" min="0.5" max="4" value="2" step="0.1" />
+    <div class="row">
+      <label class="switch">
+        <input type="checkbox" id="grid" />
+        网格
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="names3" checked />
+        地名
+      </label>
+    </div>
+    <label class="switch" title="未编辑的地块沿用原地形和层高，与 2D 同步">
+      <input type="checkbox" id="base3" />
+      使用原地形
+    </label>
+    <label
+      class="switch height-key"
+      title="放大层高图可见角标，待定格暂用估值。开关也控制出图标记，不影响施工检查。"
+    >
+      层高标记
+      <span>推算</span>
+      <span>待定</span>
+      <input type="checkbox" id="heightMarks3" aria-label="显示层高来源标记" checked />
+    </label>
+  </section>
+  <section>
+    <h2 data-icon="compass">取景</h2>
+    <div class="views">
+      <button id="all3">全岛</button>
+      <button id="area3">2D 视野</button>
+      <button id="latest3">最近绘制</button>
+      <button id="flat3">正上方</button>
+    </div>
+  </section>
+  <section>
+    <h2 data-icon="locate">地块信息</h2>
+    <p id="info3">单击地块查看详情</p>
+    <button id="locate3" disabled>在 2D 中定位</button>
+  </section>
+</div>

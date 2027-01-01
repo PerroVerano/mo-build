@@ -1,0 +1,403 @@
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { zipSync } = require('fflate');
+
+async function verifyCacheGuide(run, button, text) {
+  const command = (name) =>
+    readFileSync(join(__dirname, '../src/renderer/cache-commands', name), 'utf8')
+      .trim()
+      .replaceAll('\r\n', '\n');
+  const displayed = () => run("document.getElementById('cacheCommand').value");
+  await button('cacheGuide');
+  assert.ok(
+    await run(
+      "document.getElementById('cacheGuideDialog').open && document.getElementById('cacheCommand').readOnly",
+    ),
+  );
+  assert.equal(
+    await displayed(),
+    command(process.platform === 'darwin' ? 'playcover.zsh' : 'windows.ps1'),
+  );
+  await button('cacheWindows');
+  assert.equal(await displayed(), command('windows.ps1'));
+  assert.match(await text('cacheHow'), /PowerShell/);
+  const copy = (denied) =>
+    run(`(async()=>{
+    let copied;
+    const box=document.getElementById('cacheCommand');
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{
+      if(${denied})throw Error('blocked');
+      copied=value;
+    }}});
+    try {
+      await document.getElementById('copyCacheCommand').onclick();
+      return copied ?? box.value.slice(box.selectionStart,box.selectionEnd);
+    } finally {delete navigator.clipboard;}
+  })()`);
+  assert.equal(await copy(false), command('windows.ps1'));
+  assert.match(await text('cacheCopyStatus'), /已复制/);
+  await button('cacheMac');
+  assert.equal(await displayed(), command('playcover.zsh'));
+  assert.match(await text('cacheHow'), /终端/);
+  assert.doesNotMatch(await text('cacheCopyStatus'), /已复制/);
+  assert.equal(await copy(true), command('playcover.zsh'));
+  assert.match(await text('cacheCopyStatus'), /已选中/);
+  await run("document.querySelector('#cacheGuideDialog [data-dismiss]').click()");
+  assert.ok(
+    await run(
+      "document.getElementById('projectDialog').open && !document.getElementById('cacheGuideDialog').open",
+    ),
+  );
+}
+
+async function cacheSelection(run, kind, neighborhood = false, fixture) {
+  const { residentialGameFiles, neighborhoodGameFiles } = await import('./fixtures/game.js');
+  const data = fixture ?? (neighborhood ? neighborhoodGameFiles() : residentialGameFiles());
+  const entries = ['zip', 'previous'].includes(kind) ? { '导入.zip': zipSync(data) } : data;
+  const encoded = Object.entries(entries).map(([path, bytes]) => [
+    path,
+    Buffer.from(bytes).toString('base64'),
+  ]);
+  return run(`(async()=>{
+    const transfer=new DataTransfer();
+    for(const [path,bytes] of ${JSON.stringify(encoded)}){
+      const f=new File([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],path.split('/').at(-1));
+      if('${kind}'==='folder')Object.defineProperty(f,'webkitRelativePath',{value:'Documents/'+path});
+      transfer.items.add(f);
+    }
+    if('${kind}'==='zip')await window.ondrop({dataTransfer:transfer,preventDefault(){}});
+    else {
+      const input=document.getElementById('${kind === 'folder' ? 'terrainFolder' : kind === 'previous' ? 'previousCache' : 'cacheFiles'}');
+      input.files=transfer.files;
+      await input.onchange();
+    }
+  })()`);
+}
+
+module.exports = async ({
+  win,
+  run,
+  button,
+  frame,
+  text,
+  count,
+  base,
+  taskState,
+  fileInput,
+  projectImage,
+  selectTab,
+  files,
+  choose,
+}) => {
+  const { terrainFile } = await import('./fixtures/terrain.js');
+  const sample = terrainFile();
+  const previous = await base();
+  const tabs = await count('.project-tab');
+  const submit = async () => {
+    await run("document.getElementById('projectForm').requestSubmit()");
+    await frame();
+  };
+  const cancel = async () => {
+    await run("document.querySelector('#projectDialog [data-dismiss]').click()");
+    await frame();
+  };
+  const disabled = () => run("document.getElementById('createProject').disabled");
+  await button('newProject');
+  assert.deepEqual(
+    await run(
+      "Array.from(document.querySelectorAll('#projectForm input[type=radio]'), i=>i.value)",
+    ),
+    ['blank', 'random', 'import'],
+  );
+  assert.equal(await count('#projectForm #exampleFromNew'), 0);
+  assert.ok(await run("document.getElementById('cacheGuide')?.hidden"));
+  await button('importOption');
+  assert.ok(await run("!document.getElementById('cacheGuide').hidden"));
+  assert.equal(await disabled(), true);
+  assert.deepEqual(
+    await run("Array.from(document.querySelectorAll('#terrainActions button'),b=>b.id)"),
+    ['readGame', 'pickCache', 'pickTerrain'],
+  );
+  await run("document.getElementById('readGame').onclick()");
+  assert.equal(await disabled(), false);
+  assert.match(await text('terrainStatus'), /1,?950/);
+  const house = { id: 'house', x: 405.5, z: 218, w: 6, d: 5, turn: 1 };
+  const included = () =>
+    run("!!document.querySelector('#houseChoice:not([hidden]) #importHouses:checked')");
+  assert.ok(await included(), '从游戏读取后应预览已识别的住宅');
+  assert.match(await text('houseChoice'), /1 栋/);
+  assert.doesNotMatch(await text('terrainDetails'), /Uid_|\.cache|\/Users\//);
+  const gamePreview = await text('terrainStatus');
+  await cacheSelection(run, 'files');
+  assert.equal(await text('terrainStatus'), gamePreview);
+  assert.ok(await included());
+  await button('importHouses');
+  assert.equal(await included(), false);
+  assert.equal(await disabled(), false);
+  await cacheSelection(run, 'zip');
+  assert.ok(await included());
+  await button('reviewHouses');
+  assert.equal(await count('#houseList input:checked'), 1);
+  assert.match(await text('houseList'), /朝西/);
+  await run("document.querySelector('#houseList input').click()");
+  await button('confirmHouses');
+  assert.equal(await included(), false);
+  await button('importHouses');
+  assert.ok(await included());
+  assert.equal(await text('terrainStatus'), gamePreview);
+  assert.equal(await text('terrainFilename'), '导入.zip');
+  await verifyCacheGuide(run, button, text);
+  assert.equal(await text('terrainStatus'), gamePreview);
+  assert.equal(await text('terrainFilename'), '导入.zip');
+  assert.equal(await disabled(), false);
+  await fileInput('cacheFiles', 'broken', '损坏.zip');
+  assert.equal(await included(), false);
+  assert.match(await text('terrainStatus'), /ZIP/);
+  assert.equal(await disabled(), true);
+  await submit();
+  assert.equal(await count('.project-tab'), tabs);
+  await fileInput('terrainFile', 'X,Z,高\n0,1,2', '坏表.csv');
+  assert.match(await text('terrainStatus'), /表头|列/);
+  assert.equal(await disabled(), true);
+  await fileInput('terrainFile', sample, '海风.csv');
+  assert.ok(await run("document.getElementById('houseChoice').hidden"));
+  assert.ok(await run("document.getElementById('surveyChoice').hidden"));
+  assert.equal(await disabled(), false);
+  assert.match(await text('terrainStatus'), /1,?949/);
+  assert.ok(await run("!document.getElementById('terrainPreview').hidden"));
+  const dropNames = (names) =>
+    run(`(async()=>{
+    const data=new DataTransfer();
+    for(const name of ${JSON.stringify(names)}) data.items.add(new File([''],name));
+    await window.ondrop({dataTransfer:data,preventDefault(){}});
+  })()`);
+  await dropNames(['第一份.csv', '第二份.csv']);
+  assert.equal(await disabled(), true);
+  assert.match(await text('terrainStatus'), /一份/);
+  await dropNames(['地形.bin']);
+  assert.match(await text('terrainStatus'), /CSV/);
+  await fileInput('terrainFile', sample, '海风.csv');
+  assert.equal(await text('terrainMethod'), '按文件换算');
+  await fileInput('terrainFile', '无效', '错误.csv');
+  assert.equal(await disabled(), true);
+  assert.ok(await run("document.getElementById('terrainPreview').hidden"));
+  await run(`(async()=>{
+    let finishFirst;
+    const slow = new File([], '先选.csv');
+    slow.text = () => new Promise(resolve => { finishFirst = resolve; });
+    const drop = file => window.ondrop({dataTransfer:{files:[file]},preventDefault(){}});
+    const first = drop(slow);
+    await drop(new File(['错误格式'],'后选.csv'));
+    finishFirst(${JSON.stringify(sample)});
+    await first;
+  })()`);
+  assert.equal(await text('terrainFilename'), '后选.csv');
+  assert.equal(await disabled(), true);
+  assert.match(await text('terrainStatus'), /表头|列/);
+  await cancel();
+  assert.equal(await base(), previous);
+  assert.equal(await count('.project-tab'), tabs);
+  await button('newProject');
+  await button('importOption');
+  await run("document.getElementById('readGame').onclick()");
+  win.setContentSize(800, 560);
+  await frame();
+  const fits = (id = 'projectDialog') =>
+    run(
+      `(()=>{const d=document.getElementById('${id}');return d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight+1})()`,
+    );
+  assert.ok(await fits());
+  // Exercise the maximum form height even though this synthetic island has no V2 match.
+  await run("document.getElementById('interiorChoice').hidden=false");
+  assert.ok(await fits(), '最小窗口中应同时容纳住宅与内陆校准选项');
+  await run("document.getElementById('interiorChoice').hidden=true");
+  await button('reviewHouses');
+  assert.ok(await fits('houseDialog'), '最小窗口中应完整显示住宅核对窗口');
+  await button('confirmHouses');
+  win.setContentSize(1360, 800);
+  await submit();
+  assert.equal((await taskState()).editableCount, 1412);
+  assert.equal((await taskState()).referenceOn, true);
+  assert.deepEqual((await taskState()).items, [house]);
+  await choose('modes', 1);
+  assert.deepEqual((await taskState()).items, [house]);
+  await choose('modes', 0);
+  await button('closeProject');
+  await button('discardClose');
+  assert.equal(await base(), previous);
+  await cacheSelection(run, 'zip');
+  await button('importHouses');
+  await submit();
+  assert.equal((await taskState()).items, undefined);
+  await button('closeProject');
+  await button('discardClose');
+  assert.equal(await base(), previous);
+  await require('./import-v3-electron.cjs')({
+    win,
+    run,
+    button,
+    frame,
+    text,
+    count,
+    taskState,
+    files,
+    submit,
+    cancel,
+    projectImage,
+    cacheSelection,
+    fits,
+    fileInput,
+  });
+  assert.equal(await base(), previous);
+  assert.equal(await count('.project-tab'), tabs);
+  await run(`(async()=>{
+    const data=new DataTransfer();
+    data.items.add(new File([${JSON.stringify(sample)}],'测试.csv'));
+    await window.ondrop({dataTransfer:data,preventDefault(){}});
+    document.getElementById('projectName').value='海风';
+  })()`);
+  assert.equal(await count('.project-tab'), tabs);
+  assert.equal(await disabled(), false);
+  await submit();
+  assert.equal(await count('.project-tab'), tabs + 1);
+  assert.equal(await text('dims'), '49 × 38 格');
+  assert.equal(await text('state'), '未保存');
+  const imported = await taskState();
+  assert.equal(imported.items, undefined);
+  assert.equal(imported.editableCount, 1412);
+  assert.ok(imported.referenceOn);
+  assert.deepEqual(imported.referencePaving, [[401, 237, 1, 1, '暖黄石砖路']]);
+  assert.equal(await run("document.getElementById('save').onclick()"), true);
+  const saved = readFileSync(files.get('海风.mobuild'), 'utf8');
+  assert.doesNotMatch(saved, /测试\.csv|nav_estimate/);
+  await choose('modes', 1);
+  assert.ok(
+    await run(
+      "document.body.classList.contains('in3d') && document.getElementById('base3').checked",
+    ),
+  );
+  await selectTab(0);
+  assert.equal(await base(), previous);
+  await selectTab(tabs);
+  assert.deepEqual(await taskState(), imported);
+  await choose('modes', 0);
+  await button('closeProject');
+  await fileInput('planFile', saved, '海风.mobuild');
+  assert.deepEqual(await taskState(), imported);
+  await button('closeProject');
+  await button('discardClose');
+  assert.equal(await base(), previous);
+  assert.equal(await count('.project-tab'), tabs);
+  await button('newProject');
+  await projectImage('新建', 'MOBUILD_IMPORT_IMAGES');
+  await button('importOption');
+  assert.equal(await disabled(), true);
+  const calibrated = readFileSync(join(__dirname, '../data/岛屿层高-V2.csv'), 'utf8');
+  const newer = calibrated.replace('491,296,nav,,,,,,,-0.3,0,', '491,296,nav,,,,,,,-0.6,-1,');
+  await fileInput('terrainFile', newer, '岛屿快照.csv');
+  assert.equal(await run("!document.getElementById('interiorChoice').hidden"), true);
+  assert.equal(await run("document.getElementById('applyInterior').checked"), false);
+  const independent = await text('terrainStatus');
+  await button('applyInterior');
+  assert.match(await text('terrainStatus'), /272/);
+  await button('applyInterior');
+  assert.equal(await text('terrainStatus'), independent);
+  await button('applyInterior');
+  await projectImage('内陆校准', 'MOBUILD_IMPORT_IMAGES');
+  win.setContentSize(800, 560);
+  await frame();
+  assert.ok(await fits());
+  win.setContentSize(1360, 800);
+  await frame();
+  await fileInput('terrainFile', calibrated, '我的岛屿.csv');
+  assert.equal(
+    await run(
+      "document.getElementById('interiorChoice').hidden && !document.getElementById('applyInterior').checked",
+    ),
+    true,
+  );
+  assert.equal(await text('terrainMethod'), '匹配 V2 校准数据');
+  assert.match(await text('terrainStatus'), /272/);
+  assert.match(await text('terrainStatus'), /5,?070/);
+  await projectImage('导入地形', 'MOBUILD_IMPORT_IMAGES');
+  await button('cacheGuide');
+  await projectImage('提取缓存', 'MOBUILD_IMPORT_IMAGES');
+  win.setContentSize(800, 560);
+  await frame();
+  assert.ok(
+    await run(
+      "(()=>{const d=document.getElementById('cacheGuideDialog');return d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight+1})()",
+    ),
+  );
+  await run("document.querySelector('#cacheGuideDialog [data-dismiss]').click()");
+  await frame();
+  assert.ok(await fits());
+  win.setContentSize(1360, 800);
+  await cancel();
+  await cacheSelection(run, 'zip', true);
+  await run("document.getElementById('projectName').value='新街区'");
+  await projectImage('住宅导入', 'MOBUILD_HOUSE_IMAGES');
+  await button('reviewHouses');
+  assert.equal(await count('#houseList input:checked'), 4);
+  await projectImage('核对住宅', 'MOBUILD_HOUSE_IMAGES');
+  const uncheckFirst = () => run("document.querySelector('#houseList input').click()");
+  await uncheckFirst();
+  await run("document.querySelector('#houseDialog [data-dismiss]').click()");
+  await button('reviewHouses');
+  assert.equal(await count('#houseList input:checked'), 4, '取消核对应丢弃临时选择');
+  await uncheckFirst();
+  assert.match(await text('houseTotal'), /3 \/ 4/);
+  await button('confirmHouses');
+  assert.match(await text('houseCount'), /3 \/ 4/);
+  await submit();
+  const selected = (await taskState()).items;
+  assert.deepEqual(selected, [
+    { ...house, x: 423, z: 234, turn: 0 },
+    { ...house, x: 404.5, z: 220.5, turn: 1 },
+    { ...house, x: 439, z: 219, turn: 3 },
+  ]);
+  assert.equal(await run("document.getElementById('save').onclick()"), true);
+  const neighborhood = readFileSync(files.get('新街区.mobuild'), 'utf8');
+  await button('closeProject');
+  await fileInput('planFile', neighborhood, '新街区.mobuild');
+  assert.deepEqual((await taskState()).items, selected);
+  await button('closeProject');
+  await button('discardClose');
+  assert.equal(await base(), previous);
+  assert.equal(await count('.project-tab'), tabs);
+  return saved;
+};
+
+module.exports.offline = async (win) => {
+  const run = (code) => win.webContents.executeJavaScript(code);
+  assert.equal(await run('typeof window.moDesktop'), 'undefined');
+  await cacheSelection(run, 'zip');
+  const valid = () =>
+    run(
+      "document.getElementById('projectDialog').open && !document.getElementById('createProject').disabled",
+    );
+  assert.ok(await valid());
+  assert.match(await run("document.getElementById('terrainStatus').textContent"), /1,?950/);
+  await run("document.getElementById('cacheGuide').click()");
+  assert.ok(
+    await run(
+      "document.getElementById('cacheGuideDialog').open && document.getElementById('cacheCommand').value.includes('SceneUgcCache')",
+    ),
+  );
+  await run("document.querySelector('#cacheGuideDialog [data-dismiss]').click()");
+  assert.ok(await run("document.getElementById('terrainFolder').webkitdirectory"));
+  const { plantedGameFiles } = await import('./fixtures/game.js');
+  await cacheSelection(run, 'zip', false, plantedGameFiles());
+  await run("document.getElementById('reviewLayout').click()");
+  assert.equal(await run("document.querySelectorAll('#surveyList select').length"), 2);
+  await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
+  await cacheSelection(run, 'folder');
+  assert.ok(await valid());
+  assert.match(await run("document.getElementById('terrainStatus').textContent"), /1,?950/);
+  await run("document.getElementById('projectForm').requestSubmit()");
+  assert.equal(await run('window.MoBuild.task().state.editableCount'), 1412);
+  assert.deepEqual(await run('window.MoBuild.task().state.items'), [
+    { id: 'house', x: 405.5, z: 218, w: 6, d: 5, turn: 1 },
+  ]);
+};

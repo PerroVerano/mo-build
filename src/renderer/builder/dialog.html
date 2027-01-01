@@ -1,0 +1,91 @@
+<dialog id="builder" aria-labelledby="buildHeading">
+  <div class="build-head">
+    <h2 id="buildHeading" data-icon="build">分步建设器</h2>
+    <select id="buildSource" aria-label="选择项目"></select>
+    <select id="buildTarget" aria-label="选择蓝图或组件"></select>
+    <div class="build-strategy">
+      <span>施工模式</span>
+      <div id="buildStrategies" class="seg" role="group" aria-label="施工模式">
+        <button data-mode="learn">易学</button>
+        <button data-mode="efficient">高效</button>
+        <button data-mode="area">分区</button>
+      </div>
+    </div>
+    <button id="buildRead" data-icon="file" title="只读打开项目或组件（.mobuild / .mopart）">
+      <span>读取文件</span>
+    </button>
+    <input type="file" id="buildFile" hidden accept=".mobuild,.mopart" />
+    <button id="buildClose" data-dismiss data-icon="close" title="返回编辑器 (Esc)"></button>
+  </div>
+  <div id="buildMessage" role="status" hidden></div>
+  <div class="build-body">
+    <div class="build-index">
+      <button id="buildOverview" data-icon="map">
+        施工总览
+        <span id="buildProgress"></span>
+      </button>
+      <progress id="buildMeter" aria-label="已完成进度"></progress>
+      <div id="buildSteps" aria-label="施工目录"></div>
+      <div class="build-storage">
+        <small id="buildStorage"></small>
+        <button id="buildReset" title="清除当前目标三种模式共用的进度">重置</button>
+      </div>
+    </div>
+    <div class="build-reader">
+      <div class="build-bar">
+        <button id="buildDirectory" data-icon="layers" title="施工目录"></button>
+        <div class="seg" id="buildModes" role="group" aria-label="施工对照">
+          <button title="按目录顺序显示此前所有步骤，含未勾选的步骤">施工前</button>
+          <button title="按目录顺序显示截至本步的布局，含未勾选的步骤">本步完成</button>
+          <button>最终布局</button>
+        </div>
+        <select
+          id="buildBrush"
+          aria-label="最大笔宽"
+          title="按可用的方形笔宽重新编排，保留已完成的工作"
+          hidden
+        ></select>
+        <span class="build-space"></span>
+        <button id="buildLocate" data-icon="locate" title="定位本步 (0)"></button>
+        <button id="buildFit" data-icon="fit" title="查看全图"></button>
+        <button id="buildOut" data-icon="minus" title="缩小"></button>
+        <button id="buildIn" data-icon="plus" title="放大"></button>
+        <button id="buildExport" data-icon="export" title="导出本步完成图 PNG">
+          <span>导出本步</span>
+        </button>
+      </div>
+      <div class="build-view">
+        <canvas id="buildMap" aria-label="施工对照图，上北下南。滚轮缩放，拖动平移。"></canvas>
+      </div>
+      <div class="build-caption">
+        <span id="buildGrid"></span>
+        <button id="buildCoordinates" hidden>切换到行列</button>
+        <span id="buildPointer"></span>
+        <span id="buildLegend"></span>
+      </div>
+      <div class="build-sheet" aria-live="polite">
+        <button id="buildLocator" title="在全图中查看本步位置" hidden>
+          <canvas id="buildThumb" width="228" height="192" aria-hidden="true"></canvas>
+        </button>
+        <div class="build-title">
+          <small id="buildNumber"></small>
+          <strong id="buildInstruction"></strong>
+          <span id="buildAmount"></span>
+        </div>
+        <p id="buildDetail"></p>
+        <div class="build-strips">
+          <button id="buildPrevRange" title="上一段 ([)" data-icon="right" hidden></button>
+          <div id="buildRanges" aria-label="定位施工区段"></div>
+          <button id="buildNextRange" title="下一段 (])" data-icon="right" hidden></button>
+        </div>
+      </div>
+      <div class="build-foot">
+        <button id="buildBack" title="上一步 (←)">上一步</button>
+        <button id="buildNext" title="下一步 (→)">下一步</button>
+        <span id="buildBaseline"></span>
+        <button id="buildPiece" hidden></button>
+        <button id="buildDone" class="primary"></button>
+      </div>
+    </div>
+  </div>
+</dialog>

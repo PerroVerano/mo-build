@@ -1,0 +1,70 @@
+<div id="partInspector">
+  <section>
+    <div class="row section-head">
+      <h2 data-icon="part"><span id="partHeading">放置组件</span></h2>
+      <button id="focusPart" data-icon="locate">定位</button>
+    </div>
+    <div id="partHero">
+      <canvas id="partPreview" width="456" height="276"></canvas>
+      <strong id="partName"></strong>
+      <small id="partSize"></small>
+    </div>
+    <div id="partStats"></div>
+    <div id="habitatPreview" hidden>
+      <small id="habitatInfo"></small>
+      <small id="habitatSite"></small>
+      <button id="adjustHabitat" data-icon="grid" aria-haspopup="dialog">调整布景与检查</button>
+    </div>
+  </section>
+  <section class="part-transform">
+    <div class="part-coordinates">
+      <h2>左上角坐标</h2>
+      <div class="row" id="partPosition">
+        <label>
+          X
+          <input id="partX" aria-label="左上角 X" type="number" step="1" min="321" max="514" />
+        </label>
+        <label>
+          Z
+          <input id="partZ" aria-label="左上角 Z" type="number" step="1" min="132" max="310" />
+        </label>
+      </div>
+    </div>
+    <div class="part-adjust">
+      <div class="row transform-row">
+        <span>角度</span>
+        <button id="rotatePart" data-icon="rotate">
+          旋转 90°
+          <kbd>E</kbd>
+        </button>
+        <b id="partAngle"></b>
+      </div>
+      <div class="row transform-row">
+        <span>整体升降</span>
+        <button id="lowerPart" data-icon="minus" title="降低一层"></button>
+        <b id="partLevel"></b>
+        <button id="raisePart" data-icon="plus" title="升高一层"></button>
+      </div>
+    </div>
+    <label class="switch" title="不能覆盖其他组件或固定用地。移走组件后，原有布局会恢复。">
+      覆盖已有规划
+      <input id="partCover" type="checkbox" />
+    </label>
+  </section>
+  <section class="confirm-place">
+    <div role="status">
+      <div id="partStatus"></div>
+      <small id="partReview" hidden></small>
+    </div>
+    <div class="row">
+      <button id="cancelPart">
+        取消
+        <kbd>Esc</kbd>
+      </button>
+      <button id="confirmPart" class="primary">
+        <span>放置</span>
+        <kbd>F</kbd>
+      </button>
+    </div>
+  </section>
+</div>

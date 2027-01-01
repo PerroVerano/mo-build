@@ -1,0 +1,508 @@
+/* Shared by the flat chart and the 3D editor. */
+:is(.reviewing, .selecting) :is(#construction, .diagnostics, .inspector-head),
+body:not(.in3d) #orbitMode,
+.in3d #widthRow {
+  display: none;
+}
+.diagnostics {
+  flex: none;
+  padding: 2px 6px;
+  background: var(--shell);
+  border-top: 1px solid var(--edge);
+  color: var(--secondary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+  max-height: 48%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#toolSummary {
+  font-size: var(--text-small);
+  color: var(--dim);
+}
+#activePen {
+  font-weight: 560;
+  color: var(--ink);
+}
+#nextAction {
+  color: var(--accent);
+  text-align: right;
+}
+#toolSummary.erasing #nextAction {
+  color: var(--warning);
+}
+#orbitTip {
+  line-height: 1.7;
+}
+#surfaces {
+  margin-top: 2px;
+}
+#altitude {
+  font-size: var(--text-small);
+  gap: 6px;
+  height: calc(var(--row-height) - 3px);
+}
+#altitude .icon {
+  width: 15px;
+  height: 15px;
+}
+#heightTarget {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+#altitude.on {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+#checks {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+  line-height: 1.55;
+}
+#checks summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-height: 19px;
+}
+#checks:hover:not([open]) {
+  background: var(--ghost-hover);
+}
+#checks summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin: 0 4px 0 1px;
+}
+#checks[open] summary::before {
+  transform: rotate(45deg) translateY(-2px);
+}
+#checkCount {
+  margin-left: auto;
+  color: var(--accent);
+}
+#checks[open]:has(#issueGroups:not([hidden])) #checkCount {
+  display: none;
+}
+@container (max-width: 265px) {
+  #checks {
+    padding-inline: 6px;
+  }
+  #checks summary {
+    gap: 3px;
+  }
+  #checks summary::before {
+    margin-right: 2px;
+  }
+}
+#checks p {
+  margin: 6px 0 0;
+  color: var(--dim);
+}
+#checks.warning {
+  border-color: var(--warning-border);
+  background: var(--warning-tint);
+}
+#checks.warning #checkCount {
+  color: var(--warning);
+}
+#checks.review-sites:not(.warning) #checkCount {
+  color: var(--info);
+}
+#issueGroups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+#issueKind {
+  margin-top: 9px;
+  font-weight: 560;
+  color: var(--warning);
+}
+#issuePanel.advisory #issueKind {
+  color: var(--info);
+}
+#checks #issueText {
+  color: var(--ink);
+  margin-top: 3px;
+  white-space: pre-line;
+  user-select: text;
+}
+#issuePanel button {
+  font-size: var(--text-small);
+}
+#issueGroups button[aria-pressed='true'] {
+  border-color: var(--stroke);
+  background: var(--stroke);
+}
+#issuePanel .row {
+  margin-top: 6px;
+  gap: 5px;
+}
+#issueIndex {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+#issuePanel button {
+  height: 24px;
+  padding: 0 6px;
+}
+#suggestHeight {
+  margin-top: 6px;
+  width: 100%;
+}
+#construction {
+  --mode-height: calc(var(--tile-height) + 2px);
+  scroll-padding-top: calc(var(--mode-height) + var(--page-pad) + var(--page-gap));
+}
+/* Switching materials and scrolling through the catalogue should never
+   require scrolling back to change the construction mode. */
+#layers {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding: var(--page-pad) var(--section-pad) var(--page-gap);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+@container (max-width:265px) {
+  #layers {
+    padding-inline: 10px;
+  }
+}
+#construction .properties {
+  padding-top: 0;
+}
+#construction .properties:not(:has(> :not([hidden]))) {
+  display: none;
+}
+#layers button {
+  height: var(--mode-height);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  flex-direction: column;
+  padding: 4px 0;
+  gap: 2px;
+  font-size: var(--text-small);
+  color: var(--secondary);
+}
+#layers button:hover {
+  background: var(--hover);
+  border-color: var(--stroke);
+}
+#layers button.on {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+#layers .mode-icon {
+  height: calc(100% - 19px);
+  width: 95%;
+  filter: drop-shadow(0 3px 2px var(--material-shadow));
+}
+#orbitMode {
+  height: 25px;
+  padding: 0 6px;
+  font-size: var(--text-small);
+}
+#buildActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#buildActions button,
+#itemSelection button {
+  font-size: var(--text-small);
+  padding: 0 4px;
+  gap: 6px;
+}
+#buildActions .icon {
+  width: 15px;
+  height: 15px;
+}
+#buildActions button {
+  height: calc(var(--row-height) - 3px);
+  font-weight: 450;
+}
+#buildActions button.on {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+#buildActions button:nth-child(2).on {
+  background: var(--warning-tint);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+#draw3,
+#itemLibrary,
+#itemSelection {
+  display: grid;
+  gap: 9px;
+}
+#draw3 .row {
+  min-width: 0;
+}
+#widthRow,
+#draw3 #width3 {
+  gap: 6px;
+  height: 25px;
+}
+#widthRow label,
+#width3 label {
+  flex: none;
+}
+#widthRow #brush,
+#width3 #size3 {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin-inline: 5px;
+}
+.brush-widths {
+  display: flex;
+  gap: 2px;
+}
+.brush-widths button {
+  padding: 0;
+  width: 22px;
+  height: 23px;
+  border-radius: 5px;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+#widthRow:has(:disabled) .brush-widths {
+  display: none;
+}
+#draw3 small,
+#itemSize {
+  font-size: 11.5px;
+}
+#overhead3 {
+  height: 24px;
+  font-size: var(--text-small);
+}
+#itemLibrary > small {
+  font-size: 11px;
+}
+#itemSelection .row {
+  gap: 4px;
+}
+#itemSelection button {
+  flex: 1;
+  height: 27px;
+}
+#itemSelection #cancelItem {
+  flex: none;
+  width: 25px;
+}
+#selectedItem {
+  align-items: baseline;
+}
+#itemLabel {
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#itemSize {
+  flex: none;
+}
+#itemMessage:empty {
+  display: none;
+}
+#itemMessage {
+  color: var(--secondary);
+}
+#itemMessage.error {
+  color: var(--danger);
+}
+#reviewItem {
+  color: var(--warning);
+  font-size: var(--text-small);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-tint);
+}
+#reviewItem:hover {
+  background: var(--warning-tint);
+}
+#customSpec {
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-small);
+}
+#customSpec input {
+  padding: 5px;
+  min-width: 0;
+  width: 100%;
+}
+#customSpec #itemName {
+  margin: 9px 0;
+}
+#customSpec label {
+  min-width: 0;
+  gap: 5px;
+  white-space: nowrap;
+}
+#catalogue {
+  max-height: clamp(200px, 34vh, 390px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+  padding: 2px;
+}
+#catalogue .item-icon {
+  max-width: 90%;
+  padding: 1px 5px;
+}
+#catalogue .dimensions {
+  color: var(--dim);
+  font-size: 10.5px;
+  line-height: 12px;
+}
+#catalogue button {
+  height: 78px;
+  gap: 1px;
+}
+#catalogue .tile {
+  height: 38px;
+}
+#catalogue button:first-child,
+#swatches.finishes button:first-child {
+  order: 0;
+}
+#swatches.finishes button {
+  position: relative;
+  font-size: 11.5px;
+}
+#swatches .sprout {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 14px;
+  height: 14px;
+  fill: var(--success);
+  filter: drop-shadow(0 1px 1px var(--material-shadow));
+}
+#swatches.finishes .tile {
+  max-width: 90%;
+}
+#swatches.heights button {
+  height: min(var(--tile-height), 59px);
+}
+#buildNote {
+  display: grid;
+  gap: 8px;
+}
+#buildNote small,
+#itemMessage {
+  line-height: 1.6;
+}
+#operationExample {
+  display: grid;
+  padding: 6px;
+  background: var(--well);
+  border-radius: 7px;
+}
+#operationExample svg {
+  width: 100%;
+  max-height: 97px;
+}
+#operationExample:empty {
+  display: none;
+}
+.item-tool
+  #toolbox
+  :is(
+    [data-icon='rect'],
+    [data-icon='line'],
+    [data-icon='circle'],
+    [data-icon='eraser'],
+    [data-icon='dropper']
+  ) {
+  display: none;
+}
+.item-tool #toolbox [data-icon='brush'] .icon {
+  display: none;
+}
+.item-tool #toolbox [data-icon='brush']::before {
+  content: '';
+  width: 17px;
+  height: 20px;
+  background: currentColor;
+  clip-path: polygon(0 0, 92% 58%, 54% 62%, 73% 93%, 54% 100%, 37% 69%, 9% 93%);
+}
+@media (max-height: 790px) {
+  #construction {
+    --mode-height: min(var(--tile-height), 59px);
+  }
+  #buildActions button {
+    height: min(var(--row-height), 26px);
+  }
+  #swatches.finishes button {
+    height: 56px;
+  }
+}
+@media (max-height: 650px) {
+  #construction {
+    --mode-height: 55px;
+  }
+  #layers button {
+    padding-block: 2px;
+  }
+  #swatches.finishes button {
+    height: 48px;
+    padding-block: 2px;
+  }
+  #surfaces button {
+    height: 24px;
+  }
+}
+
+#gridName {
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--info);
+}
+#gridName.floor {
+  color: var(--accent);
+}
+#gridName::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1px solid currentColor;
+  opacity: 0.85;
+  background:
+    linear-gradient(currentColor, currentColor) center/1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) center/100% 1px no-repeat;
+}
+#gridName.floor::before {
+  background: radial-gradient(circle, currentColor 1.5px, transparent 2px);
+}
+#gridName[aria-pressed='true'] {
+  background: var(--ghost-hover);
+  border-color: var(--line);
+}
+#gridName:hover {
+  background: var(--ghost-hover);
+  border-color: var(--stroke);
+}

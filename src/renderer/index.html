@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- @@LICENSE_NOTICE@@ -->
+    <meta name="mobuild-app" content="project" />
+    <meta name="terrain-digest" content="@@TERRAIN_DIGEST@@" />
+    <meta name="inland-digest" content="@@INLAND_DIGEST@@" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>莫建（MoBuild）· 星布谷地</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src @@ITEM_ENDPOINTS@@; script-src 'sha256-@@SCRIPT_HASH@@'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'"
+    />
+    <!-- @@STYLE@@ -->
+  </head>
+  <body>
+    <div id="workspaceNotice" role="note" data-icon="lock">
+      <div id="noticeViewport">
+        <p>
+          莫建免费，页面加载后可离线使用。项目保存在本地，生成物品库时需要联网。导入地形时，莫建会在本地解析游戏缓存。
+          <strong>导入包可能含有敏感信息，请勿分享给他人！</strong>
+        </p>
+      </div>
+    </div>
+    <header>
+      <div class="brand">
+        <svg id="brandMark" width="29" height="29" viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#338a83" d="M1 21 16 13 31 21 16 29Z" />
+          <path fill="var(--shell)" d="M1 18 16 10 31 18 16 26Z" />
+          <path fill="#46c7ab" d="M1 16 16 8 31 16 16 24Z" />
+          <path fill="var(--shell)" d="M1 13 16 5 31 13 16 21Z" />
+          <path fill="#81efd0" d="M1 11 16 3 31 11 16 19Z" />
+          <path d="m9 12 5-5 3 4 3-2 4 4-6-1-4 2Z" fill="#24434a" />
+        </svg>
+        <h1>莫建 MoBuild</h1>
+      </div>
+      <div class="documents">
+        <button
+          id="toggleProjects"
+          data-icon="sidebar"
+          aria-controls="projectDock"
+          title="项目、图层与组件库 (⌘1)"
+        ></button>
+        <button id="pageActions" data-icon="down" title="项目菜单" popovertarget="pageMenu">
+          项目
+        </button>
+        <nav id="projectTabs" aria-label="已打开的项目"></nav>
+        <button id="newProject" data-icon="plus" title="新建项目 (⌘N)"></button>
+      </div>
+      <nav id="modes" class="seg" aria-label="视图模式">
+        <button class="on" data-icon="plan" title="2D 蓝图 (2)">2D</button>
+        <button data-icon="cube" title="3D 视图 (3)">3D</button>
+      </nav>
+      <div class="actions">
+        <button id="openCommands" data-icon="search" title="查找命令 (⌘K)" aria-haspopup="dialog">
+          <kbd>⌘K</kbd>
+        </button>
+        <button id="openPlan" data-icon="file" aria-label="打开项目" title="打开项目 (⌘O)"></button>
+        <input type="file" id="planFile" hidden accept=".mobuild" />
+        <input type="file" id="partFile" hidden accept=".mopart" />
+        <button id="save" data-icon="save" aria-label="保存项目" title="保存项目 (⌘S)"></button>
+        <span class="divider"></span>
+        <button id="buildGuide" data-icon="build" title="分步建设器">
+          <span>分步建设</span>
+        </button>
+        <button
+          id="agentButton"
+          data-icon="agent"
+          title="AI 方案 BETA（导出任务或导入方案）"
+          aria-label="AI 方案 BETA"
+        >
+          <span>
+            AI 方案
+            <b class="beta-badge">BETA</b>
+          </span>
+        </button>
+        <button id="png" data-icon="export" title="导出 PNG (⌘E)" class="primary">
+          <span>导出</span>
+        </button>
+        <button
+          id="menu"
+          aria-controls="drawer"
+          data-icon="panel"
+          aria-label="切换属性面板"
+          title="切换属性面板 (Tab)"
+        ></button>
+      </div>
+    </header>
+    <!-- @@PROJECTS@@ -->
+    <!-- @@BUILDER@@ -->
+    <!-- @@LAYER_MENUS@@ -->
+    <div id="regionBar" hidden>
+      <b id="selectionTitle">框选设计区域</b>
+      <span>拖出矩形选区</span>
+      <button id="stopSelect">取消</button>
+    </div>
+    <div id="reviewBar" hidden>
+      <b id="reviewName"></b>
+      <small id="reviewStats"></small>
+      <nav class="seg" id="reviewLayers">
+        <button>地面</button>
+        <button>层高</button>
+      </nav>
+      <nav class="seg" id="compare">
+        <button>原蓝图</button>
+        <button>新方案</button>
+      </nav>
+      <button id="rejectAgent">取消</button>
+      <button id="acceptAgent" class="primary">应用方案</button>
+    </div>
+
+    <main>
+      <div class="rail">
+        <div id="history">
+          <button id="undo" data-icon="undo" title="撤销 (⌘Z)"></button>
+          <button id="redo" data-icon="redo" title="重做 (⇧⌘Z)"></button>
+        </div>
+        <nav id="toolbox" aria-label="二维绘图工具"></nav>
+        <nav id="quick3" aria-label="三维工具">
+          <button
+            data-icon="orbit"
+            aria-label="浏览与旋转"
+            title="浏览时左键拖动旋转，编辑时用中键或 ⌥ + 左键"
+          ></button>
+          <button data-icon="cube" title="物品"></button>
+          <button data-icon="ground" title="路面"></button>
+          <button data-icon="hill" title="山体"></button>
+          <button data-icon="river" title="河流"></button>
+        </nav>
+        <div class="rail-extra">
+          <button
+            id="multiTool"
+            data-icon="marquee"
+            title="框选家具 (V)"
+            aria-pressed="false"
+          ></button>
+          <button id="toggleGrid" data-icon="grid" title="显示或隐藏网格 (G)" class="on"></button>
+          <button
+            id="toggleLoads"
+            data-icon="gauge"
+            title="显示区域负荷"
+            aria-pressed="false"
+          ></button>
+          <button id="goTo" data-icon="locate" title="按坐标定位 (⌘J)"></button>
+        </div>
+      </div>
+      <!-- @@DOCK@@ -->
+      <div
+        id="dockSplitter"
+        class="panel-splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-controls="projectDock"
+        aria-label="调整项目面板宽度"
+        aria-valuemin="208"
+        aria-valuemax="354"
+        tabindex="0"
+        title="拖动调整项目面板宽度，双击恢复默认"
+      ></div>
+      <div id="stage" tabindex="-1">
+        <!-- @@MULTI@@ -->
+        <canvas id="board" aria-label="岛屿逐格绘图画布"></canvas>
+        <div id="view3">
+          <canvas id="scene" aria-label="方案三维地图"></canvas>
+          <canvas id="tags3" aria-hidden="true"></canvas>
+          <div class="camera-controls">
+            <button
+              id="dial3"
+              title="拖动指南针旋转视角，单击让 +Z 朝上"
+              aria-label="拖动指南针旋转视角，单击回正"
+            >
+              <svg viewBox="-5 -5 50 50" aria-hidden="true">
+                <path
+                  d="M1 31A22 22 0 0 1 2 7M-4 9l7-3 1 7M39 9a22 22 0 0 1-1 24m6-2-7 3-1-7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <g id="needle">
+                  <path fill="var(--accent)" d="M20 1L28 23L20 19L12 23Z" />
+                  <path fill="var(--dim)" d="M20 38L12 23L20 19L28 23Z" />
+                </g>
+              </svg>
+            </button>
+            <button id="projection3" aria-keyshortcuts="5"></button>
+          </div>
+          <div id="viewControls" class="zoom-controls">
+            <button id="out3" data-icon="minus" title="缩小预览"></button>
+            <button id="in3" data-icon="plus" title="放大预览"></button>
+            <button id="home3" data-icon="fit" title="全岛视角 (0)"></button>
+          </div>
+        </div>
+        <div id="msg" role="status" hidden></div>
+        <div id="loadPreview" hidden></div>
+        <div id="navigator" hidden>
+          <div class="row">
+            <span>导航图</span>
+            <button id="hideNavigator" data-icon="close" title="收起导航图"></button>
+          </div>
+          <canvas
+            id="navigatorMap"
+            width="388"
+            height="358"
+            aria-label="点选或拖动以移动视野"
+          ></canvas>
+        </div>
+        <div id="dragMetric" hidden></div>
+        <div id="navigation2">
+          <div class="scale-space">
+            <div id="mapScale"></div>
+          </div>
+          <div id="zoom" class="zoom-controls">
+            <button id="showNavigator" data-icon="map" title="切换导航图"></button>
+            <button id="minus" data-icon="minus" title="缩小 (-)"></button>
+            <button id="pct" popovertarget="magnifications" title="选择缩放比例"></button>
+            <button id="plus" data-icon="plus" title="放大 (+)"></button>
+            <button id="fit" data-icon="fit" title="适合窗口 (0)"></button>
+          </div>
+        </div>
+        <div id="magnifications" popover class="popup">
+          <button>75%</button>
+          <button>100%</button>
+          <button>150%</button>
+          <button>200%</button>
+          <button>400%</button>
+        </div>
+        <div
+          id="context"
+          popover="auto"
+          class="popup"
+          role="menu"
+          aria-labelledby="cellTitle"
+          tabindex="-1"
+        >
+          <strong id="cellTitle"></strong>
+          <small id="contextIssue" hidden></small>
+          <div id="contextActions" role="presentation"></div>
+        </div>
+      </div>
+      <div
+        id="splitter"
+        class="panel-splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-controls="drawer"
+        aria-label="调整属性面板宽度"
+        aria-valuemin="244"
+        aria-valuemax="380"
+        tabindex="0"
+        title="拖动调整属性面板宽度，双击恢复默认"
+      ></div>
+      <aside id="drawer" aria-label="属性面板">
+        <!-- @@PART@@ -->
+        <div class="row inspector-head">
+          <nav id="inspectorTabs" class="panel-tabs" role="tablist" aria-label="属性面板">
+            <button id="editTab" data-icon="brush" role="tab" aria-controls="construction">
+              岛建
+            </button>
+            <button id="viewTab" data-icon="eye" role="tab" aria-controls="canvasOptions">
+              画布
+            </button>
+          </nav>
+          <div class="tools">
+            <button id="gridName" aria-live="polite"></button>
+            <button id="orbitMode" data-icon="orbit">浏览</button>
+          </div>
+        </div>
+        <div id="construction" class="inspector-page" role="tabpanel" aria-labelledby="editTab">
+          <nav id="layers" aria-label="岛建模式">
+            <button>物品</button>
+            <button>路面</button>
+            <button>山体</button>
+            <button>河流</button>
+          </nav>
+          <section class="properties">
+            <small id="orbitTip" hidden>
+              选择上方模式开始编辑。编辑时用中键拖动或拖动指南针旋转视角。
+            </small>
+            <nav id="surfaces" class="seg" aria-label="路面类型">
+              <button>铺装</button>
+              <button>印花</button>
+              <button>分区</button>
+            </nav>
+            <nav id="buildActions" aria-label="编辑操作">
+              <button></button>
+              <button></button>
+              <button></button>
+              <button></button>
+            </nav>
+            <button id="altitude" data-icon="hill" aria-pressed="false" hidden>
+              指定层高
+              <span id="heightTarget"></span>
+            </button>
+            <div id="widthRow" class="row">
+              <label id="widthText" for="brush">笔宽 1 格</label>
+              <input id="brush" aria-label="笔宽" type="range" min="1" max="9" value="1" />
+              <nav class="brush-widths" data-input="brush" aria-label="常用笔宽">
+                <button title="1 格">1</button>
+                <button title="2 格">2</button>
+                <button title="3 格">3</button>
+              </nav>
+            </div>
+            <div id="draw3" hidden>
+              <nav id="pens3" class="seg" aria-label="三维笔形"></nav>
+              <div id="width3" class="row">
+                <label for="size3" id="sizeText3">笔宽 1 格</label>
+                <input type="range" min="1" max="9" value="1" id="size3" />
+                <nav class="brush-widths" data-input="size3" aria-label="常用笔宽">
+                  <button title="1 格">1</button>
+                  <button title="2 格">2</button>
+                  <button title="3 格">3</button>
+                </nav>
+              </div>
+              <div class="row">
+                <small id="bound3"></small>
+                <button id="overhead3">正上方</button>
+              </div>
+            </div>
+            <div id="circlePanel" hidden>
+              <nav class="seg" id="circleMode" aria-label="圆形样式">
+                <button>实心圆</button>
+                <button>圆环</button>
+              </nav>
+              <div class="circle-size">
+                <label for="circleDiameter">直径</label>
+                <button id="circleSmaller" title="直径减一格 ([)" data-icon="minus"></button>
+                <input id="circleDiameter" type="number" step="1" inputmode="numeric" />
+                <button id="circleLarger" title="直径加一格 (])" data-icon="plus"></button>
+                <span>格</span>
+              </div>
+              <div class="circle-size" id="ringSize" hidden>
+                <label for="circleWidth">环宽</label>
+                <button id="circleThinner" title="环宽减一格" data-icon="minus"></button>
+                <input id="circleWidth" type="number" step="1" inputmode="numeric" />
+                <button id="circleThicker" title="环宽加一格" data-icon="plus"></button>
+                <span>格</span>
+              </div>
+              <nav class="seg" id="circleConnectivity" aria-label="圆环连通方式" hidden>
+                <button value="4" title="转角补格，相邻格共边">四连通</button>
+                <button value="8" title="允许斜向走，斜角处可以只接一个角">八连通</button>
+              </nav>
+              <div class="row">
+                <small id="circleInfo"></small>
+                <button id="circleGuide" data-icon="grid" aria-haspopup="dialog">画圆对照</button>
+              </div>
+            </div>
+          </section>
+          <section id="objects" hidden>
+            <div class="row section-head">
+              <h2 id="itemTitle">物品目录</h2>
+              <span id="itemCount"></span>
+              <button id="boxItems" data-icon="marquee" title="框选家具 (V)" aria-pressed="false">
+                框选家具
+              </button>
+            </div>
+            <div id="batchInfo" hidden>
+              <div class="row">
+                <strong id="batchStats"></strong>
+                <small id="batchSize"></small>
+              </div>
+              <div class="row batch-position">
+                <label>
+                  X
+                  <input id="batchX" type="number" step="0.5" aria-label="选区左下角 X" />
+                </label>
+                <label>
+                  Z
+                  <input id="batchZ" type="number" step="0.5" aria-label="选区左下角 Z" />
+                </label>
+                <button id="batchLocate" data-icon="locate" title="按左下角坐标移动"></button>
+              </div>
+              <div id="batchMembers"></div>
+              <small id="batchLoad"></small>
+              <small id="batchHelp"></small>
+            </div>
+            <div id="itemSelection" hidden>
+              <div id="selectedItem" class="row">
+                <span id="itemLabel"></span>
+                <small id="itemSize"></small>
+                <button
+                  id="inspectItem"
+                  data-icon="search"
+                  title="查看这件物品的资料"
+                  hidden
+                ></button>
+              </div>
+              <small id="itemLoad"></small>
+              <div class="row">
+                <button id="turnItem" title="旋转 (E)">旋转 E</button>
+                <button id="placeItem" class="primary" title="放置 (F)">放置 F</button>
+                <button id="collectItem" title="收回 (R)">收回 R</button>
+                <button id="cancelItem" data-icon="close" title="取消 (Esc)"></button>
+              </div>
+              <button id="editTable" data-icon="grid" aria-haspopup="dialog" hidden>
+                <span id="editTableLabel"></span>
+              </button>
+              <button id="replaceItem" data-icon="search" hidden>从物品库替换…</button>
+            </div>
+            <small id="itemMessage" role="status"></small>
+            <button type="button" id="reviewItem" hidden></button>
+            <div id="itemLibrary">
+              <button id="openItems" data-icon="search" aria-haspopup="dialog">
+                搜索家具和建筑
+                <span id="dbTotal"></span>
+              </button>
+              <div id="dbRecent" hidden>
+                <small>本图已用</small>
+                <div id="dbShortcuts"></div>
+              </div>
+              <div class="row symbol-head">
+                <small>示意物品</small>
+                <div class="select">
+                  <select id="category" aria-label="示意物品分类"></select>
+                  <span data-icon="down"></span>
+                </div>
+              </div>
+              <div class="tiles" id="catalogue"></div>
+              <details id="customSpec">
+                <summary>自定义占地</summary>
+                <input
+                  type="text"
+                  id="itemName"
+                  maxlength="20"
+                  placeholder="物品名称"
+                  aria-label="物品名称"
+                />
+                <div class="row">
+                  <label>
+                    宽
+                    <input id="itemW" type="number" min="0.5" step="0.5" max="32" value="4" />
+                  </label>
+                  <label>
+                    深
+                    <input id="itemD" type="number" min="0.5" step="0.5" max="32" value="3" />
+                  </label>
+                  <button id="customItem">放置</button>
+                </div>
+              </details>
+              <small>示意物品按估算尺寸摆放，具体型号可用上方搜索查找。</small>
+            </div>
+          </section>
+          <section class="materials" id="materials" aria-label="材质与层高">
+            <div id="toolSummary" class="row">
+              <strong id="activePen"></strong>
+              <span id="nextAction"></span>
+            </div>
+            <div id="swatches" class="tiles"></div>
+            <div id="buildNote">
+              <div id="operationExample"></div>
+              <small id="operationTip"></small>
+            </div>
+          </section>
+        </div>
+        <div
+          id="canvasOptions"
+          class="inspector-page"
+          role="tabpanel"
+          aria-labelledby="viewTab"
+          hidden
+        >
+          <div class="inspector2">
+            <section>
+              <div class="row section-head">
+                <h2 data-icon="scope">绘制范围</h2>
+                <span id="dims"></span>
+              </div>
+              <div class="select">
+                <select id="extent" aria-label="绘制范围">
+                  <option>整岛（含沙滩）</option>
+                  <option selected>内陆（含环岛线）</option>
+                  <option>内陆矩形</option>
+                  <option>整张地图（含海域）</option>
+                </select>
+                <span data-icon="down"></span>
+              </div>
+              <div id="bounds" class="muted"></div>
+              <label class="switch">
+                仅在范围内绘制
+                <input type="checkbox" id="limit" checked />
+              </label>
+            </section>
+            <section>
+              <h2 data-icon="eye">显示选项</h2>
+              <label class="switch">
+                网格
+                <input type="checkbox" id="grid2" checked />
+              </label>
+              <label class="switch">
+                山体轮廓
+                <input type="checkbox" id="relief" checked />
+              </label>
+              <label class="switch">
+                内陆矩形边界
+                <input type="checkbox" id="outline" />
+              </label>
+              <label class="switch">
+                地名
+                <input type="checkbox" id="names2" checked />
+              </label>
+            </section>
+            <section class="locked">
+              <h2 data-icon="map">底图与固定用地</h2>
+              <label
+                class="switch"
+                title="未编辑的地块沿用底图上的地形和层高，施工检查也会随之更新"
+              >
+                使用原地形
+                <input type="checkbox" id="original" />
+              </label>
+              <label
+                class="switch height-key"
+                title="放大层高图可见角标，待定格暂用估值。开关也控制出图标记，不影响施工检查。"
+              >
+                层高标记
+                <span>推算</span>
+                <span>待定</span>
+                <input type="checkbox" id="heightMarks" aria-label="显示层高来源标记" checked />
+              </label>
+
+              <button id="fixedButton" data-icon="lock">
+                <span>
+                  调整固定用地…
+                  <small id="fixedStats"></small>
+                </span>
+                <span data-icon="right"></span>
+              </button>
+            </section>
+            <section id="sample" hidden>
+              <details>
+                <summary>蔷薇港施工顺序</summary>
+                <p>
+                  先铺主路。在广场南侧分流，西街 X 410–412、东街 X
+                  434–436，各留三格。两条路在友邻中心北侧 Z 236–238 汇合。
+                </p>
+                <p>
+                  在广场东北角留三块 6 × 5 的田。沿 Z 246–248
+                  接入农场，向西通往水庭。桥没建好前可绕外岸走。
+                </p>
+                <p>西侧两排庭院共 12 户。6 × 5 的色块只标位置，先在游戏里试放一户再复制。</p>
+                <p>东侧从第 2 层升到第 5 层。试好坡道，再补花园和南岸运河。</p>
+              </details>
+            </section>
+          </div>
+          <!-- @@PANEL@@ -->
+        </div>
+        <div class="diagnostics" aria-label="施工状态" role="region">
+          <details id="checks">
+            <summary title="查看蓝图中的冲突和提醒">
+              施工检查
+              <span id="checkCount" aria-live="polite"></span>
+            </summary>
+            <div id="issuePanel" hidden>
+              <nav id="issueGroups" aria-label="按类别定位"></nav>
+              <div id="issueKind" aria-live="polite"></div>
+              <p id="issueText" aria-live="polite"></p>
+              <div class="row">
+                <small id="issueIndex"></small>
+                <button id="locateIssue" data-icon="locate">定位</button>
+                <button id="nextIssue" title="定位到下一处">下一处</button>
+              </div>
+              <button
+                id="suggestHeight"
+                title="定位并切换画笔，点击画布才会修改地形"
+                hidden
+              ></button>
+            </div>
+            <p id="checkInfo">已检查地基、瀑布、铺装和物品占地。</p>
+          </details>
+          <div id="loadPanel">
+            <button
+              id="loadToggle"
+              aria-expanded="false"
+              aria-controls="loadDetails"
+              data-icon="gauge"
+              title="显示区域网格和负荷明细"
+            >
+              区域负荷
+              <span id="loadReading"></span>
+            </button>
+            <div id="loadDetails" hidden>
+              <div id="loadMeter"><span id="loadFill"></span></div>
+              <div class="row">
+                <strong id="loadBalance"></strong>
+                <button id="loadCount" aria-expanded="false" aria-controls="loadItems"></button>
+              </div>
+              <div id="loadNote"></div>
+              <div id="loadItems" hidden></div>
+              <div id="loadList" aria-label="按负荷从高到低排列，点击定位"></div>
+              <small>每区 16 × 16 格，上限 10,000。仅统计蓝图物品，点区号定位。</small>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <div class="status-start">
+        <button id="footTool" data-icon="cursor" title="显示当前工具的设置" aria-controls="drawer">
+          <b id="currentTool">画笔</b>
+        </button>
+        <div class="hintbox">
+          <span id="status"></span>
+          <span id="hint"></span>
+          <span id="read3" hidden></span>
+          <span id="hint3"></span>
+          <span
+            id="cameraHint3"
+            data-icon="orbit"
+            title="中键拖动、⌥ + 左键拖动或拖动右上角的指南针都能旋转视角"
+          >
+            <span>
+              中键
+              <span id="cameraModifier3"></span>
+              旋转视角
+              <span class="camera-pan">　右键平移</span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div id="buildInfo">MoBuild - @@VERSION@@ - Luzove &amp; Codex - @@BUILD_STAMP@@</div>
+      <div class="status-end">
+        <button id="activeLayer" data-icon="layers" title="在图层面板中显示"><span></span></button>
+        <span id="remaining" data-icon="scope" title="按地形格统计，已扣除固定用地"></span>
+        <button id="coords" title="按坐标定位 (⌘J)" data-icon="locate">
+          <span id="xy">X —　 Z —</span>
+        </button>
+        <span id="state">新项目</span>
+        <nav id="utilities" aria-label="外观与帮助">
+          <button
+            id="appearance"
+            data-icon="palette"
+            title="外观与主题 (⌘,)"
+            aria-haspopup="dialog"
+          ></button>
+          <button
+            id="shortcuts"
+            data-icon="keyboard"
+            title="快捷键 (?)"
+            aria-haspopup="dialog"
+          ></button>
+          <button id="help" data-icon="help" title="帮助 (F1)" aria-haspopup="dialog">
+            <span>帮助</span>
+          </button>
+        </nav>
+      </div>
+    </footer>
+    <dialog id="welcomeDialog" aria-labelledby="welcomeBrand">
+      <div class="welcome-sheet" tabindex="-1" autofocus>
+        <div class="welcome-cover">
+          <!-- @@WELCOME_ART@@ -->
+          <span id="welcomeVersion">@@VERSION@@ · @@GIT_HEAD@@</span>
+        </div>
+        <div class="welcome-content">
+          <div class="welcome-columns">
+            <div>
+              <div class="row">
+                <h2>最近打开的文件</h2>
+                <button id="welcomeMore" hidden>更多…</button>
+              </div>
+              <div id="welcomeRecent"></div>
+              <div id="welcomeEmpty">
+                <p></p>
+                <button id="welcomeExample" data-icon="town">打开林湾岛示例</button>
+              </div>
+            </div>
+            <div>
+              <h2>新建项目</h2>
+              <button id="welcomeBlank" data-icon="map">从空白岛屿新建…</button>
+              <button id="welcomeRandom" data-icon="hill">从随机地形新建…</button>
+              <button id="welcomeImport" data-icon="import">
+                导入地形…
+                <b class="import-version" id="welcomeImportVersion"></b>
+              </button>
+            </div>
+          </div>
+          <div class="welcome-columns welcome-actions">
+            <button id="welcomeOpen" data-icon="file">打开项目…</button>
+            <button id="welcomeLast" data-icon="clock" disabled>打开上一次项目</button>
+          </div>
+          <div class="welcome-signature">
+            <h2 id="welcomeBrand">
+              <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+                <use href="#brandMark" width="32" height="32" />
+              </svg>
+              莫建 MoBuild
+            </h2>
+            <div id="welcomeLinks">
+              <button type="button" role="link">更新日志</button>
+              <a
+                href="https://github.com/PerroVerano/mo-build"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+              <a
+                href="https://github.com/PerroVerano/mo-build/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                软件许可协议
+              </a>
+              <button type="button" role="link">建议反馈</button>
+              <button type="button" role="link">宣传首页</button>
+              <div id="welcomeToast" role="status" hidden></div>
+            </div>
+            <small>Luzove · 由 Codex 编码</small>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <!-- @@FINDER@@ -->
+    <!-- @@THEME@@ -->
+    <dialog id="jump">
+      <form id="jumpForm">
+        <h2 data-icon="locate">按坐标定位</h2>
+        <div class="row">
+          <label>
+            X
+            <input id="jumpX" type="number" min="321" max="514" required />
+          </label>
+          <label>
+            Z
+            <input id="jumpZ" type="number" min="132" max="310" required />
+          </label>
+        </div>
+        <p id="jumpRange"></p>
+        <div class="tools">
+          <button type="button" data-dismiss>取消</button>
+          <button class="primary">定位</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="circleSheet" aria-labelledby="circleHeading">
+      <div class="circle-head">
+        <h2 data-icon="circle"><span id="circleHeading">画圆对照图</span></h2>
+        <nav id="circleMethod" class="seg" aria-label="画圆对照方式">
+          <button>逐行</button>
+          <button>沿外圈</button>
+        </nav>
+        <button id="circleExport" data-icon="export">导出 PNG</button>
+        <button data-icon="close" title="关闭 (Esc)" data-dismiss></button>
+      </div>
+      <div id="circleCaption"></div>
+      <div class="circle-body">
+        <canvas id="circleMap" aria-label="从北往南数行，点击图中任一行查看画法"></canvas>
+        <div class="circle-rows">
+          <div class="row">
+            <strong id="circleOrder"></strong>
+            <small id="circleRule"></small>
+          </div>
+          <div id="circleList" aria-label="每行画法"></div>
+        </div>
+      </div>
+      <div class="circle-foot">
+        <div aria-live="polite">
+          <strong id="circlePosition"></strong>
+          <span id="circleInstruction"></span>
+          <small id="circleOffset"></small>
+        </div>
+        <button id="circlePrev" title="上一行 (↑)">上一行</button>
+        <button id="circleNext" title="下一行 (↓)" class="primary">下一行</button>
+      </div>
+      <small id="circleResult" role="status" hidden></small>
+    </dialog>
+    <!-- @@HELP@@ -->
+    <!-- @@AGENT@@ -->
+    <!-- @@ITEMS@@ -->
+    <!-- @@TABLETOP@@ -->
+    <!-- @@HABITAT@@ -->
+    <dialog id="calibrate">
+      <form id="lotForm">
+        <h2>调整固定用地</h2>
+        <p>
+          填写地形格的左下角坐标，X 向右，Z 向上。默认外框取自 V2 实测的 21 × 28 个地形格，对应 20 ×
+          27 块地板。两区分界为估计值，共用一排支撑。导入其他岛屿后请核对范围。
+        </p>
+        <div class="coords">
+          <span></span>
+          <span>左下 X</span>
+          <span>左下 Z</span>
+          <span>宽</span>
+          <span>高</span>
+        </div>
+        <div id="fixedInputs"></div>
+        <p id="fixedPreview"></p>
+        <p>
+          所有蓝图都会使用新边界。固定用地会遮住原有内容，不能与物品或组件重叠。此调整无法撤销。
+        </p>
+        <div class="row">
+          <button type="button" id="defaults">恢复默认</button>
+          <div class="tools">
+            <button type="button" id="dismissLots">取消</button>
+            <button class="on" id="applyLots">应用到所有蓝图</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="textDialog">
+      <form id="form">
+        <h2 id="labelHeading">添加标注</h2>
+        <input
+          id="title"
+          required
+          aria-label="标注内容"
+          placeholder="标注内容"
+          maxlength="24"
+          autocomplete="off"
+        />
+        <div class="row">
+          <button type="button" id="removeLabel">删除</button>
+          <div class="tools">
+            <button type="button" id="cancel">取消</button>
+            <button id="saveLabel" class="primary">添加</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+    <!-- @@DATA@@ -->
+    <!-- @@CODE@@ -->
+  </body>
+</html>

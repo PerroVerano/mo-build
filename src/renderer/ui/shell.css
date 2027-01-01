@@ -1,0 +1,570 @@
+body {
+  --dock-size: clamp(208px, var(--dock-width, var(--dock-default, 226px)), min(354px, 30vw));
+  --inspector-size: clamp(
+    244px,
+    var(--drawer-width, var(--drawer-default, 284px)),
+    min(380px, 36vw)
+  );
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+}
+#workspaceNotice {
+  flex: none;
+  height: 24px;
+  justify-content: center;
+  padding-inline: 12px;
+  background: var(--warning-tint);
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: var(--text-small);
+  white-space: nowrap;
+  -webkit-app-region: drag;
+}
+.mac #workspaceNotice {
+  padding-inline: 86px;
+}
+#workspaceNotice .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--warning);
+}
+#workspaceNotice strong {
+  color: var(--warning);
+  font-weight: 600;
+}
+#noticeViewport {
+  --notice-gap: 3em;
+  display: grid;
+  min-width: 0;
+  overflow: clip;
+}
+#noticeViewport[tabindex] {
+  -webkit-app-region: no-drag;
+}
+#noticeViewport:focus-visible {
+  outline: 1px solid var(--warning);
+}
+#noticeViewport p {
+  grid-area: 1 / 1;
+  width: max-content;
+}
+/* The second copy must not change the measured width when the window grows. */
+#noticeViewport p + p {
+  translate: calc(100% + var(--notice-gap));
+}
+#noticeViewport p:not(:only-child) {
+  animation: scroll-notice 26s linear infinite;
+}
+#noticeViewport:is(:hover, :focus-visible) p {
+  animation-play-state: paused;
+}
+@keyframes scroll-notice {
+  to {
+    transform: translateX(calc(-100% - var(--notice-gap)));
+  }
+}
+header {
+  height: var(--bar-height);
+  flex: none;
+  position: relative;
+  gap: 16px;
+  padding: 0 12px;
+  background: var(--shell);
+  border-bottom: 1px solid var(--edge);
+  -webkit-app-region: drag;
+}
+header :is(button, input, nav) {
+  -webkit-app-region: no-drag;
+}
+.brand {
+  gap: 8px;
+  white-space: nowrap;
+}
+.documents {
+  gap: 5px;
+  border-left: 1px solid var(--line);
+  padding-left: 13px;
+}
+header button,
+.rail button,
+#zoom button,
+#viewControls button,
+footer button,
+.popup button {
+  background: transparent;
+  color: var(--secondary);
+  padding: 0 8px;
+}
+header button:hover,
+.rail button:hover:not(:disabled),
+.zoom-controls button:hover,
+footer button:hover,
+.popup button:hover {
+  background: var(--ghost-hover);
+  color: var(--ink);
+}
+header button.on {
+  background: var(--control);
+  border-color: var(--stroke);
+  color: var(--ink);
+}
+.actions {
+  margin-left: auto;
+  gap: 5px;
+}
+@media (min-width: 1201px) {
+  .actions {
+    min-width: calc(50vw - 106px);
+    justify-content: flex-end;
+  }
+}
+.actions .divider {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  margin: 0 5px;
+}
+#agentButton .icon {
+  color: var(--part);
+}
+#agentButton {
+  color: var(--ink);
+}
+#png {
+  margin: 0 4px;
+  padding: 0 13px;
+}
+#menu {
+  padding: 0 5px;
+}
+#modes {
+  flex: none;
+  background: var(--well);
+  border: 1px solid var(--line);
+}
+#modes button {
+  font-weight: 600;
+  padding: 0 15px;
+}
+#modes .on {
+  background: var(--tint);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+main {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  position: relative;
+}
+.rail {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--rail-width);
+  flex: none;
+  background: var(--shell);
+  border-right: 1px solid var(--edge);
+  overflow: auto;
+  scrollbar-width: none;
+}
+.rail > div,
+.rail nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rail .rail-extra {
+  border-bottom: 0;
+}
+.rail button {
+  width: var(--tool-size);
+  height: var(--tool-size);
+  border-radius: 7px;
+  padding: 0;
+}
+.rail .icon {
+  width: 19px;
+  height: 19px;
+}
+.rail button.on,
+.rail button.on:hover {
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px solid var(--accent-border);
+}
+#toggleGrid.on {
+  color: var(--accent);
+  border-color: transparent;
+  background: none;
+}
+.panel-splitter {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  touch-action: none;
+  cursor: col-resize;
+  outline: none;
+}
+.panel-splitter:is(:hover, :focus-visible, :active)::before {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+  background: var(--accent);
+}
+#splitter {
+  right: calc(var(--inspector-size) - 4px);
+}
+#dockSplitter {
+  left: calc(var(--rail-width) + var(--dock-size) - 4px);
+}
+.dock-closed #dockSplitter,
+.collapsed #splitter,
+:is(.selecting, .reviewing, .placing) .panel-splitter {
+  display: none;
+}
+#drawer {
+  container-type: inline-size;
+  width: var(--inspector-size);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--edge);
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+  overscroll-behavior: contain;
+}
+/* Panel navigation is distinct from modes that change the next stroke. */
+.panel-tabs {
+  align-self: stretch;
+  align-items: stretch;
+  gap: 4px;
+}
+.panel-tabs [role='tab'] {
+  background: transparent;
+  position: relative;
+  border: 0;
+  padding: 0 7px;
+  color: var(--dim);
+  font-size: var(--text-base);
+  height: auto;
+  border-radius: 0;
+}
+.panel-tabs [role='tab']:hover {
+  background: var(--ghost-hover);
+  color: var(--ink);
+}
+.panel-tabs [role='tab'][aria-selected='true'] {
+  font-weight: 600;
+  color: var(--ink);
+}
+.panel-tabs [role='tab'][aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 5px 0;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.panel-tabs [role='tab']:focus-visible {
+  outline-offset: -3px;
+}
+.collapsed #drawer {
+  display: none;
+}
+footer {
+  height: var(--footer-height);
+  flex: none;
+  background: var(--shell);
+  border-top: 1px solid var(--edge);
+  font-size: 11.5px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status-start,
+.status-end {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  height: 100%;
+}
+.status-start {
+  min-width: 0;
+}
+.status-end {
+  justify-content: flex-end;
+}
+#buildInfo {
+  padding-inline: 10px;
+  font-size: 11px;
+  user-select: text;
+}
+.status-end > span,
+footer .hintbox,
+footer button {
+  padding: 0 10px;
+  border-right: 1px solid var(--line);
+}
+footer .hintbox {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 1201px) {
+  footer .hintbox {
+    border-right: 0;
+  }
+}
+@media (1200px < width < 1480px) {
+  .status-end > :is(span, button) {
+    padding-inline: 6px;
+  }
+}
+#footTool {
+  color: var(--ink);
+  min-width: 80px;
+}
+footer .icon {
+  width: 14px;
+  height: 14px;
+}
+footer button {
+  height: 22px;
+  font-size: 11.5px;
+  border-radius: 0;
+}
+#xy {
+  min-width: 86px;
+  text-align: left;
+}
+@media (1200px < width < 1300px) {
+  #buildInfo {
+    font-size: 10.5px;
+  }
+  .status-end > :is(span, button) {
+    padding-inline: 4px;
+  }
+  #xy {
+    min-width: 76px;
+  }
+}
+#status:empty,
+#status:not(:empty) + #hint,
+#read3:not([hidden]) + #hint3 {
+  display: none;
+}
+#state {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  border: 0;
+}
+#state:before {
+  content: '';
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+#state.dirty:before {
+  background: var(--warning);
+}
+@media (max-height: 836px) {
+  .rail button {
+    /* Use the actual rail height, including when the toolbar wraps. */
+    height: clamp(28px, calc((100cqh - 72px) / 15), var(--tool-size));
+  }
+  .rail > div,
+  .rail nav {
+    padding: 7px 0;
+    gap: 2px;
+  }
+}
+@media (max-height: 660px) {
+  .rail > div,
+  .rail nav {
+    padding: 4px 0;
+    gap: 1px;
+  }
+  .rail button {
+    height: clamp(24px, calc((100cqh - 42px) / 15), 30px);
+    width: 32px;
+  }
+  .rail .icon {
+    width: 17px;
+    height: 17px;
+  }
+  header {
+    height: min(var(--bar-height), 48px);
+  }
+}
+@media (max-width: 1200px) {
+  .brand h1,
+  #buildInfo {
+    display: none;
+  }
+  .status-end {
+    flex: none;
+  }
+}
+@media (max-width: 1280px) {
+  header {
+    gap: 10px;
+  }
+  .actions {
+    gap: 1px;
+  }
+  .documents {
+    padding-left: 8px;
+  }
+  #modes button {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 1070px) {
+  :root {
+    --drawer-default: 252px;
+  }
+  .brand,
+  .actions .divider {
+    display: none;
+  }
+  .documents {
+    border: none;
+    padding-left: 0;
+  }
+  #agentButton span,
+  #png span {
+    display: none;
+  }
+  #png {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 1000px) {
+  header {
+    gap: 4px;
+  }
+  #remaining {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #splitter {
+    display: none;
+  }
+  #drawer {
+    width: min(264px, 86vw);
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    box-shadow: -5px 0 14px var(--shadow);
+    z-index: 4;
+  }
+  #drawer.open {
+    display: flex;
+  }
+  #modes {
+    margin-left: 0;
+  }
+  #modes button {
+    padding: 0 8px;
+  }
+  #modes .icon {
+    display: none;
+  }
+  .rail {
+    width: 46px;
+  }
+  header {
+    padding: 0 6px;
+  }
+  .actions button {
+    padding: 0 5px;
+  }
+  #footTool,
+  #state {
+    display: none;
+  }
+  .zoom-controls {
+    bottom: 9px;
+    right: 9px;
+  }
+  #msg {
+    bottom: 52px;
+    max-width: 88%;
+  }
+}
+@media (max-width: 650px) {
+  header {
+    height: auto;
+    padding: 5px 6px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .actions {
+    width: 100%;
+    justify-content: space-around;
+  }
+  .actions button {
+    height: 27px;
+  }
+  #agentButton span,
+  #png span {
+    display: inline;
+  }
+  #coords {
+    padding: 0 7px;
+  }
+}
+#utilities {
+  flex: none;
+  height: 100%;
+  padding: 0 6px;
+  border-left: 1px solid var(--line);
+  gap: 2px;
+}
+#utilities button {
+  height: calc(var(--footer-height) - 6px);
+  min-width: 27px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  justify-content: center;
+  padding: 0 6px;
+  gap: 5px;
+}
+#utilities .icon {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 895px) {
+  #help span {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  #utilities {
+    padding-inline: 2px;
+  }
+  #utilities button {
+    padding-inline: 4px;
+  }
+  footer .hintbox {
+    padding-inline: 5px;
+  }
+}

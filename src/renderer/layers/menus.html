@@ -1,0 +1,42 @@
+<div id="layerMenu" class="popup" popover>
+  <strong id="layerMenuName"></strong>
+  <button id="renameLayer" data-icon="text">重命名图层…</button>
+  <button id="locateLayer" data-icon="locate">定位到图层</button>
+  <button id="soloLayer" data-icon="eye">只看此层</button>
+  <hr />
+  <button id="raiseLayer" data-icon="up" title="仅调整列表顺序">上移</button>
+  <button id="lowerLayer" data-icon="down" title="仅调整列表顺序">下移</button>
+  <button id="mergeLayer" data-icon="merge" title="步骤移入下一图层，保留岛上所有内容">
+    向下合并
+  </button>
+  <hr />
+  <button id="deleteLayer" class="danger" data-icon="trash">删除图层及内容…</button>
+</div>
+<div id="stepMenu" class="popup" popover>
+  <button id="renameStep" data-icon="text">重命名步骤…</button>
+  <button id="locateStep" data-icon="locate">定位到所选步骤</button>
+  <button id="reviewStep" data-icon="clock">回看到这一步</button>
+  <hr />
+  <button id="transferSteps" data-icon="move">移到图层…</button>
+  <button id="removeSteps" class="danger" data-icon="trash">删除步骤…</button>
+</div>
+<dialog id="moveStepsDialog" aria-labelledby="moveStepsHeading">
+  <div class="row">
+    <h2 id="moveStepsHeading">移动步骤</h2>
+    <button data-icon="close" title="取消" data-dismiss></button>
+  </div>
+  <div id="layerDestinations"></div>
+  <button id="stepsToNewLayer" data-icon="plus">移到新图层…</button>
+</dialog>
+<div id="layerPreviewBar" hidden>
+  <b id="layerPreviewName" data-icon="layers">图层预览</b>
+  <span id="layerPreviewInfo" role="status"></span>
+  <div id="timelineArrows" class="tools">
+    <button id="earlierStep" data-icon="up" title="上一步"></button>
+    <button id="laterStep" data-icon="down" title="下一步"></button>
+  </div>
+  <button id="exitLayerPreview" class="primary">
+    返回编辑
+    <kbd>Esc</kbd>
+  </button>
+</div>

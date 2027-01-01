@@ -1,0 +1,33 @@
+<dialog id="about" aria-labelledby="helpTitle">
+  <div class="dialog-head">
+    <h2 id="helpTitle" data-icon="help">帮助</h2>
+    <nav id="helpModes" class="seg" aria-label="帮助内容">
+      <button>操作指南</button>
+      <button>快捷键</button>
+    </nav>
+    <button id="close" data-icon="close" title="关闭" data-dismiss></button>
+  </div>
+  <div class="help-columns">
+    <div class="help-index">
+      <label class="search-field" data-icon="search">
+        <input
+          id="helpSearch"
+          type="search"
+          placeholder="搜索帮助"
+          aria-label="搜索帮助"
+          autocomplete="off"
+          autofocus
+        />
+      </label>
+      <nav id="helpTopics" aria-label="帮助主题"></nav>
+    </div>
+    <div class="help-page">
+      <h3 id="helpHeading" aria-live="polite"></h3>
+      <dl id="helpContent" tabindex="0" aria-labelledby="helpHeading"></dl>
+      <div id="helpEmpty" hidden>
+        <p>换个关键词，或清空搜索查看全部主题。</p>
+        <button id="helpClear">清空搜索</button>
+      </div>
+    </div>
+  </div>
+</dialog>

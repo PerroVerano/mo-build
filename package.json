@@ -1,0 +1,45 @@
+{
+  "name": "mobuild",
+  "productName": "MoBuild",
+  "version": "1.0.0-Beta",
+  "private": true,
+  "description": "莫建（MoBuild）·《星布谷地》离线岛屿规划与 Agent 设计工具",
+  "type": "module",
+  "main": "src/main/index.cjs",
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "start": "node scripts/run.js",
+    "dev": "node scripts/run.js --watch",
+    "build": "node scripts/build.js",
+    "web": "node scripts/build.js --web",
+    "bundle": "node scripts/build.js --bundle",
+    "package:mac": "node scripts/package-mac.js",
+    "images": "node scripts/images.js",
+    "items:build": "node scripts/items.js",
+    "items:sqlite": "node scripts/export-items.js",
+    "test": "npm run build && node --test tests/*.test.js",
+    "test:electron": "node scripts/run.js --smoke",
+    "lint": "eslint src scripts tests",
+    "format": "prettier --write src scripts tests package.json eslint.config.js",
+    "check": "npm run lint && npm test",
+    "clean": "node scripts/clean.js"
+  },
+  "devDependencies": {
+    "@electron/get": "5.1.1",
+    "@electron/packager": "20.3.1",
+    "@eslint/js": "10.0.1",
+    "@napi-rs/canvas": "0.1.100",
+    "csv-parse": "7.0.3",
+    "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "fflate": "0.8.4",
+    "globals": "17.15.1",
+    "prettier": "3.10.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

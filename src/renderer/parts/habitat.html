@@ -1,0 +1,68 @@
+<dialog id="habitatDialog" aria-labelledby="habitatTitle">
+  <div class="habitat-header row">
+    <div>
+      <h2 id="habitatTitle"></h2>
+      <small id="habitatSummary"></small>
+    </div>
+    <button id="closeHabitat" data-dismiss data-icon="close" title="取消布景调整"></button>
+  </div>
+  <div class="habitat-panes">
+    <section class="habitat-layout">
+      <div class="row">
+        <h3>布景图</h3>
+        <small>地板格 · 上北下南</small>
+      </div>
+      <canvas
+        id="habitatPlan"
+        width="584"
+        height="584"
+        aria-label="布景图，可按编号选择物品"
+      ></canvas>
+      <div class="row">
+        <h3>布景要求</h3>
+        <b id="habitatPassed"></b>
+      </div>
+      <div id="habitatChecks"></div>
+      <small id="habitatNote"></small>
+    </section>
+    <section class="habitat-contents">
+      <div class="row">
+        <h3>已摆放</h3>
+        <small id="habitatQuantity"></small>
+      </div>
+      <div id="habitatObjects"></div>
+    </section>
+    <section class="habitat-adjust">
+      <div id="habitatSelected"></div>
+      <div id="habitatPosition"></div>
+      <div class="row habitat-nudge">
+        <button id="habitatLeft" title="左移" aria-label="左移">←</button>
+        <button id="habitatUp" title="上移" aria-label="上移">↑</button>
+        <button id="habitatDown" title="下移" aria-label="下移">↓</button>
+        <button id="habitatRight" title="右移" aria-label="右移">→</button>
+        <button id="habitatRotate" data-icon="rotate">旋转</button>
+      </div>
+      <div class="row choice-heading">
+        <h3 id="habitatRole"></h3>
+        <button id="choiceCount" aria-pressed="false" title="只看原位符合布景清单的选项"></button>
+      </div>
+      <label class="search-field" data-icon="search" id="habitatSearchLabel">
+        <input
+          type="search"
+          id="habitatSearch"
+          placeholder="名称、编号、尺寸"
+          aria-label="搜索同类物品"
+          maxlength="64"
+        />
+      </label>
+      <div id="habitatChoices"></div>
+      <small id="habitatSource"></small>
+    </section>
+  </div>
+  <div class="habitat-footer row">
+    <button id="resetHabitat" data-icon="undo">恢复参考摆法</button>
+    <div id="habitatFeedback" role="status"></div>
+    <button id="cancelHabitat" data-dismiss>取消</button>
+    <button class="primary" id="applyHabitat" data-icon="check">应用到预览</button>
+  </div>
+</dialog>

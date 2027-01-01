@@ -1,0 +1,338 @@
+<div id="pageMenu" popover class="popup">
+  <button id="menuNew" data-icon="plus">
+    新建项目…
+    <kbd>⌘N</kbd>
+  </button>
+  <button id="menuOpen" data-icon="file">
+    打开项目…
+    <kbd>⌘O</kbd>
+  </button>
+  <button id="recentProjects" data-icon="clock">最近打开…</button>
+  <button id="exampleProject" data-icon="town">打开林湾岛示例</button>
+  <button id="showWelcome" data-icon="compass">欢迎页…</button>
+  <button id="buildProject" data-icon="build">分步建设器…</button>
+  <hr />
+  <button id="menuSave" data-icon="save">
+    保存项目
+    <kbd>⌘S</kbd>
+  </button>
+  <button id="saveAs" data-icon="copy">
+    另存为…
+    <kbd>⇧⌘S</kbd>
+  </button>
+  <button id="renameProject" data-icon="text">重命名项目…</button>
+  <hr />
+  <button id="closeProject" data-icon="close">
+    关闭项目
+    <kbd>⌘W</kbd>
+  </button>
+</div>
+<div id="boardMenu" popover class="popup">
+  <button id="buildBoard" data-icon="build">分步建设此蓝图</button>
+  <button id="renameBoard" data-icon="text">重命名蓝图…</button>
+  <button id="delete" data-icon="eraser">清空蓝图</button>
+  <button id="deleteBoard" data-icon="trash" class="danger">删除蓝图…</button>
+</div>
+<div id="instanceMenu" popover class="popup">
+  <button id="buildInstance" data-icon="build">分步建设此组件</button>
+  <button id="renameInstance" data-icon="text" hidden>重命名组件…</button>
+  <button id="keepInstance" data-icon="part">存入组件库…</button>
+  <button id="sendInstance" data-icon="copy">复制到其他项目…</button>
+  <button id="exportInstance" data-icon="export">导出组件…</button>
+  <hr />
+  <button id="detachPart" data-icon="layers">拆开组件</button>
+  <button id="removePart" data-icon="trash" class="danger">移除并恢复原布局</button>
+</div>
+<div id="partMenu" popover class="popup">
+  <strong id="partMenuName"></strong>
+  <button id="buildPart" data-icon="build">分步建设此组件</button>
+  <button id="insertPart" data-icon="plus">放置组件</button>
+  <button id="sendPart" data-icon="copy">复制到其他项目…</button>
+  <button id="exportPart" data-icon="export">导出组件…</button>
+  <button id="renamePart" data-icon="text" hidden>重命名组件…</button>
+  <button id="deletePart" class="danger" data-icon="trash">从组件库删除…</button>
+</div>
+<dialog id="projectDialog">
+  <form id="projectForm">
+    <h2 data-icon="file">新建项目</h2>
+    <label class="field-label">
+      项目名称
+      <input id="projectName" type="text" maxlength="64" required autocomplete="off" />
+    </label>
+    <fieldset>
+      <legend>新建方式</legend>
+      <label>
+        <canvas id="blankPreview" width="440" height="264" aria-hidden="true"></canvas>
+        <span>
+          <input type="radio" name="template" value="blank" checked />
+          空白岛屿
+        </span>
+        <small>保留海岸、广场和友邻中心</small>
+      </label>
+      <label>
+        <canvas id="randomPreview" width="440" height="264" aria-label="随机地形预览"></canvas>
+        <span>
+          <input type="radio" name="template" value="random" id="randomOption" />
+          随机地形
+        </span>
+        <small>在内陆生成丘陵、河流和湖泊</small>
+      </label>
+      <label>
+        <span id="terrainPlaceholder" aria-hidden="true">
+          <i data-icon="import"></i>
+          <strong>游戏缓存 · ZIP · CSV</strong>
+        </span>
+        <canvas
+          id="terrainPreview"
+          width="440"
+          height="264"
+          aria-label="导入地形预览"
+          hidden
+        ></canvas>
+        <span>
+          <input type="radio" name="template" value="import" id="importOption" />
+          导入地形
+          <b class="import-version" id="importVersion" title="地形导入器版本，与底图版本独立">V3</b>
+          <b class="beta-badge">BETA</b>
+        </span>
+        <small>从游戏或本地文件还原岛屿</small>
+      </label>
+    </fieldset>
+    <div id="terrainDetails" hidden>
+      <div id="terrainActions" role="group" aria-label="地形来源" aria-describedby="terrainStatus">
+        <button type="button" id="readGame" data-icon="map">从游戏读取</button>
+        <button type="button" id="pickCache" data-icon="file">缓存文件或 ZIP</button>
+        <button type="button" id="pickTerrain" data-icon="grid">导入 CSV</button>
+      </div>
+      <input type="file" id="terrainFolder" webkitdirectory multiple hidden />
+      <input type="file" id="cacheFiles" accept=".cache,.bin,.nav,.zip" multiple hidden />
+      <input type="file" id="terrainFile" accept=".csv,text/csv" hidden />
+      <div class="row" id="terrainResult" hidden>
+        <strong id="terrainFilename"></strong>
+        <small id="terrainMethod"></small>
+      </div>
+      <div id="terrainStatus" role="status"></div>
+      <div class="row" id="houseChoice" hidden>
+        <label>
+          <input type="checkbox" id="importHouses" />
+          <span id="houseCount"></span>
+        </label>
+        <small id="houseSize"></small>
+        <button type="button" id="reviewHouses">核对位置与朝向</button>
+      </div>
+      <div class="row" id="surveyChoice" hidden>
+        <label>
+          <input type="checkbox" id="importLayout" />
+          导入所选布局
+        </label>
+        <small id="surveySummary"></small>
+        <button type="button" id="reviewLayout">核对布局与变化</button>
+      </div>
+      <label
+        id="interiorChoice"
+        hidden
+        title="内陆范围、层高、材质和全部原始角点与 V2 相同。只替换内陆的估算值，保留当前海岸。"
+      >
+        <input type="checkbox" id="applyInterior" />
+        内陆逐格匹配，沿用 V2 内陆校准
+      </label>
+    </div>
+    <div class="tools">
+      <button type="button" id="rerollTerrain" data-icon="rotate" hidden>换一个</button>
+      <button type="button" id="cacheGuide" data-icon="terminal" hidden>如何提取缓存 ZIP？</button>
+      <button type="button" data-dismiss>取消</button>
+      <button id="createProject" type="submit" class="primary">创建项目</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="surveyDialog" aria-labelledby="surveyTitle">
+  <div class="dialog-head">
+    <h2 id="surveyTitle" data-icon="layers">核对岛上布局</h2>
+    <button id="compareCache" data-icon="file">选择旧缓存对比</button>
+    <input type="file" id="previousCache" accept=".zip,.nav,.bin,.cache" multiple hidden />
+    <button data-dismiss data-icon="close" aria-label="取消"></button>
+  </div>
+  <div id="surveyGroups" role="group" aria-label="按内容查看"></div>
+  <div id="surveyHint"></div>
+  <div id="surveyBody">
+    <div id="surveyMapPane">
+      <canvas
+        id="surveyMap"
+        aria-label="布局核对地图，上方为北。滚轮缩放，拖动平移，点选标记定位到列表"
+      ></canvas>
+      <div id="surveyView" class="tools">
+        <button id="surveyOut" data-icon="minus" title="缩小"></button>
+        <button id="surveyIn" data-icon="plus" title="放大"></button>
+        <button id="surveyFit" data-icon="fit" title="查看全岛"></button>
+      </div>
+      <div id="surveyLegend"></div>
+    </div>
+    <div id="surveySide">
+      <div class="row" id="surveyFilterRow">
+        <select id="surveyFilter" aria-label="筛选位置"></select>
+        <button id="surveyChoose">选择可用项</button>
+        <button id="surveyNone">取消选择</button>
+      </div>
+      <div id="surveyList" role="group" aria-label="位置和导入选项"></div>
+      <div class="row" id="surveyPager">
+        <button id="surveyPrev">上一页</button>
+        <small id="surveyRange"></small>
+        <button id="surveyNext">下一页</button>
+      </div>
+    </div>
+  </div>
+  <div class="tools" id="surveyFooter">
+    <div>
+      <strong id="surveyTotal"></strong>
+      <small id="surveyNotice" role="status"></small>
+    </div>
+    <button data-dismiss>取消</button>
+    <button id="confirmLayout" class="primary">确认选择</button>
+  </div>
+</dialog>
+<dialog id="houseDialog" aria-labelledby="houseTitle">
+  <div class="row">
+    <h2 id="houseTitle" data-icon="map">核对住宅</h2>
+    <button data-icon="close" title="取消" aria-label="取消" data-dismiss></button>
+  </div>
+  <p id="houseHint"></p>
+  <div id="houseReview">
+    <canvas
+      id="houseMap"
+      width="960"
+      height="660"
+      aria-label="住宅位置与门向预览，上方为北"
+    ></canvas>
+    <div id="houseList" role="group" aria-label="选择要导入的住宅"></div>
+  </div>
+  <div class="tools">
+    <span id="houseTotal" role="status"></span>
+    <button data-dismiss>取消</button>
+    <button id="confirmHouses" class="primary">确认选择</button>
+  </div>
+</dialog>
+<dialog id="cacheGuideDialog" aria-labelledby="cacheGuideTitle">
+  <div class="row">
+    <h2 id="cacheGuideTitle" data-icon="terminal">提取地形缓存 ZIP</h2>
+    <button data-icon="close" title="关闭" data-dismiss></button>
+  </div>
+  <div id="cachePlatforms" role="group" aria-label="运行游戏的系统">
+    <button id="cacheWindows">Windows · PowerShell</button>
+    <button id="cacheMac">macOS · PlayCover</button>
+  </div>
+  <ol>
+    <li>在游戏中回到自己的岛屿，等地形加载完成。</li>
+    <li id="cacheHow"></li>
+    <li>
+      看到「已生成」后，关闭说明，把桌面上以
+      <strong>MoBuild-</strong>
+      开头的 ZIP 拖到新建窗口。
+    </li>
+  </ol>
+  <textarea id="cacheCommand" aria-label="地形缓存提取命令" readonly spellcheck="false"></textarea>
+  <div class="row">
+    <div>
+      <div id="cacheCopyStatus" role="status"></div>
+      <div class="muted">命令只读缓存，不改游戏。ZIP 含岛屿布局，请勿公开分享。</div>
+    </div>
+    <button class="primary" id="copyCacheCommand" data-icon="copy">复制命令</button>
+  </div>
+</dialog>
+<dialog id="nameDialog">
+  <form id="nameForm">
+    <h2 id="nameTitle"></h2>
+    <label id="nameLabel" for="newName" hidden>名称</label>
+    <input id="newName" type="text" maxlength="64" autocomplete="off" required aria-label="名称" />
+    <fieldset id="creditFields" hidden disabled>
+      <label for="creditAuthor">
+        作者
+        <span>选填</span>
+      </label>
+      <input
+        id="creditAuthor"
+        type="text"
+        maxlength="64"
+        autocomplete="off"
+        placeholder="作者名或昵称"
+      />
+      <label for="creditSource">
+        来源地址
+        <span>选填</span>
+      </label>
+      <input
+        id="creditSource"
+        type="text"
+        inputmode="url"
+        maxlength="2048"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="https://…"
+      />
+      <p>署名只写入本次导出的文件。导入后，组件名称、作者和来源地址都不能修改。</p>
+    </fieldset>
+    <div class="tools">
+      <button type="button" data-dismiss>取消</button>
+      <button class="primary" id="acceptName">重命名</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="closeDialog">
+  <h2 id="closeTitle"></h2>
+  <p id="closeInfo">选择「不保存」会丢弃这个项目中对蓝图和组件的修改。</p>
+  <div class="tools">
+    <button id="discardClose" class="danger">不保存</button>
+    <button data-dismiss autofocus>取消</button>
+    <button id="keepDraft" hidden>保留草稿</button>
+    <button id="saveClose" class="primary">保存并关闭</button>
+  </div>
+</dialog>
+<dialog id="removeDialog">
+  <h2 id="removeTitle"></h2>
+  <p id="removeInfo"></p>
+  <div class="tools">
+    <button data-dismiss>取消</button>
+    <button id="confirmRemove" class="danger">删除</button>
+  </div>
+</dialog>
+<dialog id="autosaveDialog" aria-labelledby="autosaveTitle" aria-describedby="autosaveInfo">
+  <h2 id="autosaveTitle" data-icon="save">在此浏览器自动保存项目？</h2>
+  <p id="autosaveInfo">
+    停止编辑 3 秒后自动保存草稿。意外关闭页面后，可从「项目 → 最近打开」恢复，也可在那里更改此设置。
+  </p>
+  <div class="storage-note">
+    <strong>项目副本只存于本机</strong>
+    <p>
+      <span id="filePrivacy">其他本地 HTML 也可能读取这些副本。</span>
+      清除浏览器数据会删除副本。重要项目请另行下载 .mobuild 文件。
+    </p>
+  </div>
+  <div class="tools">
+    <button id="skipAutosave">不开启</button>
+    <button class="primary" id="enableAutosave">开启自动保存</button>
+  </div>
+</dialog>
+<dialog id="recentDialog" aria-labelledby="recentTitle">
+  <div class="row">
+    <h2 data-icon="clock"><span id="recentTitle">最近打开的项目</span></h2>
+    <button data-icon="close" title="关闭" data-dismiss></button>
+  </div>
+  <p id="recoveryInfo" hidden>选择草稿继续编辑，或稍后从「项目 → 最近打开」恢复。</p>
+  <div id="recents"></div>
+  <div id="recentFooter" class="tools">
+    <label id="browserSettings" class="switch" hidden>
+      自动保存
+      <input type="checkbox" id="browserAutosave" role="switch" />
+    </label>
+    <button id="browseProjects" data-icon="file">打开项目…</button>
+  </div>
+  <p id="browserStorage" class="muted" role="status" hidden></p>
+</dialog>
+<dialog id="shareDialog">
+  <div class="row">
+    <h2 data-icon="part">复制到其他项目</h2>
+    <button data-icon="close" title="关闭" data-dismiss></button>
+  </div>
+  <p id="shareInfo"></p>
+  <div id="destinations"></div>
+  <div class="tools"><button data-dismiss>取消</button></div>
+</dialog>

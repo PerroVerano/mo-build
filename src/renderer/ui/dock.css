@@ -1,0 +1,534 @@
+#projectDock {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--dock-size);
+  background: var(--shell);
+  border-right: 1px solid var(--edge);
+  font-size: 12.5px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+:is(.dock-closed, .selecting, .reviewing) #projectDock {
+  display: none;
+}
+#projectDock button {
+  font-size: var(--text-small);
+  gap: 5px;
+}
+#projectDock .icon {
+  width: 15px;
+  height: 15px;
+}
+#projectDock :is(.dock-head .tools button, #boards button, #instances button):not(.on, :hover) {
+  background: transparent;
+  color: var(--secondary);
+}
+.dock-head {
+  height: calc(var(--row-height) + var(--section-gap));
+  flex: none;
+  padding: 0 10px 0 14px;
+}
+.dock-head .tools {
+  gap: 1px;
+}
+.dock-head h2 {
+  font-weight: 610;
+}
+.dock-head .tools button {
+  height: 25px;
+  padding: 0 5px;
+}
+.dock-head h2[data-icon='sheet'] .icon {
+  color: var(--accent);
+}
+:is(.dock-head, #partInspector) h2[data-icon='part'] .icon {
+  color: var(--part);
+}
+#boardCount {
+  font-size: 11px;
+}
+#boards,
+#instances,
+.library-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+}
+#boards {
+  flex-direction: column;
+  gap: 2px;
+  max-height: 20vh;
+  padding: 0 9px 11px;
+  flex: none;
+}
+:is(#boards, #instances) button {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 8px;
+  height: var(--row-height);
+}
+#boards button.on {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+#boards button .icon:last-child,
+#instances small {
+  margin-left: auto;
+}
+#projectDock h3 {
+  color: var(--secondary);
+  font-size: 11.5px;
+  font-weight: 560;
+  margin: 0;
+}
+#placedGroup {
+  padding: 3px 9px 0;
+}
+#instances {
+  max-height: clamp(68px, 18vh, 172px);
+  font-size: 11.5px;
+  line-height: 2;
+  color: var(--dim);
+}
+#instances button.on {
+  background: var(--part-tint);
+  color: var(--part);
+  border-color: var(--stroke);
+}
+#instances button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#instances button .icon {
+  color: var(--part);
+}
+#instances small {
+  font-size: 10.5px;
+}
+#selectedActions .row {
+  gap: 4px;
+  margin-top: 7px;
+}
+#selectedActions button {
+  padding: 0 6px;
+  height: 28px;
+}
+#movePart,
+#copyPart {
+  flex: 1;
+}
+#libraryHeader {
+  border-top: 1px solid var(--line);
+}
+#projectDock[data-focus='library'] #layerPanel {
+  display: none;
+}
+#projectDock[data-focus='layers'] #layerPanel ~ * {
+  display: none;
+}
+#projectDock[data-focus='library'] #expandLibrary,
+#projectDock[data-focus='layers'] #expandLayers {
+  color: var(--accent);
+  background: var(--tint);
+}
+#partTools {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px 4px;
+  gap: 7px;
+  flex: none;
+}
+.search-field {
+  position: relative;
+}
+.search-field .icon {
+  position: absolute;
+  left: 9px;
+  color: var(--dim);
+}
+#findPart {
+  width: 100%;
+  padding-left: 30px;
+  height: 29px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  font-size: var(--text-small);
+}
+#capturePart {
+  height: 29px;
+  background: var(--control);
+  color: var(--ink);
+}
+#capturePart:hover {
+  background: var(--hover);
+}
+.library-scroll {
+  min-height: 112px;
+  padding: 0 12px 12px;
+  flex: 1;
+}
+.library-scroll > div > h3 {
+  margin: 10px 2px 7px !important;
+}
+.part-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.part-tile {
+  position: relative;
+  min-width: 0;
+}
+.part-tile button:first-child {
+  width: 100%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 3px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: grab;
+}
+#projectDock .part-tile button:first-child {
+  gap: 0;
+}
+.part-tile button:first-child:hover {
+  border-color: var(--part);
+  background: var(--part-tint);
+}
+.part-tile button:first-child:active {
+  cursor: grabbing;
+}
+.part-tile canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-bottom: 4px;
+}
+.part-tile button span {
+  max-width: 100%;
+  display: block;
+}
+.part-tile small {
+  font-size: 11px;
+  margin-top: 1px;
+  color: var(--dim);
+}
+.part-tile button:last-child {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 22px;
+  height: 19px;
+  background: var(--float);
+  color: var(--secondary);
+  border-radius: var(--radius-sm);
+  padding: 0;
+}
+.part-tile button:last-child:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.as-list .part-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+#projectDock .as-list .part-tile button:first-child {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  text-align: left;
+  column-gap: 7px;
+  padding: 3px 28px 3px 4px;
+  border-color: transparent;
+}
+.as-list .part-tile canvas {
+  grid-row: 1 / 3;
+  margin: 0;
+}
+.as-list .part-tile small {
+  margin: 0;
+}
+.as-list .part-tile button:last-child {
+  top: 50%;
+  transform: translateY(-50%);
+  right: 4px;
+  background: transparent;
+}
+#noParts {
+  margin: 22px auto;
+  text-align: center;
+  color: var(--dim);
+}
+#partInspector,
+.placing #drawer > :not(#partInspector) {
+  display: none !important;
+}
+.placing #partInspector,
+.placing #drawer {
+  display: block !important;
+}
+.placing :is(#projectDock, .documents, .rail, .actions) {
+  opacity: 0.58;
+}
+.placing #board {
+  cursor: crosshair !important;
+}
+#partHero {
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px;
+  text-align: center;
+}
+#partHero canvas {
+  width: 100%;
+  object-fit: contain;
+  max-height: clamp(80px, 16vh, 154px);
+  display: block;
+  margin-bottom: 6px;
+}
+#partHero strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#partStats,
+#partStatus,
+#partInspector small {
+  font-size: var(--text-small);
+  line-height: 1.65;
+}
+#partStats,
+#partPosition,
+.transform-row {
+  color: var(--secondary);
+}
+#partStats {
+  text-align: center;
+}
+.part-coordinates,
+.part-adjust {
+  display: contents;
+}
+#partPosition label {
+  gap: 7px;
+  flex: 1;
+}
+#partPosition input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+.transform-row > span {
+  margin-right: auto;
+}
+.transform-row b {
+  text-align: center;
+  min-width: 38px;
+  font-size: var(--text-small);
+  color: var(--ink);
+}
+#partInspector button {
+  font-size: 12.5px;
+  padding: 0 8px;
+}
+#partInspector kbd {
+  padding: 0 4px;
+  color: inherit;
+  background: var(--ghost-hover);
+  border-color: var(--stroke);
+  font-size: 11px;
+}
+.confirm-place {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  border-bottom: none;
+  box-shadow: 0 -1px var(--line);
+}
+.confirm-place button {
+  height: 34px;
+}
+#confirmPart {
+  flex: 1;
+}
+#partReview {
+  color: var(--info);
+}
+#partStatus {
+  color: var(--accent);
+  font-weight: 560;
+}
+#partStatus.invalid {
+  color: var(--danger);
+}
+#partStatus.covering:not(.invalid) {
+  color: var(--warning);
+}
+@media (max-width: 1270px) {
+  :root {
+    --dock-default: 212px;
+  }
+}
+@media (max-width: 1090px) {
+  #dockSplitter {
+    display: none;
+  }
+  #projectDock {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--rail-width);
+    z-index: 6;
+    width: 230px;
+    box-shadow: 8px 0 20px var(--shadow);
+  }
+  .project-tab span {
+    max-width: 120px;
+  }
+}
+@media (max-width: 760px) {
+  #projectDock {
+    left: 46px;
+  }
+  /* Keep the full width for the placement target. All location controls
+     remain reachable in the sheet, including custom habitat adjustments. */
+  .placing main {
+    flex-direction: column;
+  }
+  .placing .rail,
+  .placing #projectDock {
+    display: none;
+  }
+  .placing #stage {
+    min-height: 0;
+    width: 100%;
+  }
+  .placing #drawer {
+    position: static;
+    width: 100%;
+    height: min(47%, 270px);
+    border: none;
+    border-top: 1px solid var(--edge);
+    box-shadow: none;
+  }
+  .placing #partInspector {
+    display: flex !important;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  #partInspector > section {
+    flex: none;
+  }
+  #partInspector #partHero canvas,
+  #partInspector .section-head h2 {
+    display: none;
+  }
+  #partInspector > section:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #partInspector #partHero {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    order: -1;
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+  #partInspector #partName {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #partInspector #partStats,
+  #partInspector #habitatPreview {
+    width: 100%;
+    text-align: left;
+  }
+  .part-coordinates,
+  .part-adjust {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #partPosition {
+    flex: 1;
+    min-width: 0;
+  }
+  .part-transform h2 {
+    font-size: var(--text-small);
+    color: var(--secondary);
+    font-weight: 500;
+  }
+  .part-adjust .transform-row {
+    gap: 4px;
+  }
+  .part-transform .transform-row:has(#rotatePart) > span,
+  .part-transform #rotatePart kbd {
+    display: none;
+  }
+  #partInspector .part-transform button,
+  #partPosition input {
+    height: 28px;
+  }
+  #partInspector > section:not(.confirm-place) {
+    padding-block: 6px;
+    row-gap: 4px;
+  }
+  #partInspector .confirm-place {
+    margin-top: auto;
+    box-shadow: 0 -1px var(--line);
+    gap: 4px;
+    padding-block: 6px;
+  }
+  #partInspector .confirm-place > div[role='status'] {
+    max-height: 3.3em;
+    overflow: auto;
+  }
+  #partInspector section {
+    padding-inline: 9px;
+  }
+  #partInspector button {
+    padding-inline: 4px;
+  }
+  #pageActions {
+    font-size: 0;
+    gap: 0;
+    padding: 0 3px;
+  }
+  .project-tab span {
+    max-width: 19vw;
+  }
+  .project-tab > button:first-child .icon {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  #partHero canvas {
+    max-height: 70px;
+  }
+  #partInspector section {
+    gap: 7px;
+    padding-block: 10px;
+  }
+  .dock-head {
+    height: 36px;
+  }
+  #boards {
+    max-height: 16vh;
+    padding-bottom: 6px;
+  }
+}
+@container (min-width: 308px) {
+  .part-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

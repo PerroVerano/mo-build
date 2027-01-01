@@ -1,0 +1,372 @@
+.library-actions {
+  gap: 6px;
+}
+.library-actions button {
+  flex: 1;
+  height: 29px;
+  padding: 0 4px;
+}
+#onlyHabitats {
+  color: var(--accent);
+  background: var(--tint-hover);
+}
+#onlyHabitats:hover,
+#onlyHabitats[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+#onlyHabitats span,
+#foundHabitats {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#editHabitat,
+#adjustHabitat {
+  width: 100%;
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--tint);
+  margin-top: 6px;
+}
+#editHabitat:hover,
+#adjustHabitat:hover {
+  background: var(--tint);
+  border-color: var(--accent-border);
+}
+.habitat-filter {
+  margin: 10px 0 7px;
+  gap: 6px;
+}
+#habitatFilter {
+  appearance: auto;
+  width: auto;
+  height: 26px;
+  font-size: var(--text-small);
+  padding: 0 6px;
+}
+#habitatPreview {
+  text-align: center;
+}
+#habitatPreview small {
+  display: block;
+}
+#partInspector #habitatInfo {
+  color: var(--warning);
+}
+#habitatDialog {
+  width: min(940px, 97vw);
+  max-width: 97vw;
+  height: min(660px, 94dvh);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  line-height: 1.55;
+}
+#habitatDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#habitatDialog :is(.habitat-header, .habitat-footer) {
+  flex: none;
+  padding: 14px 18px;
+  gap: 12px;
+}
+#habitatDialog .habitat-header {
+  border-bottom: 1px solid var(--line);
+}
+#habitatDialog .habitat-header h2 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+#habitatDialog .habitat-footer {
+  border-top: 1px solid var(--line);
+}
+#habitatDialog h3 {
+  font-size: var(--text-base);
+  margin: 0;
+  font-weight: 600;
+}
+#habitatDialog p {
+  font-size: var(--text-small);
+}
+.habitat-panes {
+  display: grid;
+  grid-template-columns: 34fr 24fr 36fr;
+  min-height: 0;
+  flex: 1;
+}
+.habitat-panes > section {
+  gap: 0;
+  border-bottom: 0;
+  padding: 16px;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.habitat-panes > section + section {
+  border-left: 1px solid var(--line);
+}
+.habitat-layout {
+  display: block;
+  background: var(--well);
+}
+#habitatPlan {
+  display: block;
+  width: min(100%, 34vh);
+  margin: 10px auto 14px;
+  cursor: pointer;
+}
+#habitatPassed,
+#habitatFeedback {
+  color: var(--accent);
+  font-size: var(--text-small);
+  font-weight: 550;
+}
+#habitatChecks {
+  margin: 8px 0;
+}
+#habitatChecks div {
+  display: flex;
+  font-size: var(--text-small);
+  line-height: 1.55;
+  gap: 7px;
+  margin-top: 4px;
+  color: var(--secondary);
+}
+#habitatChecks b {
+  flex: 0 0 13px;
+  text-align: center;
+  color: var(--accent);
+}
+#habitatChecks small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+#habitatDialog .failed,
+#habitatDialog .failed :is(b, small) {
+  color: var(--danger);
+}
+#habitatNote,
+#habitatSource {
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.6;
+  display: block;
+}
+.habitat-contents,
+.habitat-adjust {
+  display: flex;
+  flex-direction: column;
+}
+.habitat-contents {
+  background: var(--shell);
+}
+#habitatObjects,
+#habitatChoices {
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 98px;
+  margin: 9px -6px 0;
+}
+#habitatObjects button,
+#habitatChoices button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  padding: 5px 7px;
+  margin-bottom: 3px;
+  gap: 8px;
+  height: 35px;
+  font-size: 12.5px;
+}
+#habitatDialog :is(#habitatObjects, #habitatChoices) button:not(.on, :hover) {
+  background: transparent;
+}
+#habitatObjects span,
+#habitatChoices span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+#habitatObjects b {
+  font-size: 11px;
+  line-height: 19px;
+  text-align: center;
+  min-width: 20px;
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--secondary);
+}
+#habitatObjects .top-item {
+  padding-left: 20px;
+  color: var(--warning);
+}
+#habitatObjects .top-item b {
+  color: var(--warning);
+  width: 25px;
+}
+#habitatDialog #habitatObjects .on,
+#habitatDialog #habitatChoices .on small {
+  color: var(--on-accent);
+}
+#habitatObjects .on b {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+#habitatSelected {
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#habitatPosition {
+  font-size: var(--text-small);
+  color: var(--dim);
+  margin-top: 4px;
+}
+.habitat-nudge {
+  gap: 5px;
+  margin: 12px 0 16px;
+}
+.habitat-nudge button {
+  font-size: var(--text-title);
+  padding: 0 6px;
+  flex: 1;
+}
+#habitatRotate {
+  font-size: var(--text-small);
+  flex: 2;
+}
+.choice-heading {
+  border-top: 1px solid var(--line);
+  padding: 13px 0 8px;
+}
+#habitatSearch {
+  background: var(--field);
+  border: 1px solid var(--line);
+  margin: 0;
+  padding-left: 31px;
+  font-size: 12.5px;
+  height: 32px;
+}
+#habitatChoices button {
+  height: 42px;
+}
+#habitatChoices svg {
+  width: 32px;
+  height: 30px;
+  flex: none;
+}
+#habitatChoices small {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+#habitatChoices .mismatch small {
+  color: var(--warning);
+}
+#habitatSource {
+  margin-top: 8px;
+}
+#habitatFeedback {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#habitatDialog .habitat-footer button {
+  font-size: 12.5px;
+}
+@media (max-width: 830px) {
+  .habitat-panes {
+    grid-template-columns: 32fr 25fr 37fr;
+  }
+  .habitat-panes > section {
+    padding: 11px;
+  }
+  #habitatDialog :is(.habitat-header, .habitat-footer) {
+    padding: 10px;
+    gap: 7px;
+  }
+  #habitatChoices button,
+  #habitatObjects button {
+    font-size: var(--text-small);
+    gap: 5px;
+    padding: 4px;
+  }
+  #habitatChoices svg {
+    width: 22px;
+    height: 24px;
+  }
+}
+@media (max-width: 660px) {
+  #habitatDialog {
+    overflow: auto;
+  }
+  .habitat-panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: auto;
+    grid-template-rows: auto 380px;
+  }
+  .habitat-panes > section {
+    overflow: visible;
+  }
+  .habitat-adjust {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+  }
+  #habitatObjects {
+    max-height: 320px;
+  }
+  #habitatDialog .habitat-footer {
+    flex-wrap: wrap;
+  }
+  #habitatFeedback {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+@media (max-height: 710px) and (min-width: 661px) {
+  #habitatPlan {
+    width: min(95%, 30vh);
+    margin: 6px auto;
+  }
+  .habitat-panes > section {
+    padding-block: 10px;
+  }
+  #habitatDialog :is(.habitat-header, .habitat-footer) {
+    padding-block: 9px;
+  }
+}
+#choiceCount {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  color: var(--secondary);
+}
+#choiceCount[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent-border);
+}
+.choice-heading h3 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#habitatDialog .habitat-header > div {
+  min-width: 0;
+}
+#habitatDialog .habitat-header small {
+  overflow-wrap: anywhere;
+}
+#habitatDialog .habitat-header h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

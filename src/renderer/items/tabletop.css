@@ -1,0 +1,347 @@
+#itemSelection #editTable {
+  width: 100%;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent-border);
+}
+#itemSelection #editTable:hover {
+  border-color: var(--accent);
+}
+#tabletop {
+  width: min(1040px, 97vw);
+  max-width: 97vw;
+  height: min(650px, 94dvh);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  line-height: 1.45;
+}
+#tabletop[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.table-head,
+.table-foot {
+  padding: 14px 17px;
+  gap: 10px;
+}
+.table-head {
+  border-bottom: 1px solid var(--line);
+}
+.table-head h2 {
+  margin: 0;
+  min-width: 0;
+}
+#tableName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#tableSize {
+  flex: none;
+}
+#closeTable {
+  margin-left: auto;
+  background: none;
+  padding: 0 6px;
+}
+.table-foot {
+  border-top: 1px solid var(--line);
+}
+#tableUndo,
+#tableRedo {
+  width: 31px;
+  padding: 0;
+}
+#tableStatus {
+  flex: 1;
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+#tableStatus.error {
+  color: var(--danger);
+}
+.table-body {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr) 22%;
+  min-height: 0;
+}
+.table-body section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 16px;
+  gap: 10px;
+}
+#tableFit {
+  height: 26px;
+  padding: 0 7px;
+  font-size: var(--text-small);
+}
+#tableSearch {
+  margin: 0;
+  flex: none;
+}
+#tableIncoming {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: none;
+  font-size: var(--text-small);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.table-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 0 -6px;
+  overscroll-behavior: contain;
+}
+.table-list button {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 7px;
+  width: 100%;
+  height: 40px;
+  padding: 4px 7px;
+  font-size: var(--text-small);
+}
+.table-list button:not(:hover, :focus-visible, [aria-pressed='true']) {
+  background: none;
+}
+.table-list button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.table-list span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.table-list small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.table-list b {
+  background: var(--well);
+  color: var(--info);
+  border-radius: 5px;
+  min-width: 20px;
+  line-height: 21px;
+}
+.table-list .tile {
+  width: 25px;
+  height: 25px;
+  flex: none;
+}
+.table-stage {
+  background: var(--well);
+  border-inline: 1px solid var(--line);
+  text-align: center;
+}
+.table-space {
+  container-type: size;
+  overflow: clip;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+#tableGrid {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+  touch-action: none;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-auto-rows: 1fr;
+  isolation: isolate;
+}
+#tableGrid:focus-visible {
+  outline: 1px solid var(--info);
+  outline-offset: 4px;
+}
+#tableGrid i {
+  margin: 1px;
+  background: var(--info-tint);
+  border-radius: 8%;
+  pointer-events: none;
+}
+#tableGrid i.blocked {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px);
+  border: 1px solid var(--line);
+}
+#tableGrid .piece {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--info);
+  background: var(--info-tint);
+  cursor: grab;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#tableGrid .piece.selected {
+  border-color: var(--accent);
+  background: var(--tint);
+  z-index: 1;
+}
+#tableGrid .piece.invalid {
+  border-color: var(--danger);
+  background: var(--danger-tint);
+}
+#tableGrid:has(.floating) {
+  cursor: crosshair;
+}
+#tableGrid .piece.floating {
+  border-style: dashed;
+  pointer-events: none;
+}
+#tableGrid .tile {
+  position: absolute;
+  width: 67%;
+  height: 67%;
+  pointer-events: none;
+}
+#tableGrid b {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 11px;
+  color: var(--mark-ink);
+  background: var(--mark-fill);
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+}
+#tableGrid em {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#tableGrid em:after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: calc(50% - 5px);
+  border-top: 6px solid var(--mark-ink);
+  border-inline: 5px solid transparent;
+}
+.table-actions {
+  justify-content: center;
+  gap: 6px;
+}
+.table-actions button {
+  padding: 0 8px;
+}
+#pinTop:enabled {
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+#tableDetail {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  white-space: pre-line;
+  font-size: var(--text-small);
+  line-height: 1.7;
+}
+.table-move {
+  gap: 4px;
+}
+.table-move button {
+  padding: 0;
+  flex: 1;
+}
+@media (max-width: 910px), (max-height: 650px) {
+  .table-body section {
+    padding: 10px;
+    gap: 7px;
+  }
+  .table-head,
+  .table-foot {
+    padding: 9px 12px;
+    gap: 6px;
+  }
+  .table-list button {
+    gap: 4px;
+    padding: 3px 4px;
+  }
+  .table-actions button {
+    font-size: var(--text-small);
+    padding: 0 6px;
+    gap: 3px;
+  }
+}
+@media (max-width: 730px) {
+  .table-body {
+    grid-template-columns: 37% minmax(0, 1fr);
+  }
+  .table-body section:last-child {
+    display: none;
+  }
+  .table-actions button .icon,
+  #tableSize {
+    display: none;
+  }
+  .table-head,
+  .table-foot {
+    flex-wrap: wrap;
+  }
+  #tableStatus {
+    flex-basis: 100%;
+    order: -1;
+  }
+  #tableFit {
+    display: none;
+  }
+}
+
+#selectTop {
+  padding: 0 7px;
+  height: 26px;
+  font-size: var(--text-small);
+}
+#selectTop[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent-border);
+}
+#tableGrid,
+#tableGrid.boxing .piece {
+  cursor: crosshair;
+}
+.table-marquee {
+  pointer-events: none;
+  position: absolute;
+  background: var(--info-tint);
+  border: 1px solid var(--info);
+  z-index: 2;
+}
+.table-stage {
+  container-type: inline-size;
+}
+@container (max-width: 420px) {
+  .table-actions button .icon {
+    display: none;
+  }
+  .table-actions button {
+    padding: 0 6px;
+    font-size: var(--text-small);
+  }
+}
+@container (max-width: 310px) {
+  .table-actions {
+    flex-wrap: wrap;
+  }
+  #selectTop .icon,
+  .table-stage > .row > small {
+    display: none;
+  }
+}

@@ -1,0 +1,203 @@
+section {
+  padding: var(--section-pad);
+  display: grid;
+  gap: var(--section-gap);
+  border-bottom: 1px solid var(--line);
+}
+@container (max-width: 265px) {
+  #drawer section {
+    padding-inline: 10px;
+  }
+}
+.inspector-head {
+  flex: none;
+  min-height: calc(var(--row-height) + 10px);
+  border-bottom: 1px solid var(--line);
+  padding: 0 10px 0 7px;
+  gap: 4px;
+  background: var(--shell);
+}
+.inspector-head .tools {
+  gap: 4px;
+}
+.inspector-head .icon {
+  width: 15px;
+  height: 15px;
+}
+#inspectorTabs [aria-selected='true'] .icon {
+  color: var(--accent);
+}
+.inspector-page {
+  --page-pad: var(--section-pad);
+  --page-gap: var(--section-gap);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+  overscroll-behavior: contain;
+}
+.inspector-page section {
+  padding-block: var(--page-pad);
+  gap: var(--page-gap);
+}
+@media (max-height: 790px) {
+  .inspector-page {
+    --page-pad: 10px;
+    --page-gap: min(var(--section-gap), 8px);
+  }
+}
+@media (max-height: 650px) {
+  .inspector-page {
+    --page-pad: 6px;
+    --page-gap: 5px;
+  }
+}
+.inspector-page section:last-child {
+  border-bottom: none;
+}
+@container (max-width: 268px) {
+  .inspector-head {
+    padding-inline: 5px;
+    gap: 2px;
+  }
+  .inspector-head .panel-tabs {
+    gap: 0;
+  }
+  .inspector-head [role='tab'] {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .in3d .inspector-head [role='tab'] .icon {
+    display: none;
+  }
+}
+.section-head > span,
+.row > small,
+#bounds {
+  font-size: var(--text-small);
+  color: var(--dim);
+}
+#widthRow,
+#width3 {
+  font-size: var(--text-small);
+  color: var(--dim);
+  height: 22px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tiles button {
+  height: clamp(54px, 8vh, var(--tile-height));
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 450;
+  font-size: var(--text-small);
+  line-height: 16px;
+  padding: 4px 1px;
+  color: var(--secondary);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  position: relative;
+  overflow: hidden;
+}
+.tiles button:is(:hover, :focus-visible) {
+  background: var(--hover);
+  border-color: var(--stroke);
+}
+.tiles button.on {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.tiles button.on::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 7px;
+  height: 4px;
+  border: solid var(--accent);
+  border-width: 0 0 1.6px 1.6px;
+  transform: rotate(-45deg);
+}
+.tiles .tile,
+.tiles .icon {
+  height: calc(100% - 18px);
+  max-width: 66px;
+  filter: drop-shadow(0 2px 2px var(--material-shadow));
+}
+.tiles .icon {
+  width: 23px;
+  color: var(--dim);
+}
+.tiles:not(.heights) button:first-child {
+  order: 1;
+}
+.tiles .pick-material {
+  order: 2;
+}
+.tiles.heights {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#bounds {
+  margin-top: -4px;
+}
+label.height-key {
+  display: none;
+}
+.switch:has(input:checked) + .height-key {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--text-small);
+}
+.height-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.height-key span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--height-estimate);
+  border: 1px solid var(--mark-ink);
+  border-radius: 50%;
+}
+.height-key span + span::before {
+  border-radius: 0;
+  background: var(--height-pending);
+  transform: rotate(45deg);
+}
+#fixedButton {
+  height: auto;
+  text-align: left;
+  background: transparent;
+  padding: 0;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#fixedButton span:last-child {
+  margin-left: auto;
+}
+#fixedButton:hover {
+  color: var(--accent);
+}
+#fixedButton small {
+  display: block;
+  color: var(--dim);
+  margin-top: 3px;
+}
+#sample summary {
+  cursor: pointer;
+}
+#sample p {
+  font-size: var(--text-small);
+  color: var(--dim);
+  margin-top: 8px;
+}

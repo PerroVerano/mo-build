@@ -1,0 +1,6 @@
+dist/
+release/
+tests/fixtures/
+data/
+examples/
+package-lock.json

@@ -1,0 +1,74 @@
+<dialog id="tabletop" aria-labelledby="tableTitle">
+  <div class="row table-head">
+    <h2 id="tableTitle" data-icon="grid"><span id="tableName"></span></h2>
+    <small id="tableSize"></small>
+    <button id="closeTable" data-dismiss data-icon="close" title="关闭台面"></button>
+  </div>
+  <div class="table-body">
+    <section>
+      <div class="row">
+        <b>添加摆件</b>
+        <button id="tableFit" aria-pressed="false">只看放得下</button>
+      </div>
+      <button id="tableIncoming" hidden></button>
+      <input
+        id="tableSearch"
+        type="search"
+        aria-label="搜索台面摆件"
+        placeholder="名称、编号或小格尺寸"
+        maxlength="80"
+      />
+      <div id="tableChoices" class="table-list"></div>
+      <small id="tableSource"></small>
+    </section>
+    <section class="table-stage">
+      <div class="row">
+        <span id="tableFree"></span>
+        <small>斜线为禁放格</small>
+        <button id="selectTop" aria-pressed="false" title="框选摆件 (V)" data-icon="marquee">
+          框选
+        </button>
+      </div>
+      <div class="table-space">
+        <div
+          id="tableGrid"
+          tabindex="0"
+          role="group"
+          aria-label="在空白处拖动框选，Shift 增减选择，方向键微调"
+        ></div>
+      </div>
+      <small id="tableFront"></small>
+      <div class="row table-actions">
+        <button id="turnTop" data-icon="rotate" title="旋转 (E)">旋转</button>
+        <button id="copyTop" data-icon="copy" title="复制到最近的空位 (⌘D)">复制</button>
+        <button id="groupTop" data-icon="group" title="编组 (⌘G)" hidden>编组</button>
+        <button id="ungroupTop" data-icon="ungroup" title="取消编组 (⇧⌘G)" hidden>取消编组</button>
+        <button id="pinTop" data-icon="check">定位 F</button>
+        <button id="takeTop" data-icon="trash" title="收回 (R 或 Delete)">收回</button>
+      </div>
+    </section>
+    <section>
+      <div class="row">
+        <b>台面清单</b>
+        <small id="tableCount"></small>
+      </div>
+      <div id="tableContents" class="table-list"></div>
+      <small id="tableLoad"></small>
+      <div id="tableDetail"></div>
+      <div class="row table-move">
+        <button title="左移" data-dx="-1">←</button>
+        <button title="上移" data-dy="1">↑</button>
+        <button title="下移" data-dy="-1">↓</button>
+        <button title="右移" data-dx="1">→</button>
+      </div>
+      <small>以台面左下角为 (0, 0)，每次移动一小格。</small>
+    </section>
+  </div>
+  <div class="row table-foot">
+    <button id="tableUndo" data-icon="undo" title="撤销台面操作"></button>
+    <button id="tableRedo" data-icon="redo" title="重做台面操作"></button>
+    <div id="tableStatus" role="status"></div>
+    <button id="cancelTable" data-dismiss>取消</button>
+    <button class="primary" id="applyTable" data-icon="check"><span id="tableSave"></span></button>
+  </div>
+</dialog>

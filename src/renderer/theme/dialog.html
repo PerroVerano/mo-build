@@ -1,0 +1,68 @@
+<dialog id="themeDialog" aria-labelledby="themeTitle">
+  <div class="dialog-head">
+    <h2 id="themeTitle" data-icon="palette">外观与主题</h2>
+    <button data-icon="close" title="取消并关闭" data-dismiss></button>
+  </div>
+  <fieldset class="theme-choices">
+    <legend>界面模式</legend>
+    <label>
+      <input type="radio" name="appearance" value="dark" />
+      <i class="sample-dark"></i>
+      深色
+    </label>
+    <label>
+      <input type="radio" name="appearance" value="light" />
+      <i class="sample-light"></i>
+      浅色
+    </label>
+    <label>
+      <input type="radio" name="appearance" value="system" />
+      <i class="sample-system"></i>
+      跟随系统
+    </label>
+  </fieldset>
+  <div class="theme-row">
+    <span id="toneTitle">面板底色</span>
+    <div id="toneOptions" class="seg" role="group" aria-labelledby="toneTitle">
+      <button value="slate">蓝灰</button>
+      <button value="graphite">石墨</button>
+      <button value="sand">暖沙</button>
+    </div>
+  </div>
+  <div class="theme-row">
+    <label for="accentText">强调色</label>
+    <div class="theme-colors">
+      <div id="accentOptions" role="group" aria-label="常用强调色"></div>
+      <label class="custom-accent" title="选择其他颜色">
+        <input id="accentPicker" type="color" aria-label="自定义强调色" />
+        <span data-icon="dropper"></span>
+      </label>
+      <input
+        id="accentText"
+        maxlength="7"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="#67D9BC"
+        aria-describedby="themeMessage"
+      />
+    </div>
+  </div>
+  <div class="theme-row">
+    <span id="densityTitle">控件间距</span>
+    <div id="densityOptions" class="seg" role="group" aria-labelledby="densityTitle">
+      <button value="standard">标准</button>
+      <button value="compact">紧凑</button>
+    </div>
+  </div>
+  <div class="theme-files">
+    <input type="file" id="themeFile" hidden accept=".json,application/json" />
+    <button id="importTheme" data-icon="import">导入主题</button>
+    <button id="exportTheme" data-icon="export">导出主题</button>
+    <button id="resetTheme">恢复默认</button>
+  </div>
+  <div id="themeMessage" role="status"></div>
+  <div class="tools">
+    <button data-dismiss>取消</button>
+    <button class="primary" id="applyTheme">应用</button>
+  </div>
+</dialog>

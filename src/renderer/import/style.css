@@ -1,0 +1,326 @@
+.import-version {
+  flex: none;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-sm);
+  padding: 0 5px;
+  font-size: 10px;
+  line-height: 18px;
+  letter-spacing: 0.5px;
+}
+#projectForm fieldset span:has(#importVersion) {
+  gap: 5px;
+}
+#surveyChoice {
+  gap: 8px;
+  margin-top: 8px;
+  font-size: var(--text-small);
+}
+#houseChoice[hidden] + #surveyChoice {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+#surveyChoice label {
+  color: var(--accent);
+  gap: 7px;
+  cursor: pointer;
+  flex: none;
+}
+#surveyChoice input,
+#surveyList input {
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+#reviewLayout {
+  height: 26px;
+  padding-inline: 8px;
+  margin-left: auto;
+}
+#surveyDialog {
+  width: min(1080px, 96vw);
+  height: min(730px, 92dvh);
+  max-height: 96dvh;
+  padding: 18px 20px;
+}
+#surveyDialog[open] {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(180px, 1fr) auto;
+  gap: 12px;
+}
+#compareCache {
+  margin-left: auto;
+  font-size: var(--text-small);
+}
+#surveyGroups {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+#surveyGroups button {
+  background: none;
+  color: var(--dim);
+  border: 0;
+  border-radius: 0;
+  padding: 0 10px;
+  height: 34px;
+  font-size: var(--text-base);
+}
+#surveyGroups button:hover {
+  background: var(--ghost-hover);
+  color: var(--ink);
+}
+#surveyGroups [aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--accent);
+}
+#surveyGroups small {
+  font-size: 11px;
+  color: inherit;
+  font-weight: 500;
+}
+#surveyHint {
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+#surveyBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(332px, 38%);
+  min-height: 0;
+  gap: 16px;
+}
+#surveyMapPane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--canvas-sea);
+}
+#surveyMap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+#surveyMap:active {
+  cursor: grabbing;
+}
+#surveyView,
+#surveyLegend {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+#surveyView {
+  right: 10px;
+  top: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+#surveyView button {
+  padding: 0;
+  width: 26px;
+  height: 26px;
+  background: transparent;
+}
+#surveyView button:hover {
+  background: var(--hover);
+}
+#surveyLegend {
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 9px;
+  gap: 12px;
+  font-size: 11px;
+  pointer-events: none;
+}
+#surveyLegend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#surveyLegend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--point);
+  background: var(--point);
+  box-shadow: 0 0 0 1px var(--stroke);
+}
+#surveyLegend i.hollow {
+  background: var(--mark-ink);
+}
+#surveySide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+#surveySide button,
+#surveySide select {
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--text-small);
+}
+#surveySide select {
+  appearance: auto;
+  line-height: normal;
+}
+#surveyFilterRow {
+  gap: 6px;
+}
+#surveyFilter {
+  flex: 1;
+  min-width: 0;
+}
+#surveyList {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+#surveyList > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--line);
+}
+#surveyList > div:last-child {
+  border-bottom: 0;
+}
+#surveyList > div:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+#surveyList > div.focused {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--accent);
+}
+#surveyList .survey-point {
+  display: block;
+  text-align: left;
+  flex: 1;
+  background: transparent;
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#surveyList .survey-point small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 1px;
+}
+#surveyList .warning,
+#surveyNotice.warning {
+  color: var(--warning);
+}
+#surveyList select {
+  max-width: 40%;
+  min-width: 0;
+  font-size: 11.5px;
+}
+#surveyList :is(input:checked, select.chosen) {
+  color: var(--accent);
+}
+#surveyList p {
+  text-align: center;
+  font-size: var(--text-small);
+  margin: 20px 8px;
+}
+#surveyPager {
+  margin-top: auto;
+}
+#surveyFooter {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#surveyFooter > div {
+  margin-right: auto;
+  font-size: var(--text-small);
+  min-width: 0;
+}
+#surveyNotice {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 740px) {
+  #projectDialog:has(#surveyChoice:not([hidden])) {
+    max-height: 96dvh;
+    padding-block: 12px;
+  }
+  #surveyChoice {
+    margin-top: 4px;
+  }
+  #projectForm:has(#surveyChoice:not([hidden])) canvas {
+    height: clamp(56px, 92dvh - 540px, 112px);
+    object-fit: contain;
+  }
+  #surveyDialog[open] {
+    padding: 12px 16px;
+    gap: 8px;
+    height: 96dvh;
+  }
+  #surveyFooter {
+    padding-top: 8px;
+  }
+}
+@media (max-width: 880px) {
+  #surveyBody {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) 321px;
+  }
+  #surveyGroups button {
+    padding: 0 6px;
+    font-size: var(--text-small);
+    gap: 4px;
+  }
+  #surveyList > div {
+    padding: 6px;
+    gap: 5px;
+  }
+}
+@media (max-width: 670px) {
+  #surveyChoice {
+    flex-wrap: wrap;
+  }
+  #surveySummary {
+    order: 1;
+    width: 100%;
+  }
+  #surveyDialog[open] {
+    grid-template-rows: auto auto auto minmax(380px, 1fr) auto;
+  }
+  #surveyBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 1fr) 1fr;
+  }
+  #surveyFooter {
+    flex-wrap: wrap;
+  }
+  #surveyFooter > div {
+    width: 100%;
+  }
+}

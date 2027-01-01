@@ -1,0 +1,349 @@
+/* The tree lives between the blueprint picker and component library. */
+#layerPanel {
+  --layer-color: var(--info);
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 0 0 9px;
+  gap: 0;
+  border-bottom: 0;
+  min-height: 0;
+}
+#layerTree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#outlineTabs {
+  gap: 1px;
+}
+#projectDock #outlineTabs button {
+  padding-inline: 6px;
+  gap: 4px;
+  font-size: var(--text-base);
+}
+#projectDock #outlineTabs small {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#projectDock #placedTab[aria-selected='true']::after {
+  background: var(--part);
+}
+#projectDock #usedSpace {
+  font-size: 11px;
+  margin-right: 4px;
+}
+#layerPanel #layersTab .icon {
+  color: var(--info);
+}
+#layerPanel:has(#placedTab:not([hidden])) #layersTab .icon {
+  display: none;
+}
+@container (max-width:250px) {
+  #projectDock #outlineTabs button {
+    padding-inline: 4px;
+    font-size: var(--text-small);
+  }
+  #projectDock #layerTools button {
+    padding-inline: 4px;
+  }
+  #layerPanel .dock-head {
+    gap: 2px;
+    padding-inline: 9px 5px;
+  }
+}
+@container (max-width: 220px) {
+  #projectDock #outlineTabs button {
+    padding-inline: 3px;
+    gap: 2px;
+  }
+}
+#layerPanel .dock-head {
+  height: calc(var(--row-height) + 8px);
+  padding-left: 9px;
+  margin-bottom: 4px;
+}
+#layerList {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+  max-height: clamp(86px, 24vh, 305px);
+  padding: 0 8px;
+  overscroll-behavior: contain;
+}
+#layerList :is(.layer-row, .step-row) {
+  display: flex;
+  align-items: center;
+  color: var(--secondary);
+  background: transparent;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  position: relative;
+}
+#layerList :is(.layer-row, .step-row):hover {
+  background: var(--hover);
+}
+#layerList .layer-row {
+  height: 34px;
+}
+#layerList .layer-row.current {
+  background: var(--info-tint);
+  border-color: var(--stroke);
+  color: var(--ink);
+}
+#layerList button,
+#stepSelection button {
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  gap: 0;
+  height: 26px;
+  width: 23px;
+  min-width: 0;
+  flex: none;
+}
+#layerList button:hover:not(:disabled),
+#stepSelection button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--ghost-hover);
+}
+#layerList .layer-fold {
+  width: 16px;
+  color: var(--secondary);
+}
+#layerList .layer-fold .icon {
+  stroke-width: 2;
+  width: 13px;
+}
+#layerList .layer-fold:disabled {
+  visibility: hidden;
+}
+#layerList .choose-layer,
+#layerList .choose-step {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 3px;
+  font-weight: 500;
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+#layerList .choose-layer[aria-pressed='true'] {
+  font-weight: 610;
+}
+#layerList canvas {
+  width: 26px;
+  height: 23px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--stroke);
+}
+#layerList :is(.choose-layer, .choose-step) span,
+#activeLayer span,
+#layerMenuName,
+#layerPreviewInfo,
+#layerDestinations span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#layerList .layer-size {
+  color: var(--secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  margin-left: auto;
+}
+#layerList .layer-lock[aria-pressed='false'] {
+  color: var(--dim);
+  opacity: 0.6;
+}
+#layerList .layer-lock[aria-pressed='true'],
+#activeLayer.locked {
+  color: var(--warning);
+}
+#layerList .muted .choose-layer,
+#layerList .later,
+.dragging {
+  opacity: 0.5;
+}
+#layerList .step-list {
+  margin: 1px 0 3px 30px;
+  padding-left: 5px;
+  border-left: 1px solid var(--stroke);
+}
+#layerList .step-row {
+  height: 27px;
+  color: var(--secondary);
+}
+#layerList .step-list .icon {
+  width: 13px;
+  height: 13px;
+}
+#layerList .step-row.current,
+#layerList .step-row:has(button.on) {
+  background: var(--info-tint);
+  color: var(--ink);
+}
+#layerList .step-row button.on {
+  color: var(--accent);
+}
+#layerList .step-list > button {
+  width: 100%;
+  color: var(--layer-color);
+}
+#layerList [data-drop='into'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+#layerList [data-drop='before']::before,
+#layerList [data-drop='after']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+#layerList [data-drop='before']::before {
+  top: 0;
+}
+#layerList [data-drop='after']::after {
+  bottom: 0;
+}
+#layerList button:focus-visible,
+#stepSelection button:focus-visible {
+  outline: 2px solid var(--layer-color);
+  outline-offset: -2px;
+}
+#stepSelection {
+  display: flex;
+  margin: 6px 10px 0 15px;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--secondary);
+}
+#stepSelection #moveSelectedSteps {
+  margin-left: auto;
+  width: auto;
+  color: var(--layer-color);
+  padding-inline: 6px;
+}
+#layerMenuName {
+  display: block;
+  max-width: 230px;
+  padding: 5px 8px 9px;
+  font-size: var(--text-small);
+  color: var(--secondary);
+}
+#moveStepsDialog {
+  width: min(360px, 88vw);
+}
+#layerDestinations {
+  margin: 12px 0;
+  max-height: 46vh;
+  overflow: auto;
+}
+#layerDestinations button,
+#stepsToNewLayer {
+  width: 100%;
+  justify-content: flex-start;
+  margin: 1px 0;
+}
+#layerDestinations button:not(:hover) {
+  background: none;
+  border-color: transparent;
+}
+#activeLayer {
+  color: var(--info);
+  max-width: min(14vw, 175px);
+}
+#layerPreviewBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 15px;
+  background: var(--info-tint);
+  border-bottom: 1px solid var(--edge);
+  font-size: var(--text-base);
+}
+#layerPreviewName {
+  display: flex;
+  align-items: center;
+  color: var(--info);
+  gap: 7px;
+  white-space: nowrap;
+}
+#layerPreviewInfo {
+  flex: 1;
+}
+#exitLayerPreview kbd {
+  color: var(--on-accent);
+  background: var(--ghost-hover);
+  border-color: var(--stroke);
+}
+#timelineArrows .icon {
+  transform: rotate(-90deg);
+}
+#timelineArrows button {
+  padding: 0 6px;
+}
+.layer-preview
+  :is(
+    #drawer,
+    #activeLayer,
+    #newLayer,
+    #layerOptions,
+    #expandLayers,
+    #menu,
+    #coords,
+    #remaining,
+    #read3,
+    #hint3
+  ) {
+  display: none !important;
+}
+.layer-preview #projectDock {
+  display: flex;
+  position: static;
+  box-shadow: none;
+}
+.layer-preview #projectDock > :not(#layerPanel),
+.layer-preview #placedTab {
+  display: none;
+}
+:is(#projectDock[data-focus='layers'], .layer-preview) :is(#layerPanel, #layerTree, #layerList) {
+  max-height: none;
+  flex: 1;
+}
+@media (max-height: 700px) {
+  #layerList {
+    max-height: 110px;
+  }
+  .library-scroll {
+    min-height: 90px;
+  }
+}
+@media (max-width: 880px) {
+  #activeLayer {
+    padding: 0 7px;
+  }
+  .layer-preview #projectDock {
+    width: 196px;
+  }
+}
+@media (max-width: 620px) {
+  .layer-preview #projectDock {
+    display: none;
+  }
+  #layerPreviewBar {
+    padding: 7px;
+    gap: 5px;
+  }
+  #layerPreviewName {
+    font-size: 0;
+    gap: 0;
+  }
+  #activeLayer span {
+    display: none;
+  }
+}

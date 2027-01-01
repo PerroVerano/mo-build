@@ -1,0 +1,241 @@
+#themeDialog {
+  width: min(500px, 96vw);
+  padding: 20px 24px;
+  background: var(--panel);
+}
+#themeDialog::backdrop {
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--backdrop) 50%, transparent);
+}
+#themeDialog input {
+  margin: 0;
+}
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 8px;
+  border: 0;
+  padding: 0;
+}
+.theme-choices legend {
+  padding: 0;
+  margin-bottom: 9px;
+}
+.theme-choices label {
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  font-size: var(--text-small);
+  color: var(--dim);
+}
+.theme-choices input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  height: 100%;
+  cursor: pointer;
+  z-index: 1;
+}
+.theme-choices i {
+  height: 74px;
+  display: block;
+  background: var(--preview-bar);
+  border-radius: var(--radius);
+  outline: 1px solid var(--stroke);
+  outline-offset: -1px;
+  overflow: hidden;
+  position: relative;
+}
+.theme-choices i::after {
+  content: '';
+  position: absolute;
+  inset: 16% 20% 8% 24%;
+  background:
+    linear-gradient(var(--accent), var(--accent)) center 70% / 56% 8% no-repeat,
+    var(--preview-content);
+}
+.theme-choices i::before {
+  content: '';
+  position: absolute;
+  inset: 16% 5% 8%;
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0% 2% / 17% 14% no-repeat,
+    repeating-linear-gradient(transparent 0 16%, var(--preview-line) 16% 22%);
+}
+.sample-dark {
+  --preview-bar: var(--example-dark);
+  --preview-content: var(--example-dark-well);
+}
+.sample-light {
+  --preview-bar: var(--example-light);
+  --preview-content: var(--example-light-well);
+}
+.sample-system {
+  --preview-bar: linear-gradient(to right, var(--example-light) 50%, var(--example-dark) 50%);
+  --preview-content: linear-gradient(
+    to right,
+    var(--example-light-well) 46%,
+    var(--example-dark-well) 46%
+  );
+}
+.theme-choices label:hover i,
+.theme-choices input:checked + i {
+  outline-color: var(--accent);
+}
+.theme-choices input:checked + i {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+.theme-choices label:has(:checked) {
+  color: var(--accent);
+  font-weight: 600;
+}
+.theme-choices input:focus-visible + i {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.theme-row .seg {
+  width: min(100%, 232px);
+}
+.theme-row .seg button.on {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.theme-colors,
+#accentOptions,
+.theme-files {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.theme-colors {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+#accentOptions button,
+.custom-accent {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+#accentOptions button {
+  background: var(--sample);
+  border: 2px solid var(--panel);
+  outline: 1px solid var(--line);
+}
+#accentOptions button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+#accentOptions button:hover,
+#accentOptions button:focus-visible,
+.custom-accent:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.custom-accent {
+  background: var(--control);
+  position: relative;
+}
+#themeDialog #accentPicker {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  padding: 0;
+  height: 100%;
+  cursor: pointer;
+}
+.custom-accent .icon {
+  width: 14px;
+}
+#themeDialog #accentText {
+  width: 84px;
+  height: 30px;
+  font: var(--text-small)/1 var(--font-code);
+  padding: 0 6px;
+  text-align: center;
+  text-transform: uppercase;
+}
+#themeDialog #accentText[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.theme-files {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.theme-files button {
+  font-size: var(--text-small);
+  gap: 6px;
+  padding-inline: 9px;
+}
+.theme-files .icon {
+  width: 15px;
+}
+#resetTheme {
+  margin-left: auto;
+  background: transparent;
+  color: var(--secondary);
+}
+#resetTheme:hover {
+  background: var(--hover);
+}
+#themeMessage {
+  color: var(--dim);
+  min-height: 1.65em;
+  margin: 12px 0 20px;
+  font-size: var(--text-small);
+}
+#themeMessage.error {
+  color: var(--danger);
+}
+#applyTheme {
+  min-width: 72px;
+}
+@media (max-height: 610px), (max-width: 480px) {
+  #themeDialog {
+    padding: 14px 16px;
+  }
+  .theme-choices i {
+    height: 54px;
+  }
+  .theme-row {
+    min-height: 45px;
+  }
+  #themeMessage {
+    margin: 8px 0 12px;
+  }
+}
+@media (max-width: 471px) {
+  .theme-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    margin-block: 14px;
+  }
+  .theme-row .seg {
+    width: 100%;
+  }
+  .theme-files button {
+    padding-inline: 6px;
+  }
+  .theme-files .icon {
+    display: none;
+  }
+}

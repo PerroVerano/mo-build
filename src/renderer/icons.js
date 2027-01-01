@@ -1,0 +1,86 @@
+// The desktop shell uses a common 24-unit line icon grid.
+const paths = {
+  list: 'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+  palette:
+    'M12 3a9 9 0 1 0 0 18h1a2.1 2.1 0 0 0 1.6-3.5l-.3-.4a1.8 1.8 0 0 1 1.4-3H18a3 3 0 0 0 3-3C21 6.6 16.8 3 12 3ZM7 13a.65.65 0 1 0 .01 0M9 8a.65.65 0 1 0 .01 0M13.5 7a.65.65 0 1 0 .01 0M17 10a.65.65 0 1 0 .01 0',
+  gauge: 'M3 18a10 10 0 1 1 18 0H3ZM6 15h1M7 9l1 1M12 6v1M17 9l-5 6M17 15h1',
+  marquee: 'M9 3h6m3 0h3v3M3 6V3h3M3 9v6m0 3v3h3m3 0h4m8-12v3M11 10l10 6-4 1 3 4-2 1-3-4-3 3z',
+  group:
+    'M3 3h4v4H3zM17 3h4v4h-4zM3 17h4v4H3zM17 17h4v4h-4zM7 5h10M7 19h10M5 7v10M19 7v10M9 9h6v6H9z',
+  ungroup: 'M3 3h7v7H3zM14 14h7v7h-7zM14 7l6-4m-5 0h5v5M10 17l-6 4m5 0H4v-5',
+  build: 'M3 20h18V4h-6v5H9v5H3ZM3 8l2 2 5-6',
+  sidebar: 'M3 4h18v16H3zM10 4v16M6 8h1M6 12h1',
+  copy: 'M9 8h11v13H9zM15 5V3H4v13h2',
+  terminal: 'M3 4h18v16H3zM6 9l3 3-3 3m6 0h5',
+  import: 'M12 15V2m-5 8 5 5 5-5M4 14v6q0 2 2 2h12q2 0 2-2v-6',
+  part: 'm12 2 4 4-4 4-4-4 4-4ZM6 8l4 4-4 4-4-4 4-4Zm12 0 4 4-4 4-4-4 4-4Zm-6 6 4 4-4 4-4-4 4-4Z',
+  clock: 'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',
+  trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7',
+  rotate: 'M20 9a8.5 8.5 0 1 0-1 9M20 3v6h-6',
+  search: 'M10 3a7 7 0 1 0 .01 0ZM16 16l5 5',
+  river: 'M2 6q2-3 5 0t5 0 5 0 5 0M2 12q2-3 5 0t5 0 5 0 5 0M2 18q2-3 5 0t5 0 5 0 5 0',
+  move: 'M12 2v20m-4-16 4-4 4 4M8 18l4 4 4-4M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4',
+  trim: 'M7 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM7 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM7 8l14 11M7 16 21 5',
+  undo: 'M9 5 3 11l6 6 M4 11h10c4 0 6 2 6 6v2',
+  redo: 'm15 5 6 6-6 6 M20 11H10c-4 0-6 2-6 6v2',
+  brush: 'M9 14 19 3q1-1 2 0t0 2L11 17 M8 14c-5 0-2 5-6 6 5 2 11-1 9-4z',
+  circle: 'M12 3a9 9 0 1 0 .01 0ZM12 12l6.36-6.36M10.5 12h3M12 10.5v3',
+  rect: 'M4 8v8 M20 8v8 M8 4h8 M8 20h8 M2 2h4v4H2z M18 2h4v4h-4z M2 18h4v4H2z M18 18h4v4h-4z',
+  eraser: 'M3 13 13 3q1-1 2 0l6 6q1 1 0 2L11 21H8l-5-5q-1.5-1.5 0-3ZM7 9l9 9m-6 3h11',
+  text: 'M4 8V4h16v4M12 4v16M8 20h8',
+  ruler: 'M2 15 15 2l7 7L9 22z M6 11l3 3m0-6 2 2m1-5 3 3',
+  hand: 'M8 11V5a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-5a1.6 1.6 0 0 1 3.2 0v6-3a1.6 1.6 0 0 1 3.2 0v7c0 4-3 7-7 7h-1c-3 0-4-1-6-4l-4-6c-1-2 1-3 2.5-2L8 13z',
+  dropper: 'm15 5 2-2a2.83 2.83 0 0 1 4 4l-2 2m-7-6 9 9M13 6 4 15l-1 6 6-1 9-9',
+  compass: 'M12 2a10 10 0 1 0 .01 0M16 8l-2.5 5.5L8 16l2.5-5.5z',
+  fit: 'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 9h8v6H8z',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
+  grid: 'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1M9 3v18m6-18v18M3 9h18M3 15h18',
+  layers: 'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  ground: 'm2 12 10-6 10 6-10 6zM2 12v4l10 6 10-6v-4M12 18v4',
+  plan: 'M3 5h18v14H3zM3 10h18M9 5v14',
+  cube: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10',
+  orthographic: 'M3 8h13v13H3zM3 8l5-5h13v13l-5 5M16 8l5-5',
+  perspective: 'M2 6l12-3 8 5v8l-8 5-12-3zM14 3v18',
+  hill: 'M2 20 10 5l4 7 3-5 6 13zM7 11l3 2 3-2M14 12l2 4',
+  lock: 'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M7.5 10V7a4.5 4.5 0 1 1 9 0v3m-4.5 4v3',
+  scope: 'M5 3h14M3 5v14m18 0V5M5 21h14M8 8h8v8H8z',
+  locate: 'M12 5a7 7 0 1 0 .01 0M12 2v6m0 8v6M2 12h6m8 0h6',
+  file: 'M2 18V5q0-1 1-1h6l3 3h8q1 0 1 1v3M2 19h17l3-8H5z',
+  save: 'M4 3h12l5 5v12q0 1-1 1H4q-1 0-1-1V4q0-1 1-1M7 3v6h9V3M7 21v-7h10v7',
+  export: 'M12 16V2m-5 5 5-5 5 5M4 13v6q0 2 2 2h12q2 0 2-2v-6',
+  agent:
+    'M10 4c1.2 6.5 2.5 8 9 9-6.5 1-7.8 2.5-9 9-1.2-6.5-2.5-8-9-9 6.5-1 7.8-2.5 9-9zM19 1v7m-3.5-3.5h7',
+  panel: 'M4 4h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1V5q0-1 1-1M14 4v16',
+  help: 'M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.2',
+  keyboard:
+    'M3 5h18q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V6q0-1 1-1M6 9h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M8 15.5h8',
+  down: 'm6 9 6 6 6-6',
+  right: 'm9 6 6 6-6 6',
+  close: 'M6 6l12 12M18 6 6 18',
+  town: 'M2 21h20M4 21V10l5-4 5 4v11M12 8V4h7v17M8 21v-6h2v6m6-13h.5m-.5 4h.5m-.5 4h.5',
+  sheet: 'M3 3h18v18H3z M3 9h6V3m6 0v6h6m-6 12v-6h6M9 21v-6H3',
+  more: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
+  orbit: 'M4 8C0 11 2 16 12 16s12-5 8-8M9 15l3 1-1.5 3 M5 11a7 7 0 0 1 14 0 M6 17a7 7 0 0 0 12 0',
+  line: 'M3 17h4v4H3zM17 3h4v4h-4zM7 17 17 7',
+  map: 'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15',
+  unlock: 'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M7.5 10V7a4.5 4.5 0 0 1 9 0M12 14v3',
+  hiddenEye: 'M3 3l18 18M9 5.5c5-2 10 2 13 6.5l-3 3.6M6 7l-4 5c4 6 9 9 15 6M9 10a3.6 3.6 0 0 0 5 5',
+  up: 'm6 15 6-6 6 6',
+  merge: 'M5 3v4q0 2 2 3l5 3 5-3q2-1 2-3V3M12 13v8m-5-5 5 5 5-5',
+  expandPane: 'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',
+  collapsePane: 'M10 4v6H4m10-6v6h6M4 14h6v6m4 0v-6h6',
+  eye: 'M2 12q10-15 20 0-10 15-20 0M12 9a3 3 0 1 0 .01 0',
+  flag: 'M5 22V3m0 1c7-4 7 4 15 0v10c-8 4-8-4-15 0',
+  check: 'm4 12 5 5 11-11',
+  cursor: 'M4 3 21 12l-8 1-4 8z',
+};
+export function icon(name) {
+  return (
+    '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="' +
+    (name === 'more' ? 3.5 : 1.7) +
+    '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    paths[name] +
+    '"/></svg>'
+  );
+}
