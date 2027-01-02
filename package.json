@@ -14,6 +14,7 @@
     "dev": "node scripts/run.js --watch",
     "build": "node scripts/build.js",
     "web": "node scripts/build.js --web",
+    "preview": "node scripts/preview.js",
     "bundle": "node scripts/build.js --bundle",
     "package:mac": "node scripts/package-mac.js",
     "images": "node scripts/images.js",

@@ -2,6 +2,8 @@
 
 莫建是为《星布谷地》玩家做的非官方岛屿规划工具。比如拿不准水庭建在哪边，可以复制一张蓝图，挪动水庭，切到 3D 比较两种布局。选好布局后，打开「分步建设」，就能照着每一步的格数和坐标回游戏里施工。
 
+[莫建首页](https://mobuild.app/) · [直接进入工作台](https://mobuild.app/app/) · [打开林湾岛示例](https://mobuild.app/app/?example=linwan)
+
 ![林湾岛示例，西岸是蔷薇水庭，东岸是山顶花园](docs/images/项目-林湾岛.png)
 
 ## 1.3-Beta 更新说明
@@ -55,7 +57,9 @@ npm ci
 npm run build
 ```
 
-用浏览器打开 `dist/莫建.html`。要启动桌面版，运行 `npm start`。首次启动需要下载 Electron。部署静态站点请看[网页版发布说明](docs/development.md#发布网页版)。
+用浏览器打开 `dist/莫建.html`。要启动桌面版，运行 `npm start`。首次启动需要下载 Electron。
+
+在本地[预览介绍首页](docs/development.md#本地预览首页)可运行 `npm run preview`，打开 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。点「开始规划」进入工作台，或从「查看示例」比较林湾岛的蓝图、立体预览和施工步骤。正式站和独立工作台的构建方式见[网页版发布说明](docs/development.md#发布网页版)。
 
 ## 使用手册
 

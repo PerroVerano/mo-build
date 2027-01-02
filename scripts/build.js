@@ -99,10 +99,9 @@ function buildStamp() {
   };
 }
 
-export async function buildWorkbench({ bundle = false, publish = false } = {}) {
-  const [script, cli, style] = await Promise.all([
-    compile('renderer/main.js', 'browser'),
-    publish ? null : compile('cli/index.js', 'node'),
+export async function renderWorkbench({ home = false } = {}) {
+  const [script, style] = await Promise.all([
+    compile(home ? 'renderer/site.js' : 'renderer/main.js', 'browser'),
     compile('renderer/editor.css', 'browser'),
   ]);
   const { shapes, sources, csvDigest, inlandDigest } = terrainSnapshot();
@@ -116,6 +115,9 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
     REPOSITORY_URL: welcome.links.repository,
     LICENSE_URL: welcome.links.license,
     FEEDBACK_URL: welcome.links.feedback,
+    HOME_LINK: home
+      ? '<a id="welcomeHome" href="../" target="_blank" rel="noopener noreferrer">宣传首页</a>'
+      : '<button type="button" role="link">宣传首页</button>',
     CHANGELOG: source('welcome/changelog.html'),
     ITEM_ENDPOINTS: itemEndpoints.join(' '),
     TERRAIN_DIGEST: csvDigest,
@@ -150,12 +152,20 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
   };
   const html = template('index.html', values);
   checkItemExclusion('莫建.html', html);
+  return { html, license, shapes };
+}
+
+export async function buildWorkbench({ bundle = false, publish = false, home = false } = {}) {
+  const [{ html, license, shapes }, cli] = await Promise.all([
+    renderWorkbench({ home: publish && home }),
+    publish ? null : compile('cli/index.js', 'node'),
+  ]);
   if (publish) {
     checkWebOutputs();
     mkdirSync(web, { recursive: true });
     writeFileSync(webLicense, license);
     writeFileSync(webPage, html);
-    console.log('已生成 dist/web/index.html 和 dist/web/LICENSE');
+    console.log('已生成 dist/web/index.html 和 dist/web/LICENSE' + (home ? '（配套首页）' : ''));
     return;
   }
   checkOutputs();
@@ -191,5 +201,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await buildWorkbench({
     bundle: process.argv.includes('--bundle'),
     publish: process.argv.includes('--web'),
+    home: process.argv.includes('--home'),
   });
 }

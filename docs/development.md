@@ -16,18 +16,27 @@ npm run dev
 - `npm run dev` 还会监听源码、数据、示例、Agent 说明及 `build.js`、`paths.js`、`terrain.js`。重建使用新进程读取最新构建配置，避免长期开着的窗口沿用旧的样式清单。页面不会自动刷新，以免打断未保存的编辑。看到构建完成后，先保存项目，再按 ⌘R 或 Ctrl+R。主进程、预加载脚本、启动器与依赖变更需要重启。
 - 开发版「视图」菜单可打开开发者工具或重新加载页面。macOS 关闭最后一个窗口后仍可从 Dock 重新打开，按 ⌘Q 退出整个进程并释放临时运行时。
 
+## 本地预览首页
+
+安装依赖后运行 `npm run preview`，访问 [本地首页](http://127.0.0.1:4173/)。预览只监听本机地址，按 `Ctrl+C` 停止。端口被占用时可运行 `npm run preview -- 4174`。换端口后浏览器的本地项目和草稿也会分开保存。
+
+- [首页](../src/home/index.html)的文字、样式、脚本和图片修改后，刷新页面即可查看。页面本身不加载编辑器，浏览器不执行脚本时也能阅读功能说明、打开示例图片和展开常见问题。
+- 首屏使用[岛屿规划 SVG](../src/home/island.svg)，手机端保留右侧的岛屿。改图时同时核对窄屏裁切和单独导出的[分享图](../src/home/share.png)（1200 × 630）。
+- `/app/` 打开欢迎页。点「宣传首页」会在新标签页打开介绍页面。首页「打开林湾岛示例」使用 `/app/?example=linwan`，沿用首次自动保存选择。打开示例后刷新会回到欢迎页。
+- [预览服务](../scripts/preview.js)从白名单读取静态资源，启动时在内存中构建工作台。修改工作台代码后需要重启预览服务。预览不写入 `dist/web/`，不改变桌面版和离线版。
+
 ## 发布网页版
 
-在装好依赖的仓库根目录运行 `npm run web`。静态托管服务的构建命令填 `npm ci && npm run web`，发布目录填 `dist/web`。该目录只有两个文件。
+正式站的[首页](https://mobuild.app/)在根路径，[工作台](https://mobuild.app/app/)在 `/app/`，可直接收藏工作台网址。原先在同一浏览器、同一站点保存的项目和草稿仍从工作台欢迎页打开。
 
-| 文件 | 用途 |
+| 目标 | 构建与发布 |
 | --- | --- |
-| `index.html` | 可直接打开的工作台，包含样式、脚本、示例地图和许可原文 |
-| `LICENSE` | 项目许可，随页面一起发布 |
+| 独立工作台 | `npm ci && npm run web`，只发布 `dist/web/` 中的 `index.html` 和 `LICENSE` |
+| 首页和配套工作台 | `npm ci && npm run web -- --home`，再由 [siteSnapshot](../scripts/site.js) 按白名单组装完整站点 |
 
-只上传这两个文件。仓库根目录、整个 `dist/`、个人项目、缓存包和本机生成的物品库都不要放进站点。若目录中混入其他文件，构建会停止，先检查并移走它们再重试。
+两种构建都只在 `dist/web/` 输出工作台和许可。组装完整站点时，将 `dist/web/index.html` 放在 `app/index.html`，将 `LICENSE` 放在站点根目录。首页和资源由清单单独读取，主图用 `island.svg`，分享预览用 `share.png`。托管服务应支持目录索引，保留 `/app/?example=linwan` 的查询参数。不要把整个仓库、`dist/`、个人项目、缓存包或本机生成的物品库上传。若 `dist/web/` 混入其他文件，构建会停止，先检查并移走它们再重试。
 
-用独立的 HTTPS 站点提供原始页面。请关闭托管平台的脚本注入和 HTML 重写。页面只允许运行构建时计算过摘要的脚本，更改内联代码会导致页面无法启动。
+用独立的 HTTPS 站点提供原始页面。请关闭托管平台的脚本注入和 HTML 重写。工作台只允许运行构建时计算过摘要的脚本，更改内联代码会导致页面无法启动。使用 Cloudflare 静态资源时，在[响应头规则](https://developers.cloudflare.com/workers/static-assets/headers/)中为 `/` 和 `/app/` 设置 `Cache-Control: public, no-transform, max-age=0, must-revalidate`，避免[自动插入统计脚本](https://developers.cloudflare.com/web-analytics/get-started/)。核验时用 `Accept: text/html` 请求这两页和示例入口，检查响应与文件内容一致。
 
 上线前用一份临时项目试开、保存、刷新和恢复草稿，再核对 3D 视图。浏览器按站点保存数据。换域名、协议或端口前，请提醒使用者先下载项目。站点不提供账号或云端备份。
 
@@ -45,7 +54,9 @@ cwebp -q 91 -m 6 -sharp_yuv -resize 1980 0 -metadata none ver_img/Lets_plan_1p3_
 
 | 目标 | 命令 | 去向 |
 | --- | --- | --- |
-| 静态站点 | `npm run web` | `dist/web/` |
+| 首页与工作台本地预览 | `npm run preview` | `http://127.0.0.1:4173/` |
+| 独立工作台 | `npm run web` | `dist/web/` |
+| 配套首页的工作台 | `npm run web -- --home` | `dist/web/`，再按站点清单组装 |
 | 独立页面与 CLI | `npm run build` | `dist/莫建.html`、`dist/莫建Agent/` |
 | 可离线分享的工具包 | `npm run bundle` | `dist/莫建-Agent工具包.zip` |
 | 联网生成本地物品库 | `npm run items:build` | 用户主目录下的 `.mobuild/items-1911420-33817-v2.json`，与桌面版、CLI 共用 |

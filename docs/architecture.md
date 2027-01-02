@@ -36,7 +36,9 @@
 
 ## 构建和启动
 
-共享代码和渲染进程采用 ES 模块。Electron 主进程和沙箱 preload 用 CommonJS。构建入口 [build.js](../scripts/build.js) 用 esbuild 分别打包渲染脚本、[样式入口](../src/renderer/editor.css)与 CLI。样式按主题变量、工作台基础布局、功能模块分层导入。只有 HTML 模板使用占位符。脚本、样式与 V2 数据内联在同一页面，桌面版通过 `mobuild://app/index.html` 加载它。页面 CSP 只允许构建时计算过摘要的脚本。`npm run web` 将同一页面写到 `dist/web/index.html`，随附项目许可。具体步骤见[发布网页版](development.md#发布网页版)。
+共享代码和渲染进程采用 ES 模块。Electron 主进程和沙箱 preload 用 CommonJS。构建入口 [build.js](../scripts/build.js) 用 esbuild 分别打包渲染脚本、[样式入口](../src/renderer/editor.css)与 CLI。样式按主题变量、工作台基础布局、功能模块分层导入。只有 HTML 模板使用占位符。脚本、样式与 V2 数据内联在同一页面，桌面版通过 `mobuild://app/index.html` 加载它。页面 CSP 只允许构建时计算过摘要的脚本。
+
+正式站和预览共用[资源清单](../scripts/site.js)。`/` 提供[静态首页](../src/home/index.html)，`/app/` 提供工作台。[站点入口](../src/renderer/site.js)加载原有工作台，识别林湾岛示例链接后移除查询参数并调用欢迎页的示例操作。浏览器继续使用同一来源的项目和草稿。独立工作台、桌面版和离线包仍使用原来的渲染入口。具体步骤见[发布网页版](development.md#发布网页版)。
 
 桌面端通过 `window.moDesktop.onCommand(handler)` 接收原生菜单发来的命令名。[命令表](../src/renderer/ui/commands.js)提供名称、按键和检索词。[命令查找](../src/renderer/ui/finder.js)只分发已登记的操作，复用按钮、模式切换和既有编辑校验。2D 工具栏和 3D 笔形共用[工具定义](../src/renderer/ui/tools.js)。文本框保留自身的撤销与重做。菜单不传入文件路径或 IPC 事件对象。
 
