@@ -53,3 +53,80 @@
     <button id="pmSave" data-icon="export" class="primary"><span>导出 JSON</span></button>
   </div>
 </dialog>
+
+<input type="file" id="piFile" accept=".json,application/json" hidden />
+<dialog id="petitImport" aria-labelledby="piTitle">
+  <div class="pm-head">
+    <h2 data-icon="import" id="piTitle">导入谷地工坊地形</h2>
+    <span id="piTarget"></span>
+    <button data-dismiss data-icon="close" title="关闭 (Esc)" autofocus></button>
+  </div>
+  <div id="piBody">
+    <div class="pm-preview">
+      <div class="pm-bar" id="piTools">
+        <div class="seg" role="group" aria-label="对比导入前后">
+          <button id="piBefore">原蓝图</button>
+          <button id="piAfter">导入后</button>
+        </div>
+        <button id="piSelect" data-icon="rect" aria-pressed="false">框选</button>
+        <button id="piAll">整张设计</button>
+        <button id="piFit" data-icon="fit" title="查看整个范围"></button>
+        <button id="piOut" data-icon="minus" title="缩小"></button>
+        <button id="piIn" data-icon="plus" title="放大"></button>
+      </div>
+      <canvas id="piMap" aria-label="禾夏导入范围和地形变化。框选后拖动可选取范围。"></canvas>
+      <form id="piRange" aria-label="输入左上角坐标和格数">
+        <label>
+          X
+          <input id="piX" type="number" min="335" max="503" required />
+        </label>
+        <label>
+          Z
+          <input id="piZ" type="number" min="157" max="296" required />
+        </label>
+        <label>
+          宽
+          <input id="piW" type="number" min="1" max="169" required />
+        </label>
+        <label>
+          高
+          <input id="piD" type="number" min="1" max="140" required />
+        </label>
+        <button type="submit">应用范围</button>
+      </form>
+      <div class="pm-summary">
+        <span id="piPoint" role="status"></span>
+        <label>
+          <input type="checkbox" id="piMarks" checked />
+          显示标记
+        </label>
+      </div>
+      <small id="piSummary"></small>
+    </div>
+    <div id="piPanel">
+      <div id="piCredit"></div>
+      <div class="pm-counts" role="group" aria-label="筛选导入明细">
+        <button id="piChanges">
+          地形变化
+          <b id="piCount"></b>
+        </button>
+        <button id="piSkipped">
+          将跳过
+          <b id="piSkippedCount"></b>
+        </button>
+        <button id="piConflicts">
+          施工冲突
+          <b id="piConflictCount"></b>
+        </button>
+      </div>
+      <select id="piFilter" aria-label="导入明细分类"></select>
+      <div id="piList" class="check-rows" aria-label="导入明细与坐标"></div>
+    </div>
+  </div>
+  <div id="piWarning" role="alert" hidden></div>
+  <div class="pm-foot">
+    <span id="piImpact" aria-live="polite"></span>
+    <button id="piCancel" data-dismiss>取消</button>
+    <button id="piConfirm" class="primary">生成新蓝图</button>
+  </div>
+</dialog>

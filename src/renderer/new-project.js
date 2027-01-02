@@ -1,4 +1,4 @@
-import { createIsland, fresh, heightMarker, N } from '../core/island.js';
+import { createIsland, fresh, heightMarker, heightSource, N } from '../core/island.js';
 import { calibrateInterior, importSnapshot } from '../core/terrain.js';
 import { residentialLayout, uniqueName } from '../core/project.js';
 import { randomTerrain } from '../core/random-terrain.js';
@@ -113,6 +113,10 @@ export function attachNewProject(editor, accept) {
     pending = useInterior.checked ? calibrateInterior(original, reference) : original;
     island = createIsland(pending.shapes, pending.sources);
     const notes = [summary(pending), ...warnings];
+    const bridgeWater = pending.sources.filter(
+      (source) => source === heightSource.bridgeWater,
+    ).length;
+    if (bridgeWater) notes.push('根据两侧水面推算了桥下 ' + bridgeWater + ' 格，请核对');
     const { houses, survey } = sourceTable;
     if (houses) {
       const sites = residentialLayout(island, houses);

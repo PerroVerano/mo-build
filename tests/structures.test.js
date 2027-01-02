@@ -29,14 +29,68 @@ const island = createIsland(terrain());
 const [garden] = builtins(island.shapes);
 const site = { x: 425, z: 276 };
 const place = (p, options = {}) => placePart(island, p, garden, { ...site, ...options }).plan;
-const ramp = { kind: 'ramp', style: 'wood', x: 372, z: 248.5, w: 2, d: 3, turn: 0 };
+const ramp = { kind: 'ramp', style: 'wood', x: 372, z: 248, w: 2, d: 3, turn: 0 };
 const bridge = { kind: 'bridge', style: 'wood', x: 372, z: 253, w: 2, d: 4, turn: 0 };
 const base = [
   { rect: [372, 250, 3, 7], height: 1 },
   { rect: [372, 253, 3, 3], ground: 'water' },
 ];
 const agent = createAgent(island);
-const scope = [370, 248, 8, 10];
+const scope = [370, 247, 8, 11];
+test('石拱桥、石阶与自然草坡可经提案、图层回看、旋转组件和存档往返，拒绝不匹配的款式', async () => {
+  const { structureName } = await import('../src/core/structures.js');
+  const { structureStep } = await import('../src/core/builder/instructions.js');
+  const arch = { ...bridge, style: 'stone' };
+  const stairs = { ...ramp, style: 'stone' };
+  const slope = { ...ramp, style: 'grass' };
+  const p = check([...base, { structure: stairs }, { structure: arch }]).plan;
+  assert.deepEqual(p.structures.map(structureName), ['石阶', '石拱桥']);
+  assert.match(structureStep(arch).title, /石拱桥/);
+  assert.match(structureStep(slope).title, /自然草坡.*北/);
+  assert.throws(
+    () => check([{ structure: { ...arch, style: 'grass' } }], check(base).plan),
+    /设施/,
+  );
+  assert.throws(() => check([{ structure: { ...slope, style: '__proto__' } }]), /设施/);
+  assert.throws(() => check([{ structure: { ...slope, style: ['stone'] } }]), /设施/);
+  assert.throws(() => check([{ structure: slope }], check(base).plan, [372, 248, 2, 3]), /范围/);
+  assert.throws(() => check([{ rect: [374, 249, 1, 1], ground: 'water' }], p), /石阶/);
+  assert.throws(() => check([{ rect: [372, 254, 1, 1], ground: 'blank' }], p), /石拱桥/);
+
+  const q = check([...base, { structure: slope }, { structure: arch }]).plan;
+  const project = createProject(island),
+    board = project.boards[0];
+  board.plan = q;
+  const stack = appendStep(newStack(), fresh(), p, 'agent', '石阶');
+  board.stack = appendStep(addLayer(stack, '换款'), p, q, 'structure', '改草坡');
+  const saved = readProject(writeProject(project), island.shapes).boards[0];
+  assert.deepEqual(saved.plan, q);
+  assert.deepEqual(planWithout(island, saved, new Set([saved.stack.steps.at(-1).id])), p);
+  assert.throws(
+    () => appendStep(addLayer(toggleLock(stack, 1), '换款'), p, q, 'structure', '草坡'),
+    /锁定/,
+  );
+  const state = { page: 'main', plan: p, ref: false };
+  const reply = agent.context(state, scope).reply;
+  assert.throws(
+    () =>
+      agent.check(
+        { ...state, plan: q },
+        { ...reply, ops: [{ label: [370, 250], text: '新路' }] },
+        scope,
+      ),
+    /不一致/,
+  );
+  const part = capturePart(q, { x: 370, z: 257, w: 8, d: 11 }, '石桥草坡');
+  const copy = readPart(writePart(part));
+  assert.deepEqual(copy.structures.map(structureName).sort(), ['石拱桥', '自然草坡'].sort());
+  for (const turn of [0, 1, 2, 3]) {
+    const placed = placePart(island, fresh(), copy, { x: 385, z: 271, turn, offset: 1 }).plan;
+    assert.deepEqual(inspectPlan(island, placed, false), []);
+    assert.deepEqual(partOf(placed, placed.instances[0]), transformPart(copy, turn, 1));
+    assert.deepEqual(removePart(island, placed, 1), fresh());
+  }
+});
 function check(ops, plan = fresh(), area = scope, stack) {
   const state = { page: 'main', plan, ref: false, stack };
   return agent.check(state, { ...agent.context(state, area).reply, ops }, area);
@@ -45,14 +99,14 @@ test('水庭四个入口落到平地，水面完整，内外坡道各向上一�
   const p = place(fresh());
   assert.equal(p.ground.includes(10), false);
   assert.equal(p.ground.filter((k) => k === 3).length, 392);
-  assert.equal(p.h.filter((k) => k > 0 && k < 8).length, 1280);
+  assert.equal(p.h.filter((k) => k > 0 && k < 8).length, 1268);
   for (const [x, z] of [
     [446, 241],
-    [446, 275],
-    [425, 258],
-    [467, 258],
+    [446, 274],
+    [425, 257],
+    [466, 257],
   ])
-    for (let a = x; a < x + 2; a++) for (let b = z; b < z + 2; b++) assert.equal(p.h[idx(a, b)], 8);
+    for (let a = x; a < x + 3; a++) for (let b = z; b < z + 3; b++) assert.equal(p.h[idx(a, b)], 8);
   assert.deepEqual(
     p.structures
       .filter((s) => s.kind === 'bridge')
@@ -75,7 +129,7 @@ test('水庭四个入口落到平地，水面完整，内外坡道各向上一�
 });
 test('使用原地形时仍将外坡的全部支撑落在平地，保留外围地基检查', () => {
   const ref = placePart(island, fresh(), garden, { x: 380, z: 276 }, true).plan;
-  assert.equal(ref.h.filter((h, i) => h === 8 && island.shapes[i * 3 + 2] !== 0).length, 24);
+  assert.equal(ref.h.filter((h, i) => h === 8 && island.shapes[i * 3 + 2] !== 0).length, 36);
   assert.deepEqual(inspectPlan(island, ref, true), []);
   const issues = inspectPlan(island, place(fresh()), true);
   assert.ok(issues.length && issues.every((problem) => problem.code === 'base'));
@@ -92,11 +146,11 @@ test('水庭的外环路闭合，四个坡口之间可沿相邻地板格通行',
         if (!reached.has(j) && allowed(j)) reached.add(j);
     return reached;
   };
-  const ring = walk(idx(446, 244), road);
+  const ring = walk(idx(446, 245), road);
   for (const [x, z] of [
-    [446, 274],
-    [427, 258],
-    [465, 258],
+    [446, 273],
+    [428, 258],
+    [464, 258],
   ])
     assert.ok(ring.has(idx(x, z)), '环路未连到 ' + x + ',' + z);
   const outside = walk(idx(425, 240), (i) => i >= 0 && i < p.ground.length && !road(i));
@@ -106,7 +160,7 @@ test('水庭的外环路闭合，四个坡口之间可沿相邻地板格通行',
 test('水庭的地板不跨越崖壁，保留四角林地、环路与内圈', () => {
   const p = place(fresh());
   assert.equal(p.ground.filter((v) => v === 7).length, 64);
-  assert.equal(p.ground.filter((v) => v === 1).length, 220);
+  assert.equal(p.ground.filter((v) => v === 1).length, 204);
   for (let x = 425; x < 470; x++)
     for (let z = 240; z <= 276; z++) {
       if (!floorKind(p, idx(x, z))) continue;
@@ -286,10 +340,12 @@ test('林湾岛两岸方案的运河桥保留水面，山顶花园两条路逐�
     for (const s of steps) {
       const [l, r, b, t] = structureBounds(s);
       assert.ok(l >= hill.x && r < hill.x + hill.w && b > hill.z - hill.d && t <= hill.z);
-      for (const u of [-0.5, 0.5]) {
-        const [x, z] = structurePoint(s, u, 1);
-        assert.notEqual(floorKind(p, idx(x - 1, z)), 1, '坡面正下方留有断开的砖路 ' + [x - 1, z]);
-      }
+      for (const u of [-0.5, 0.5])
+        for (const t of [0.5, 1.5, 2.5]) {
+          const [x, z] = structurePoint(s, u, t);
+          assert.ok(Number.isInteger(x) && Number.isInteger(z));
+          assert.notEqual(floorKind(p, idx(x - 1, z)), 1, '坡面正下方留有断开的砖路 ' + [x - 1, z]);
+        }
     }
     assert.equal(p.structures.length, 20);
     const removed = removePart(island, p, hill.id);
@@ -353,7 +409,205 @@ test('仅桥坡型号可绑定通用模型。已知负荷计入、通用设施�
     100,
   );
   assert(loads.some((v) => v.unknown));
-  const part = capturePart(plan, { x: 370, z: 257, w: 8, d: 10 }, '木桥');
+  const part = capturePart(plan, { x: 370, z: 257, w: 8, d: 11 }, '木桥');
   assert.equal(readPart(writePart(part)).structures.find((s) => s.kind === 'bridge').id, id);
   assert.deepEqual(readProject(file, island.shapes).boards[0].plan.structures, plan.structures);
+});
+
+test('只有建筑设施里的草坡和石阶能走坡道放置流程，物品名称不决定可否通行', async () => {
+  const { facilityKind } = await import('../src/core/item-data.js');
+  const { suggestedStyle } = await import('../src/core/structures.js');
+  const row = { type: 9, entityId: 98001, group: '户外布设 · 建筑设施' };
+  for (const [name, kind, style] of [
+    ['庭院柚木桥', 'bridge', 'teak'],
+    ['溪谷石拱桥', 'bridge', 'stone'],
+    ['木桥', 'bridge', 'wood'],
+    ['自然草坡', 'ramp', 'grass'],
+    ['小径石阶', 'ramp', 'stone'],
+    ['木楼梯', 'ramp', 'wood'],
+  ]) {
+    const spec = { ...row, name };
+    assert.equal(facilityKind(spec), kind);
+    assert.equal(suggestedStyle(spec), style);
+    assert.equal(facilityKind({ ...spec, group: '庭院摆件' }), undefined);
+    assert.equal(facilityKind({ ...spec, variantOf: 'other' }), undefined);
+  }
+});
+
+test('中央广场允许完整坡顶只搭外沿半格草皮，方向、范围、固定高度、撤销和重开相互一致', async () => {
+  const { structureProblem } = await import('../src/core/rules.js');
+  const { reservationConflict } = await import('../src/core/project.js');
+  const { pickupIssue } = await import('../src/core/furniture.js');
+  const models = [
+    { ...ramp, x: 419, z: 203, style: 'fluorite' },
+    { ...ramp, x: 422, z: 203, style: 'log', w: 1 },
+    { ...ramp, x: 425, z: 203, style: 'grass' },
+  ];
+  const area = [418, 201, 12, 6];
+  for (const ref of [true, false]) {
+    const state = { page: 'main', plan: fresh(), ref };
+    const attempt = (ops, box = area) =>
+      agent.check(state, { ...agent.context(state, box).reply, ops }, box);
+    const ops = models.map((structure) => ({ structure }));
+    const { plan } = attempt(ops);
+    assert.deepEqual(plan.structures, models);
+    assert.deepEqual(plan.h, fresh().h);
+    assert.deepEqual(plan.ground, fresh().ground);
+    assert.deepEqual(inspectPlan(island, plan, ref), []);
+    assert.throws(() => attempt(ops, [418, 201, 12, 4]), /任务范围/);
+    assert.throws(() => attempt([{ rect: [420, 205, 1, 1], height: 1 }]), /固定用地/);
+    assert.throws(() => attempt([{ structure: { ...models[0], z: 204.5 } }]), /固定用地/);
+    assert.match(
+      itemProblem(island, fresh(), ref, { id: 'flower', w: 1, d: 1, x: 422, z: 205, turn: 0 }),
+      /固定用地/,
+    );
+    const project = createProject(island, '广场边');
+    const [board] = project.boards;
+    board.stack = appendStep(board.stack, board.plan, plan, 'item', '三种坡道');
+    board.plan = plan;
+    assert.equal(reservationConflict(plan, island.lots), '');
+    assert.match(reservationConflict(plan, [[414, 204, 21, 21], island.lots[1]]), /重叠/);
+    assert.match(
+      reservationConflict(plan, [
+        [419, 205, 3, 4],
+        [425, 205, 2, 4],
+      ]),
+      /重叠/,
+    );
+    for (const s of models) assert.equal(pickupIssue(island, board, s), '');
+    const [copy] = readProject(writeProject(project), island.shapes).boards;
+    assert.deepEqual(copy.plan, plan);
+    assert.deepEqual(
+      planWithout(island, copy, new Set([copy.stack.steps[0].id]), ref).structures,
+      [],
+    );
+  }
+  const s = { ...ramp, x: 425, z: 203, w: 1 };
+  const { structurePoint, structureAnchor, structureBounds } =
+    await import('../src/core/structures.js');
+  assert.deepEqual(structurePoint(s, 0, 3), [426, 205.5]);
+  assert.deepEqual(structureBounds(s), [425, 426, 202, 205]);
+  for (const z of [204, 204.5])
+    assert.deepEqual(structureAnchor(s, { x: 425, z }), { x: 425, z: 203 });
+  for (const bad of [{ turn: 2 }, { x: 413 }, { x: 434 }, { z: 204.5 }, { z: 203.5 }, { z: 204 }])
+    assert.ok(structureProblem(island, fresh(), true, { ...s, ...bad }), JSON.stringify(bad));
+  const local = createIsland(terrain());
+  local.lots = [
+    [414, 230, 21, 3],
+    [414, 205, 21, 3],
+  ];
+  assert.equal(structureProblem(local, fresh(), true, s), '');
+  local.lots = island.lots;
+  local.shapes[3 * idx(425, 205) + 2] = 2;
+  assert.match(structureProblem(local, fresh(), false, s), /坡顶/);
+  local.shapes[3 * idx(425, 205) + 2] = 1;
+  local.shapes[3 * idx(425, 205) + 1] = 3;
+  assert.ok(structureProblem(local, fresh(), false, s));
+});
+
+test('实测桥长按含桥头的总长 4–7 格，超界新建拒绝，旧方案还能读取和收回', async () => {
+  const { structureProblem } = await import('../src/core/rules.js');
+  for (const d of [2, 3, 4, 5, 6, 7, 8, 32]) {
+    const s = { ...bridge, x: 380, z: 245, d, turn: 1 };
+    const p = fresh();
+    for (let x = 381; x < 380 + d; x++) for (let z = 244; z <= 246; z++) p.ground[idx(x, z)] = 3;
+    const fits = d >= 4 && d <= 7;
+    const issue = structureProblem(island, p, false, s);
+    if (fits) assert.equal(issue, '');
+    else {
+      assert.match(issue, /4–7/);
+      assert.throws(() => check([{ structure: s }], p, [377, 241, 36, 9]), /4–7|尺寸/);
+      const project = createProject(island, '桥长待修');
+      const [board] = project.boards;
+      p.structures.push(s);
+      board.stack = appendStep(board.stack, board.plan, p, 'item', '旧桥');
+      board.plan = p;
+      assert.deepEqual(
+        readProject(writeProject(project), island.shapes).boards[0].plan.structures,
+        [s],
+      );
+    }
+  }
+});
+
+test('校准后的广场四边全宽搭半格，坡道只借草皮，普通地板格、桥头和伸入铺装的坡道不借用', async () => {
+  const { structureProblem, floorProblem } = await import('../src/core/rules.js');
+  const { structureAnchor, structureCenter, structurePoint, plazaLanding } =
+    await import('../src/core/structures.js');
+  const local = createIsland(terrain()),
+    p = fresh();
+  const lot = [396, 245, 8, 8];
+  local.lots = [lot, [414, 226, 7, 7]];
+  for (let x = 391; x <= 408; x++)
+    for (let z = 240; z <= 258; z++)
+      local.shapes.set([3, 0, Number(!!local.fixedAt(x, z))], 3 * idx(x, z));
+  for (const [turn, [x, z, wx, wz]] of [
+    [398, 243, 399.5, 245.5],
+    [393, 248, 396.5, 248.5],
+    [398, 253, 399.5, 252.5],
+    [403, 248, 403.5, 248.5],
+  ].entries()) {
+    const s = { ...ramp, x, z, turn };
+    assert.ok(plazaLanding(s, local.lots));
+    assert.deepEqual(structureAnchor(s, structureCenter(s)), { x, z });
+    assert.deepEqual(structurePoint(s, 0, 3), [wx, wz]);
+    assert.equal(structureProblem(local, p, true, s), '');
+    const [dx, dz] = [
+      [0, 1],
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+    ][turn];
+    const deeper = { ...s, x: x + dx * 0.5, z: z + dz * 0.5 };
+    assert.ok(structureProblem(local, p, true, deeper));
+    assert.equal(plazaLanding(deeper, local.lots), false);
+    assert.equal(plazaLanding({ ...s, kind: 'bridge', d: 4 }, local.lots), false);
+  }
+  assert.match(floorProblem(local, p, true, 398, 245), /固定用地/);
+});
+
+test('分步建设对广场草皮与普通土台采用相同的搭接深度，完整展示样例可重建', async () => {
+  const { crossingLayout } = await import('./fixtures/crossing-layout.js');
+  const { boardGuide, buildFrame } = await import('../src/core/builder/guide.js');
+  const { structureStep } = await import('../src/core/builder/instructions.js');
+  const p = readProject(writeProject(crossingLayout()));
+  const [b] = p.boards;
+  const guide = boardGuide(p, b, p.terrain);
+  const stairs = guide.steps.filter((s) => s.kind === 'structure' && s.items[0].kind === 'ramp');
+  assert.equal(stairs.length, 3);
+  for (const step of [...stairs, structureStep(ramp)])
+    assert.match(step.detail, /上升一层.*2\.5 格.*半格/);
+  assert.deepEqual(buildFrame(guide, guide.steps.length).structures, b.plan.structures);
+});
+
+test('庭院柚木桥固定宽两格，桥下水面和岸高不变，提案、步骤、组件旋转和读档保留单座实体', async () => {
+  const { measuredWidth, structureName } = await import('../src/core/structures.js');
+  const { structureStep } = await import('../src/core/builder/instructions.js');
+  const teak = { ...bridge, style: 'teak' };
+  assert.equal(measuredWidth(teak.style), 2);
+  const initial = check(base).plan;
+  const { plan } = check([{ structure: teak }], initial);
+  assert.deepEqual(plan.ground, initial.ground);
+  assert.deepEqual(plan.h, initial.h);
+  assert.equal(structureName(teak), '庭院柚木桥');
+  assert.match(structureStep(teak).detail, /桥面.*半格/);
+  assert.throws(() => check([{ structure: { ...teak, w: 1 } }], initial), /宽度/);
+  assert.throws(() => check([{ structure: { ...ramp, style: 'teak' } }], initial), /设施/);
+  assert.throws(() => check([{ structure: teak }], initial, [372, 252, 1, 5]), /范围/);
+  const part = readPart(writePart(capturePart(plan, { x: 370, z: 257, w: 8, d: 11 }, '庭院桥')));
+  for (const turn of [0, 1, 2, 3]) {
+    const placed = placePart(island, fresh(), part, { x: 385, z: 271, turn, offset: 1 }).plan;
+    assert.deepEqual(inspectPlan(island, placed, false), []);
+    assert.equal(placed.structures.length, 1);
+    assert.equal(placed.structures[0].style, 'teak');
+    assert.equal(placed.structures[0].w, 2);
+    assert.deepEqual(removePart(island, placed, placed.instances[0].id).structures, []);
+  }
+  const project = createProject(island);
+  const board = project.boards[0];
+  board.plan = plan;
+  board.stack = appendStep(newStack(), fresh(), plan, 'agent', '庭院柚木桥');
+  assert.deepEqual(readProject(writeProject(project), island.shapes).boards[0].plan.structures, [
+    teak,
+  ]);
 });

@@ -1,6 +1,6 @@
 import { corners } from '../../core/corners.js';
 import { trimDirection } from '../stroke.js';
-import { positioned, FLOOR_OFFSET, gridShift } from '../../core/grid.js';
+import { positioned, FLOOR_OFFSET, gridShift, civicPaving } from '../../core/grid.js';
 import { palette, levels, W, H } from '../../core/island.js';
 import {
   surfaces,
@@ -15,6 +15,8 @@ import { addItemMesh } from '../item-model.js';
 import { markColors, markZoom } from '../height-marks.js';
 import { circlePen } from '../circle/tool.js';
 import { nearPlane } from '../overlay.js';
+import { bedMaterial, riverDepth, waterMaterial } from './water.js';
+import { createWaterPass, waterShader } from './water-pass.js';
 const rgb = (hex) =>
   'vec3(' +
   hex
@@ -30,10 +32,13 @@ in vec4 info;
 uniform vec4 view,angle;
 uniform vec3 scale;
 out vec3 world;
+// Sample the bank masks inside the covered water tile. Derivatives for
+// lighting and grid lines still need the regular pixel-centre coordinates.
+centroid out vec2 waterXZ;
 out float light;
 flat out vec4 tag;
 void main(){
- world=position.xyz;light=position.w;tag=info;
+ world=position.xyz;waterXZ=position.xz;light=position.w;tag=info;
  vec3 q=world-view.xyz;
  vec2 r=vec2(dot(q.xz,vec2(angle.x,-angle.y)),dot(q.xz,angle.yx));
  float y=q.y*view.w+(info.x==-2.?position.w:0.);
@@ -42,11 +47,16 @@ void main(){
  // Infinite far plane in perspective. Clip at w = nearPlane, and let
  // the GPU interpolate world positions and lighting in perspective.
  float z=scale.z>0.?w-${2 * nearPlane}:depth/3000.;
+ // Bias the water curtain towards the eye. Moving the backing away
+ // instead would expose a thin line of the upstream bed across the fall.
+ if(info.x==${waterMaterial}.&&info.y>0.)z-=.000002*w;
  gl_Position=vec4(r.x*scale.x,(r.y*angle.z+y*angle.w)*scale.y,z,w);
 }`;
 const frag = `#version 300 es
 precision highp float;
+precision highp int;
 in vec3 world;
+centroid in vec2 waterXZ;
 in float light;
 flat in vec4 tag;
 uniform sampler2D coast;
@@ -57,6 +67,10 @@ uniform bool heightMarks;
 uniform float centerScale;
 const vec2 floorOrigin=vec2(${FLOOR_OFFSET},-${FLOOR_OFFSET});
 uniform vec4 opts;
+uniform vec4 plaza, centre;
+bool paved(vec2 p, vec4 box){
+ return all(greaterThanEqual(p,box.xy)) && all(lessThan(p,box.zw));
+}
 uniform vec2 pick;
 uniform vec4 brush;
 uniform vec2 quadrant;
@@ -82,6 +96,7 @@ vec3 wave(vec2 p,float d,float aa){
  float glint=line(f.y-.034*cos(f.x*23.)-.46*(r-.5),.007,.024+aa*.18)*(1.-smoothstep(.02,.16,abs(f.x)))*smoothstep(.47,.84,r);
  return c+vec3(.43,.32,.23)*glint;
 }
+${waterShader}
 bool cutAway(vec2 p,float corner){
  if(corner==0.)return false;
  bool curved=corner>4.;
@@ -99,6 +114,10 @@ void main(){
  vec2 p=world.xz+vec2(420,220);
  float aa=clamp(max(fwidth(p.x),fwidth(p.y)),.003,.6);
  float k=tag.x,side=tag.y,h=tag.z;
+ if(k==${bedMaterial}.){
+  if(opts.x!=0.)discard;
+  outputColor=vec4(riverbed(p,side,aa),1.);return;
+ }
  if(k<0.){
   float d=texture(coast,(world.xz+128.)/256.).r*31.875;
   vec3 sea=wave(p,d,aa);
@@ -110,12 +129,24 @@ void main(){
  vec2 cell=floor(grid);
  vec2 near=abs(fract(grid)-.5);
  float gridEdge=.5-max(near.x,near.y);
- float bank=mod(floor(k/64.),8.);
- float spill=floor(k/512.);
- bool water=mod(floor(k/32.),2.)>.5&&!cutAway(p,bank);
- k=mod(k,32.);
+ // Match the surface and four-direction masks in meshBlock.
+ int surface=int(k);
+ int drops=(surface>>6)&15;
+ int incoming=(surface>>10)&15;
+ bool water=(surface&${waterMaterial})!=0;
+ k=float(surface&31);
+ float bank=water?k:0.;
+ if(side>0.&&water&&opts.x==0.){
+   float across=side==1.||side==3.?p.x:p.y;
+   float depth=max(0.,h-${riverDepth}-world.y);
+   outputColor=vec4(waterfall(across,depth,max(0.,world.y-tag.w)),1.);
+   return;
+ }
  float finish=0.,stamp=0.;
  if(water)k=9.;
+ // The shared support row contains two paving halves. Protected grass
+ // must not pick up a floor texture from below the civic lots.
+ else if(k==20.||k==21.) k=paved(p,plaza)?20.:(paved(p,centre)?21.:0.);
  else if(k<20.&&side==0.){
   // One terrain quad touches up to four floor texels.
   vec2 fp=p-floorOrigin;
@@ -173,13 +204,6 @@ void main(){
    }else if(k==9.){
      if(h>=2.)c=vec3(.28,.79,.72);
      c=mix(c,wave(p,16.,aa),.36);
-     if(spill>0.){
-       vec2 flow=spill==1.?vec2(p.x,1.-fract(p.y)):spill==2.?vec2(p.y,fract(p.x)):
-                 spill==3.?vec2(p.x,fract(p.y)):vec2(p.y,1.-fract(p.x));
-       float streak=sin(flow.x*15.+.35*sin(flow.x*5.));
-       float foam=side>0.?0.:smoothstep(.70,.95,flow.y);
-       c=mix(vec3(.12,.55,.77),vec3(.79,.98,1.),.33+.26*streak+.38*foam);
-     }
    }
    else if(k==11.){
     float flower=length(g);
@@ -200,7 +224,7 @@ void main(){
  if(side>0.){
   vec3 rock=mix(vec3(.63,.408,.26),vec3(.946,.771,.51),smoothstep(0.,1.,light*.94));
   float depth=h-world.y;
-  if(opts.x==0.&&spill==0.){
+  if(opts.x==0.){
    if(k==2.)rock=vec3(.86,.69,.42);
    rock*=.88+.1*smoothstep(.1,.16,fract(depth))+.04*sin(depth*9.);
    c=mix(c,rock,smoothstep(.085,.15,depth));
@@ -210,7 +234,11 @@ void main(){
   int i=int(side)-1;
   c*=mix(wallLight[i],wallLight[i+1],fract(side));
  }else{
-  if(k!=3.||opts.x!=0.)c+=varg;
+  bool riverTop=opts.x==0.&&(k==3.||k==9.);
+  if(riverTop)c=river(c,world.xz+vec2(420,220),aa,surface>>14,bank,drops,incoming);
+  // Keep the protected paving flat under its diagonal hatching. The
+  // adjoining half-tile turf retains the normal terrain variation.
+  else if(k<20.)c+=varg;
   if(stamp>0.&&opts.x==0.){
     float a=atan(local.y,local.x);
     float r=length(local);
@@ -241,12 +269,12 @@ void main(){
    if(referenceGrid>0&&guideFade>0.){
     float alt=min(near.x,near.y);
     float dash=referenceGrid==2?1.:step(.5,fract((near.x<near.y?grid.y:grid.x)*max(4.,floor(centerScale/7.))));
-    c=mix(c,ink,.195*guideFade*dash*line(alt,.24/tileSize,aa));
+    c=mix(c,ink,(riverTop?.13:.195)*guideFade*dash*line(alt,.24/tileSize,aa));
    }
    float joint=1.-smoothstep(0.,.095,.5-min(near.x,near.y));
    float width=(.23+.22*zoom)/tileSize+.034*zoom*joint*joint;
    float opacity=(.265+.135*zoom)*(1.-smoothstep(.08,.35,aa));
-   c=mix(c,ink,opacity*line(gridEdge,width,aa));
+   c=mix(c,ink,(riverTop?.68:1.)*opacity*line(gridEdge,width,aa));
   }
   // Sample the active grid, independent of the paving texture. Keeping the
   // stripe on the inside face makes it follow cliffs and respect occlusion.
@@ -353,6 +381,8 @@ export function initGL({
     angle = loc('angle'),
     scale = loc('scale'),
     opts = loc('opts'),
+    plaza = loc('plaza'),
+    centre = loc('centre'),
     quadrant = loc('quadrant'),
     pick = loc('pick'),
     guide = loc('referenceGrid'),
@@ -374,7 +404,7 @@ export function initGL({
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
     gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8UI, W, H);
-  gl.activeTexture(gl.TEXTURE0);
+  const waterPass = createWaterPass(gl, loc, parts, view, state, render);
   let currentEdges;
   function updateBoundary() {
     const active = !!view.action && !view.exporting && !state.review && !state.draft;
@@ -482,6 +512,9 @@ export function initGL({
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(viewUniform, cam.x - 420, cam.h, cam.z - 220, view.gain);
     gl.uniform4f(angle, ...lens.angle);
+    const paving = civicPaving(island.lots);
+    gl.uniform4f(plaza, ...(paving[0] ?? [0, 0, 0, 0]));
+    gl.uniform4f(centre, ...(paving[1] ?? [0, 0, 0, 0]));
     gl.uniform3f(scale, (2 * cam.s) / view.W, (2 * cam.s) / view.H, lens.inverseDistance);
     gl.uniform1f(centerScale, cam.s);
     gl.uniform1i(markers, Number(state.heightMarks && view.mode === 1));
@@ -523,13 +556,16 @@ export function initGL({
         ),
       );
     gl.uniform2f(pick, view.pin?.x ?? -1, view.pin?.z ?? -1);
-    for (const part of parts)
-      if (part.count) {
-        gl.bindVertexArray(part.vao);
-        gl.drawArrays(gl.TRIANGLES, 0, part.count);
-      }
+    for (const [id, part] of parts.entries()) {
+      const opaque = view.mode || id >= blocks ? part.count : mesh.waterStart[id];
+      if (!opaque) continue;
+      gl.bindVertexArray(part.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, opaque);
+    }
+    waterPass.draw(lens);
   }
   render.update = (dirty, coast = true) => {
+    waterPass.invalidate();
     updateFloor();
     if (dirty) for (const id of dirty) upload(id, meshBlock(id));
     else for (let id = 0; id < blocks; id++) upload(id, meshBlock(id));

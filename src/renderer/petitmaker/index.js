@@ -3,6 +3,7 @@ import { gameLevel, location } from '../../core/rules.js';
 import { petitMakerPreview, petitMakerFile } from '../../core/petitmaker.js';
 import { filename } from '../../core/project.js';
 import { attachMap } from './map.js';
+import { attachPetitImport } from './import.js';
 
 const pageSize = 48;
 const tabs = { exact: 'pmExact', approximate: 'pmApproximate', skipped: 'pmSkipped' };
@@ -11,6 +12,7 @@ const total = (n) => n.toLocaleString('zh-CN');
 const shortName = (name) => Array.from(filename(name)).slice(0, 26).join('');
 
 export function attachPetitMaker(editor) {
+  attachPetitImport(editor);
   const { $, state, island, reference, flash, projects, document, download } = editor;
   const dialog = $('petitDialog'),
     list = $('pmRows'),

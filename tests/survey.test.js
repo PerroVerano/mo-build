@@ -692,3 +692,96 @@ test('花田需至少四块同尺寸围合地，逐块排除自己投票，区�
   shapes[3 * idx(393, 226) + 1] = 0;
   assert.deepEqual(flowerBeds(shapes, marks), []);
 });
+
+test('并排桥逐列保留独立桥位，不能把无桥头的同高岸、断桥或缺测当成邻桥', () => {
+  for (const vertical of [false, true])
+    for (const count of [2, 3]) {
+      const { cells, cell } = crossing(vertical);
+      for (let lane = 1; lane < count; lane++) {
+        for (let a = 0; a <= 3; a++) cell(a, lane, 2, a === 0 || a === 3 ? 4 : 0);
+      }
+      for (const a of [1, 2]) cell(a, count, 0);
+      const found = crossings(cells);
+      assert.equal(found.length, count);
+      assert.deepEqual(
+        found.map((p) => (vertical ? p.x : p.z)).sort((a, b) => a - b),
+        Array.from({ length: count }, (_, n) => (vertical ? 400 : 212) + n),
+      );
+      for (const p of found)
+        assert.deepEqual([p.axis, p.span, p.level], [vertical ? 'z' : 'x', 2, 3]);
+      cell(3, 1, 2);
+      assert.deepEqual(crossings(cells), []);
+      cell(3, 1, 2, 4);
+      cell(2, 1, 3);
+      assert.deepEqual(crossings(cells), []);
+      cell(2, 1, 2);
+      cell(1, count, NaN);
+      assert.deepEqual(crossings(cells), []);
+    }
+});
+
+test('一条抬高的通行线来自一座宽桥，保留岸高、跨距和独立的单桥、并排双桥', () => {
+  for (const vertical of [false, true]) {
+    const { cells, cell } = crossing(vertical);
+    cells.fill(undefined);
+    const high = [0.4, 0.64, 0.63, 0.62, 0.61, 0.35];
+    const trace = (lane, raised = false) => {
+      for (const [i, v] of high.entries())
+        cell(i, lane, 2 + (raised ? v : 0.04), i === 0 || i === 5 ? 4 : 0);
+      cell(-1, lane, 2.03);
+    };
+    trace(0, true);
+    trace(4);
+    trace(7);
+    trace(8);
+    for (const lane of [-2, 2, 3, 5, 6, 9]) for (let i = 1; i < 5; i++) cell(i, lane, 1.02);
+    const found = crossings(cells);
+    assert.equal(found.length, 4);
+    assert.deepEqual(found.map((p) => (vertical ? p.x - 400 : p.z - 212)).sort(), [0, 4, 7, 8]);
+    const elevated = found.filter((p) => p.raised);
+    assert.deepEqual(elevated, [
+      {
+        kind: 'bridge',
+        x: vertical ? 400 : 402.5,
+        z: vertical ? 214.5 : 212,
+        axis: vertical ? 'z' : 'x',
+        span: 4,
+        level: 3,
+        raised: true,
+      },
+    ]);
+    for (const [i, t, h, marks] of [
+      [1, 0, 3, 0],
+      [2, 0, NaN, 0],
+      [3, 0, 2, 0],
+      [5, 0, 2.4, 0],
+      [5, 0, 3, 4],
+      [2, 1, 2, 0],
+      [1, -2, 2, 0],
+    ]) {
+      const point = cell(i, t, h, marks);
+      assert.ok(!crossings(cells).some((p) => p.raised), [vertical, i, t, h]);
+      if (t === 1) delete cells[idx(point.x, point.z)];
+      if (t === -2) cell(i, t, 1.02);
+      trace(0, true);
+    }
+  }
+});
+test('抬高通行线要求两端接岸、外侧有落差，能识别四至七格的桥，拒绝抬高整层的高台', () => {
+  for (const length of [4, 5, 6, 7]) {
+    const { cells, cell } = crossing();
+    cells.fill(undefined);
+    for (let i = 0; i < length; i++) {
+      const end = i === 0 || i === length - 1;
+      cell(i, 0, end ? 1.32 : 1.55, end ? 4 : 0);
+      if (!end) for (const lane of [-2, 2]) cell(i, lane, 0);
+    }
+    cell(length, 0, 1);
+    assert.equal(crossings(cells)[0]?.span, length - 2);
+    cell(length, 0, 1.9);
+    assert.equal(crossings(cells).length, 0);
+    cell(length, 0, 1);
+    for (let i = 1; i < length - 1; i++) cell(i, 0, 2);
+    assert.equal(crossings(cells).length, 0);
+  }
+});

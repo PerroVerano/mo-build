@@ -21,14 +21,7 @@ import {
 } from '../core/construction.js';
 import { mapTools, toolbar, placementHint } from './ui/tools.js';
 import { attachMapInput } from './map/input.js';
-import {
-  createIsland,
-  fresh,
-  palette,
-  fixedNames,
-  civicFloors,
-  usesDefaultLots,
-} from '../core/island.js';
+import { createIsland, fresh, palette, fixedNames } from '../core/island.js';
 import { newTab, attachProjects } from './projects.js';
 import { readMap, createProject, reservationConflict } from '../core/project.js';
 import { createMap, clamp, note, rect } from './map/index.js';
@@ -323,13 +316,9 @@ export function createEditor(document, window, { graphics, download = saveBlob, 
         } else if (inspected && inspected.ti >= 0 && inside(state.hover.x, state.hover.z, 3)) {
           const { ti: i, material, finish, stamp, lock } = inspected;
           const k = inspected.reference;
-          let name = fixedNames[lock - 1];
-          if (lock === 2 && usesDefaultLots(island.lots)) {
-            const [x, z, w, d] = civicFloors[1];
-            const point = inspected.floor;
-            if (point.z === z + d - 1) name = '北侧禁建带';
-            else if (point.z >= z && (point.x < x + 4 || point.x >= x + w - 4)) name += '侧区';
-          }
+          let name = fixedNames[(inspected.paved || lock) - 1];
+          if (inspected.plazaRim) name += ' · 半格草皮';
+          if (inspected.civicWing) name += ' · 侧边草皮';
           if (lock) {
             t = name + ' · 固定用地（' + reserveTag() + '）' + (k ? ' · ' + referenceNames[k] : '');
           } else {

@@ -8,7 +8,7 @@ const kinds = { stone: '石头', ball: '雪球', snow: '雪堆', stool: '小凳'
 const change = { added: '新增', removed: '消失', changed: '变化' };
 const coordinate = (v) => String(+v.toFixed(2));
 
-export function describePoint(p) {
+export function describePoint(p, model) {
   const position = 'X ' + coordinate(p.x) + '　Z ' + coordinate(p.z);
   const title = (text) => text + '　' + position;
   const level = '第 ' + p.level + ' 层';
@@ -38,13 +38,33 @@ export function describePoint(p) {
   if (p.kind === 'ramp')
     return [
       title('向' + ['北', '东', '南', '西'][p.turn] + '上坡'),
-      level + ' → 第 ' + (p.level + 1) + ' 层',
+      level +
+        ' → 第 ' +
+        (p.level + 1) +
+        ' 层' +
+        (p.missing
+          ? ' · ' +
+            p.missing.map((i) => ['坡脚', '下段', '上段', '坡顶'][i]).join('、') +
+            '缺测 · ' +
+            (p.probe ? '双寻路面侧向补查' : '其余三点推算') +
+            '，请手动核对'
+          : '') +
+        (p.neighbor
+          ? ' · 并排，宽 2 格时合并 ' +
+            (p.turn % 2
+              ? 'Z ' + coordinate(p.z + p.neighbor.offset)
+              : 'X ' + coordinate(p.x + p.neighbor.offset)) +
+            ' 列'
+          : ''),
     ];
-  if (p.kind === 'bridge')
-    return [
-      title((p.axis === 'x' ? '东西' : '南北') + '向'),
-      level + ' · 内侧等高段 ' + p.span + ' 格',
-    ];
+  if (p.kind === 'bridge') {
+    const detail = [level];
+    if (p.raised) detail.push('桥面中段抬高约半格，宽 2 格示意，型号待核');
+    if (model)
+      detail.push('总长 ' + model.d + ' 格', '净跨 ' + (model.d - 1) + ' 格', '两端各半格');
+    else detail.push('内侧采样 ' + p.span + ' 格');
+    return [title((p.axis === 'x' ? '东西' : '南北') + '向'), detail.join(' · ')];
+  }
   if (isTrim(p)) {
     const label =
       p.kind === 'bank'
@@ -106,7 +126,7 @@ export const layoutSummary = (list, totalPlants = 0) => {
     ' · 植物 ' +
     (list.length - trims - bridges - ramps) +
     (totalPlants ? ' / ' + totalPlants : '') +
-    (models ? ' · 木制模型 ' + models : '')
+    (models ? ' · 桥坡模型 ' + models : '')
   );
 };
 
@@ -142,13 +162,20 @@ export function sections(features, comparison) {
     'bridge',
     '桥位',
     entries.filter((p) => p.kind === 'bridge'),
-    '按两岸和中间等高段推算。点坐标查看桥头，选择宽度、已加载的型号或只留标记。木桥为通用示意，款式和净空需在游戏中核对。',
+    '按两岸和桥面高度推算，总长含桥头共 4–7 格。并排桥可单独选择。点坐标看桥头，可换款式、绑定型号或只留标记。',
   );
   add(
     'ramp',
     '坡道',
     entries.filter((p) => p.kind === 'ramp'),
-    '根据连续上坡样本推算方向。坡脚两格和坡顶一格须在相邻两层干地上。木坡道为通用示意，未确认的位置可只留标记。',
+    '箭头指向高一层的干地。低处占 2.5 格，坡顶搭半格。缺测、并排项须手选。并排时选一座宽坡或分别选窄坡。',
+    {
+      filters: [
+        ['完整采样', (p) => !p.missing],
+        ['缺测待核', (p) => !!p.missing],
+        ['并排待核', (p) => !!p.neighbor],
+      ],
+    },
   );
   add(
     'trees',

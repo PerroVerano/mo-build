@@ -249,6 +249,31 @@ export function arrange(guide, mode, brush = guide.brush ?? maxBrush) {
   return { ...guide, brush, ...sequence(guide, mode, brush) };
 }
 
+// A checked road may already be under water in a fresh survey. Restoring
+// its manual details must leave the observed water and its cut untouched.
+export function applyDetail(frame, plan, kind, i, value) {
+  switch (kind) {
+    case 'ridge':
+    case 'notch':
+      frame[kind][i] = setRidgeCorner(frame[kind][i], cornerDirection(value), value);
+      break;
+    case 'stamp':
+    case 'cut':
+      frame[kind][i] = value;
+      break;
+    case 'road':
+      if (frame.ground[i] === 3) frame.coveredRoad[i] = 1;
+      else frame.ground[i] = 1;
+      frame.paving[i] = value;
+      frame.under[i] = plan.under[i];
+      break;
+    case 'roadCut':
+      if (frame.ground[i] === 3) frame.coveredRoad[i] = value + 1;
+      else frame.cut[i] = value;
+      break;
+  }
+}
+
 // Reconstruct any checkpoint directly from sparse tasks. Neither an editor
 // step nor a snapshot of the entire island is retained for each checkpoint.
 export function buildFrame(guide, completed) {
@@ -262,6 +287,12 @@ export function buildFrame(guide, completed) {
     }
     for (const i of cells) {
       switch (kind) {
+        case 'fill':
+          frame.ground[i] = frame.coveredRoad[i] ? 1 : frame.under[i];
+          frame.cut[i] = Math.max(0, frame.coveredRoad[i] - 1);
+          frame.coveredRoad[i] = 0;
+          if (frame.ground[i] !== 1) frame.under[i] = 0;
+          break;
         case 'wet':
           // An inferred surface can hide a known, explicitly dry target.
           // Leave the estimate visible up to the field check.
@@ -271,24 +302,8 @@ export function buildFrame(guide, completed) {
         case 'raise':
           frame.h[i] = value || 8;
           break;
-        case 'ridge':
-        case 'notch':
-          frame[kind][i] = setRidgeCorner(frame[kind][i], cornerDirection(value), value);
-          break;
-        case 'stamp':
-        case 'cut':
-          frame[kind][i] = value;
-          break;
         case 'zone':
           frame.ground[i] = value;
-          break;
-        case 'road':
-          frame.ground[i] = 1;
-          frame.paving[i] = value;
-          frame.under[i] = guide.plan.under[i];
-          break;
-        case 'roadCut':
-          frame.cut[i] = value;
           break;
         case 'water':
           frame.coveredRoad[i] = frame.ground[i] === 1 ? frame.cut[i] + 1 : 0;
@@ -296,6 +311,8 @@ export function buildFrame(guide, completed) {
           frame.ground[i] = 3;
           frame.cut[i] = 0;
           break;
+        default:
+          applyDetail(frame, guide.plan, kind, i, value);
       }
     }
   }

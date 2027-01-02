@@ -32,11 +32,19 @@ export function gardenProposal(reply) {
       // The four approaches are explicitly at ground level even when the
       // reference terrain is enabled. Only lay roads on dry, level supports.
       ...[
-        [382, 237, 3, 2],
-        [382, 271, 3, 2],
-        [361, 253, 2, 3],
-        [403, 253, 2, 3],
+        [382, 237, 3, 3],
+        [382, 270, 3, 3],
+        [361, 253, 3, 3],
+        [402, 253, 3, 3],
       ].map((rect) => ({ rect, height: 0 })),
+      // Set back each gate by one support row. Clear only the floor
+      // tiles straddling that row, leaving a continuous inner walk.
+      ...[
+        [381, 240, 4, 1],
+        [381, 270, 4, 1],
+        [363, 253, 1, 4],
+        [401, 253, 1, 4],
+      ].map((rect) => ({ rect, ground: 'blank' })),
       ...[
         [382, 247, 2, 2],
         [382, 251, 2, 1],
@@ -55,14 +63,14 @@ export function gardenProposal(reply) {
         structure: { kind: 'bridge', style: 'wood', x, z, w: 2, d, turn },
       })),
       ...[
-        [382, 237.5, 0],
-        [382, 248.5, 0],
-        [382, 270.5, 2],
-        [382, 259.5, 2],
-        [360.5, 254, 1],
-        [373.5, 254, 1],
-        [401.5, 254, 3],
-        [388.5, 254, 3],
+        [382, 238, 0],
+        [382, 248, 0],
+        [382, 270, 2],
+        [382, 260, 2],
+        [361, 254, 1],
+        [373, 254, 1],
+        [401, 254, 3],
+        [389, 254, 3],
       ].map(([x, z, turn]) => ({
         structure: { kind: 'ramp', style: 'wood', x, z, w: 2, d: 3, turn },
       })),

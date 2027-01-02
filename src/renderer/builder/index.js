@@ -1,4 +1,4 @@
-import { creditTitle } from '../credits.js';
+import { boardTitle, creditTitle } from '../credits.js';
 import { habitats } from '../../core/habitats/catalog.js';
 import { arrange, boardGuide, partGuide, buildFrame } from '../../core/builder/guide.js';
 import { strategies } from '../../core/builder/sequence.js';
@@ -84,6 +84,25 @@ function summary(guide) {
       issues.length + ' 处',
       '点下方坐标查看冲突，修正蓝图后再生成步骤。',
     ];
+  if (guide.review) {
+    const { needs, pending } = guide.review;
+    const waiting = needs.length || pending;
+    const text = [
+      c.matched && '实景吻合 ' + c.matched + ' 格',
+      c.filled && '填水 ' + c.filled + ' 格',
+      c.changed && '调高低 ' + c.changed + ' 格',
+      c.water && '开挖 ' + c.water + ' 格',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return [
+      steps.length ? '从实景继续施工' : waiting ? '其余位置需要核对' : '范围内暂无剩余步骤',
+      steps.length ? '共 ' + steps.length + ' 步' : '',
+      (text ? text + '。' : '') +
+        (waiting ? '待核格和缺少前置条件的位置已跳过，详见「核对实景」。' : '') +
+        '路面、物品与修边按原计划的勾选保留。',
+    ];
+  }
   if (!steps.length)
     return [
       '暂无施工步骤',
@@ -104,8 +123,8 @@ function summary(guide) {
     falls.length && falls.length + ' 段瀑布',
     c.roads && c.roads + ' 格路面',
     c.prints && c.prints + ' 枚印花',
-    c.bridges && c.bridges + ' 座木桥',
-    c.ramps && c.ramps + ' 条木坡道',
+    c.bridges && c.bridges + ' 座桥梁',
+    c.ramps && c.ramps + ' 条坡道',
     c.objects && c.objects + ' 件物品',
     c.plants && c.plants + ' 个种植位',
   ].filter(Boolean);
@@ -133,8 +152,11 @@ export function attachBuilder(editor) {
     source = $('buildSource'),
     file = $('buildFile');
   const chart = attachChart(editor, openGroup);
-  const check = attachTerrainCheck(editor);
-  $('buildCheck').onclick = () => check.open(guide, progress);
+  let original, replay;
+  const check = attachTerrainCheck(editor, resume, restore);
+  $('buildCheck').onclick = () =>
+    check.open(original?.guide ?? guide, original?.progress ?? progress);
+  $('buildReturn').onclick = () => restore();
   const ranges = attachRanges(editor, chart, openGroup, (units) => toggle(index, units));
   const modes = [...$('buildModes').children];
   const modeButtons = [...$('buildStrategies').children];
@@ -151,6 +173,36 @@ export function attachBuilder(editor) {
     groups,
     serial = 0;
   const display = (i) => progress.partial.get(i) ?? guide.steps[i];
+  function setPlan(current, saved, anchor) {
+    guide = current;
+    progress = saved;
+    $('buildCoordinates').hidden = !guide.instance;
+    $('buildCoordinates').textContent = guide.local ? '切换到 X/Z' : '切换到行列';
+    $('buildRemainder').hidden = !guide.review;
+    if (guide.review) {
+      const { needs, pending } = guide.review;
+      $('buildRemainderInfo').textContent =
+        '待核 ' + pending + ' 格 · 前置 ' + needs.length + ' 项 · 本次勾选单独保留';
+    }
+    message();
+    present(progress.mode, progress.brush, anchor);
+  }
+  async function resume(next) {
+    const ticket = ++serial;
+    const saved = replay?.source === next ? replay.progress : await progressFor(window, null, next);
+    if (ticket !== serial || !dialog.open) return;
+    original ??= { guide, progress, anchor: guide.steps[index]?.units[0] };
+    replay = { source: next, progress: saved };
+    setPlan(next, saved);
+  }
+  function restore(invalidate = false) {
+    if (invalidate) replay = null;
+    if (!original) return;
+    const prior = original;
+    original = null;
+    setPlan(prior.guide, prior.progress, prior.anchor);
+    if (invalidate) message('实景或范围已变化，已返回原计划。可在核对实景中重新查看剩余施工。');
+  }
   function openGroup(start) {
     const group = groups.find((g) => g.indices[0] === start);
     go(group?.indices.find((i) => !progress.done.has(i)) ?? start);
@@ -243,12 +295,14 @@ export function attachBuilder(editor) {
   async function generate() {
     const request = ++serial;
     check.reset();
+    original = replay = null;
+    $('buildRemainder').hidden = true;
     dialog.querySelector('.build-body').inert = true;
     for (const button of modeButtons) button.disabled = true;
     message();
     const { project } = sources[source.selectedIndex];
     const { kind, value } = choices[target.selectedIndex];
-    target.title = creditTitle(value.name, kind === 'board' ? project : value);
+    target.title = kind === 'board' ? boardTitle(value, project) : creditTitle(value.name, value);
     const instance = kind === 'instance' ? value : null;
     const board = instance ? project.boards.find((b) => b.plan.instances.includes(value)) : value;
     dialog.classList.remove('directory');
@@ -268,16 +322,12 @@ export function attachBuilder(editor) {
         kind === 'part' ? ['part', value.name] : [project.name, board.id, board.name, instance?.id];
       const saved = await progressFor(window, identity, current);
       if (!dialog.open || request !== serial) return;
-      guide = current;
-      guide.instance = !!instance;
-      $('buildCoordinates').hidden = !instance;
-      $('buildCoordinates').textContent = '切换到行列';
-      progress = saved;
-      if (!guide.box) {
-        const [a, b, l, u] = guide.island.bounds[1];
-        guide.box = { x: a, z: u, w: b - a + 1, d: u - l + 1 };
+      current.instance = !!instance;
+      if (!current.box) {
+        const [a, b, l, u] = current.island.bounds[1];
+        current.box = { x: a, z: u, w: b - a + 1, d: u - l + 1 };
       }
-      present(saved.mode, saved.brush);
+      setPlan(current, saved);
       $('buildCheck').disabled = kind === 'part';
       $('buildCheck').title =
         kind === 'part' ? '独立组件没有岛上坐标，请先放到蓝图中' : '读取最新地形，核对本次施工范围';
@@ -345,6 +395,7 @@ export function attachBuilder(editor) {
     check.reset();
     ++serial;
     chart.clear();
+    original = replay = null;
     sources = choices = guide = progress = entries = groups = shown = refreshPieces = null;
     $('buildPiece').onclick = null;
     $('buildSteps').replaceChildren();
@@ -439,7 +490,7 @@ export function attachBuilder(editor) {
         : '';
     if (index < 0) {
       if (total) $('buildAmount').textContent = overviewAmount(guide, progress);
-      if (total === done.size) button.textContent = '返回编辑器';
+      if (total === done.size) button.textContent = original ? '返回原计划' : '返回编辑器';
       else if (guide.steps.every((s) => s.kind === 'zone')) button.textContent = '查看提示';
       else button.textContent = started ? '继续建设' : '开始建设';
     } else if (done.has(index)) {
@@ -459,13 +510,16 @@ export function attachBuilder(editor) {
   }
   function compare(next, keep = true) {
     const step = shown;
-    const page = next === 2 ? guide.plan : buildFrame(guide, index + next);
+    const page = next === 2 ? overviewPage(step) : buildFrame(guide, index + next);
     modes.forEach((button, n) => {
       button.disabled = !step && n !== 2;
       button.classList.toggle('on', n === next);
       button.setAttribute('aria-pressed', String(n === next));
     });
     chart.show(guide, page, step, keep);
+  }
+  function overviewPage(step) {
+    return !step && guide.review ? buildFrame(guide, guide.steps.length) : guide.plan;
   }
   function go(i) {
     if (!guide || i < -1 || i >= guide.steps.length) return;
@@ -493,6 +547,7 @@ export function attachBuilder(editor) {
     $('buildExport').disabled = !guide.steps.length;
     modes[0].textContent = note ? '此前布局' : '施工前';
     modes[1].textContent = note ? '用地示意' : '本步完成';
+    modes[2].textContent = !step && guide.review ? '预计完成' : '最终布局';
     const exportLabel = note ? '导出用地示意图 PNG' : step ? '导出本步完成图 PNG' : '导出总览 PNG';
     $('buildExport').title = exportLabel;
     $('buildExport').setAttribute('aria-label', exportLabel);
@@ -537,7 +592,8 @@ export function attachBuilder(editor) {
   $('buildBack').onclick = () => go(index - 1);
   $('buildNext').onclick = () => go(index + 1);
   $('buildDone').onclick = () => {
-    if (index < 0 && progress.done.size === guide.steps.length) return dialog.close();
+    if (index < 0 && progress.done.size === guide.steps.length)
+      return original ? restore() : dialog.close();
     // The final individual mark may already have finished this step.
     // Continuing must never erase the work that was just ticked.
     if (index >= 0 && !progress.done.has(index)) toggle(index);
@@ -573,7 +629,7 @@ export function attachBuilder(editor) {
       $('buildInstruction').textContent,
       $('buildDetail').textContent,
       $('buildAmount').textContent,
-      step ? buildFrame(guide, index + 1) : guide.plan,
+      step ? buildFrame(guide, index + 1) : overviewPage(step),
     );
     try {
       const saved = await saveCanvas(

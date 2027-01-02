@@ -8,6 +8,8 @@ import {
   definitions,
   floorKind,
   referenceFloor,
+  referenceTerrain,
+  touchesFloor,
   roadCorner,
   surfaces,
   visibleCorner,
@@ -181,7 +183,7 @@ export function drawFloor(c, page, shapes, ref, s, X, Y, bounds, baseColors) {
 // the receiving pool and draw a second rim for the opposite drop.
 function drawWater(c, page, island, ref, x, z, h, a, b, s, color) {
   const { shapes, fixedAt } = island;
-  square(c, color, a, b, s);
+  if (color) square(c, color, a, b, s);
   if (!h || s < 4) return;
   const adjacent = [
     [0, -1],
@@ -197,7 +199,8 @@ function drawWater(c, page, island, ref, x, z, h, a, b, s, color) {
     const i = idx(u, v);
     const fixed = fixedAt(u, v);
     if ((fixed ? shapes[3 * i + 2] : heightAt(page, shapes, ref, i)) >= h) continue;
-    if (!fixed && page.ground[i] === 3) drops.unshift(j);
+    if (!fixed && (page.ground[i] === 3 || (ref && referenceTerrain(page, shapes, i) === 3)))
+      drops.unshift(j);
     else drops.push(j);
   }
   for (const j of drops) {
@@ -205,7 +208,9 @@ function drawWater(c, page, island, ref, x, z, h, a, b, s, color) {
     c.translate(a + s / 2, b + s / 2);
     c.rotate((j * Math.PI) / 2);
     c.scale(s, s);
-    if (j === drops[0]) {
+    // Only paint a new background for hand-drawn water. Keep the distinct
+    // reference colour on inferred crests and mark their exposed rims.
+    if (color && j === drops[0]) {
       const flow = c.createLinearGradient(0, -0.5, 0, 0.5);
       flow.addColorStop(0, '#196c9b');
       flow.addColorStop(1, '#83dcef');
@@ -230,7 +235,18 @@ export function drawTerrain(c, page, island, ref, layer, s, X, Y, bounds) {
     for (let x = xmin; x <= xmax; x++) {
       const i = idx(x, z);
       const fill = notches ? notchRelief(page, shapes, ref, i).fill : 0;
-      if (layer ? !page.ridge[i] && !fill : page.ground[i] !== 3) continue;
+      if (layer && !page.ridge[i] && !fill) continue;
+      if (!layer && page.ground[i] !== 3) {
+        if (
+          ref &&
+          s >= 4 &&
+          referenceTerrain(page, shapes, i) === 3 &&
+          !island.fixedAt(x, z) &&
+          !touchesFloor(page, i)
+        )
+          drawWater(c, page, island, ref, x, z, shapes[3 * i + 2], X(x), Y(z), s);
+        continue;
+      }
       const k = visibleCorner(page, shapes, ref, i, !!layer);
       const level = heightAt(page, shapes, ref, i);
       const water = gameLevel(level) >= 3 ? '#53c9bc' : palette[3][1];

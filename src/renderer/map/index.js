@@ -8,6 +8,7 @@ import {
   FLOOR_OFFSET,
   gridNames,
   gridBounds,
+  civicSurface,
 } from '../../core/grid.js';
 import { footprint, trimDirection } from '../stroke.js';
 import { circleAt } from '../../core/circle.js';
@@ -91,6 +92,10 @@ export function createMap(island, state, $, forecast, drawLoads) {
     const ti = inside(terrain.x, terrain.z, 3) ? idx(terrain.x, terrain.z) : -1;
     const fi = inside(floor.x, floor.z, 3) ? idx(floor.x, floor.z) : -1;
     const lock = fixedAt(terrain.x, terrain.z);
+    const { paved, plazaRim, civicWing } =
+      lock && p.world
+        ? civicSurface(island.lots, p.world)
+        : { paved: 0, plazaRim: false, civicWing: false };
     function clipped(point, shift, corner, test = cutAway) {
       if (!corner || !p.world) return false;
       const [a, b] = cellCenter(point.x, point.z, shift);
@@ -125,7 +130,22 @@ export function createMap(island, state, $, forecast, drawLoads) {
     const shore = !lock && constructionGrid(state) === 'terrain' && nearShore(shapes, ti);
     const source = ref && !page.h[ti] && island.sources?.[ti];
     const estimate = source > 1 ? heightSourceNames[source] : '';
-    return { terrain, floor, ti, lock, level, material, finish, stamp, reference, shore, estimate };
+    return {
+      terrain,
+      floor,
+      ti,
+      lock,
+      paved,
+      plazaRim,
+      civicWing,
+      level,
+      material,
+      finish,
+      stamp,
+      reference,
+      shore,
+      estimate,
+    };
   }
   function floorProblem(x, z, checkLevel = true, allowed = writable) {
     if (checkLevel) return checkFloor(island, sheet(), $('original').checked, x, z, allowed);
@@ -372,6 +392,9 @@ export function createMap(island, state, $, forecast, drawLoads) {
       c.strokeRect(X(west), Y(north), (east - west + 1) * s, (north - south + 1) * s);
       c.setLineDash([]);
     }
+    const showMarks =
+      state.layer && ref && island.sources && state.heightMarks !== false && s >= markZoom;
+    renderFixed(island, c, s, X, Y, output, offset, showMarks);
     if (!state.layer || (!output && !state.review)) {
       c.save();
       if (state.layer) c.globalAlpha = 0.6;
@@ -387,9 +410,6 @@ export function createMap(island, state, $, forecast, drawLoads) {
       );
       c.restore();
     }
-    const showMarks =
-      state.layer && ref && island.sources && state.heightMarks !== false && s >= markZoom;
-    renderFixed(island, c, s, X, Y, output, offset, showMarks);
     // The plaza mask hides the height numbers, but its supports still
     // affect construction next to it. Keep their source marks visible.
     if (showMarks) {
@@ -559,7 +579,7 @@ export function createMap(island, state, $, forecast, drawLoads) {
           bottom +
           ' – ' +
           top +
-          '      灰色固定用地占 ' +
+          '      固定用地占 ' +
           fixedCount() +
           ' 地形格（' +
           reserveTag() +

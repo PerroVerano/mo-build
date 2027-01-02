@@ -56,7 +56,7 @@ export function itemReport(query) {
     units:
       'w × d 为配置宽深，单位为地板格。附属平面单独用小格表示。loadValue 为单件区域负荷，空值表示未收录。',
     scope:
-      '仅用于静态规划。restriction 非空时不能按平地矩形放置。带 facilityKind 的型号可用于相应木桥或木坡道。实际摆放、通行和净空请在游戏中确认。',
+      '仅用于静态规划。restriction 非空时不能按平地矩形放置。带 facilityKind 的型号可用于相应桥梁或坡道，示意款式可另选。实际摆放、通行和净空请在游戏中确认。',
     items: searchItems(query),
   };
 }

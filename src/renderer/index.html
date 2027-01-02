@@ -398,6 +398,10 @@
               </div>
               <small id="itemLoad"></small>
               <div id="structureSize" hidden>
+                <label>
+                  款式
+                  <select id="structureStyle" aria-label="桥坡款式"></select>
+                </label>
                 <label id="structureModelRow" hidden>
                   型号
                   <select id="structureModel" aria-label="桥坡型号"></select>
@@ -415,10 +419,10 @@
                     <input
                       id="structureLength"
                       type="number"
-                      min="2"
-                      max="32"
+                      min="4"
+                      max="7"
                       step="1"
-                      aria-label="木桥总长（含桥头）"
+                      aria-label="桥梁总长（含桥头）"
                     />
                   </label>
                 </div>
@@ -442,20 +446,120 @@
                 搜索家具和建筑
                 <span id="dbTotal"></span>
               </button>
-              <div id="woodTools" class="row">
+              <div id="structureTools" role="group" aria-label="桥梁和坡道">
                 <button id="woodBridge" title="在两岸之间架设木桥">
-                  <svg viewBox="0 0 32 24" aria-hidden="true">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path fill="#975a37" d="M2 19h40v5H2Z" />
+                    <path fill="#f1bb77" d="M2 16h40v5H2Z" />
                     <path
-                      d="M3 20V9m26 11V9M3 10Q16 1 29 10M3 16Q16 7 29 16M10 7v6m12-6v6M7 20h18"
+                      stroke="#399c8e"
+                      stroke-width="2.6"
+                      d="M5 20V7m34 13V7M4 9h36M15 7v10m14-10v10"
                     />
+                    <path stroke="#ffda8e" stroke-width="3" d="M2 6h6m28 0h6M12 6h6m8 0h6" />
                   </svg>
                   木桥
                 </button>
+                <button id="stoneBridge" title="在水面或低地上方架设石拱桥">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path fill="#78909e" d="M2 14Q22 3 42 14v10h-8a12 9 0 0 0-24 0H2Z" />
+                    <path fill="#d3d7cf" d="M2 11Q22 0 42 11v12h-6a14 11 0 0 0-28 0H2Z" />
+                    <path stroke="#f7eed8" stroke-width="3" d="M2 11Q22 0 42 11M5 10V6m34 4V6" />
+                    <path fill="#e3ab5c" d="M19 8h6l-1 5h-4Z" />
+                    <path stroke="#54c6de" stroke-width="2" d="M13 23q4-2 8 0t9 0" />
+                  </svg>
+                  石拱桥
+                </button>
+                <button id="teakBridge" title="庭院柚木桥 · 宽 2 格，总长 4–7 格，桥面中段抬高半格">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path
+                      stroke="#824324"
+                      stroke-width="3"
+                      d="M4 23 13 15h18l9 8M4 11v11m6-17v12m24 0V5m6 7v10"
+                    />
+                    <path stroke="#f1ac56" stroke-width="3.5" d="M2 21h4v-3h4v-4h24v4h4v3h4" />
+                    <path stroke="#c3753c" stroke-width="3" d="M2 12 10 5h24l8 7" />
+                    <path stroke="#6bc3d6" stroke-width="2" d="M13 23q4-2 8 0t9 0" />
+                  </svg>
+                  庭院柚木桥
+                </button>
                 <button id="woodRamp" title="从低处向上一层铺设木坡道">
-                  <svg viewBox="0 0 32 24" aria-hidden="true">
-                    <path d="M3 20v-8m17 0V4m9 8V4M3 13l17-8h9M3 19l17-8h9M12 9v6M20 20v-6h9" />
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path fill="#935636" d="M4 21 28 8h12v7H28L4 27Z" />
+                    <path fill="#efb978" d="M4 19 28 7h12v5H28L4 24Z" />
+                    <path
+                      stroke="#399c8e"
+                      stroke-width="2.6"
+                      d="M6 22v-9l22-10h10v9M17 8v9M28 3v9"
+                    />
+                    <path stroke="#ffda8e" stroke-width="3" d="M3 12h6m16-9h6m4 0h6" />
                   </svg>
                   木坡道
+                </button>
+                <button id="stoneSteps" title="沿一层高差铺设石阶">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path fill="#718898" d="M3 21h8v-5h8v-5h8V6h13v19H3Z" />
+                    <path fill="#aabcc4" d="M3 20h8v-5h8v-5h8V5h10v4L26 23H3Z" />
+                    <path
+                      stroke="#f9eed6"
+                      stroke-width="3.5"
+                      d="M3 20h18m-10-5h17m-9-5h15m-7-5h13"
+                    />
+                  </svg>
+                  石阶
+                </button>
+                <button id="logBridge" title="简木板桥 · 宽 1 格，总长 4–7 格">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path stroke="#57c6df" stroke-width="2" d="M6 22q4-2 8 0t8 0t8 0t8 0" />
+                    <path stroke="#905431" stroke-width="5" d="M4 17V9m36 8V9M6 15h33" />
+                    <path stroke="#e9b561" stroke-width="6" d="M8 15h28" />
+                    <path
+                      stroke="#b77238"
+                      stroke-width="1.5"
+                      d="M11 12v6m6-6v6m6-6v6m6-6v6m6-6v6"
+                    />
+                    <path stroke="#ffda85" stroke-width="3" d="M2 9h4m32 0h4" />
+                  </svg>
+                  简木板桥
+                </button>
+                <button
+                  id="fluoriteSteps"
+                  title="苍蓝萤石台阶 · 2 × 3 格"
+                  aria-label="苍蓝萤石台阶"
+                >
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path fill="#36777b" d="M3 21h7v-5h8v-5h8V6h14v19H3Z" />
+                    <path fill="#58c9bd" d="M3 20h7v-5h8v-5h8V5h13l-15 19H3Z" />
+                    <path
+                      stroke="#b1fff0"
+                      stroke-width="3.4"
+                      d="M4 20h19m-12-5h17m-9-5h13m-5-5h12"
+                    />
+                    <path fill="#ecffed" d="m10 3 1.5 4L15 8l-3.5 1-1.5 4-1-4-4-1 4-1Z" />
+                  </svg>
+                  萤石台阶
+                </button>
+                <button id="logRamp" title="简木斜坡 · 1 × 3 格">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path stroke="#965a33" stroke-width="5" d="M31 9v14m-14-6v6" />
+                    <path stroke="#85502d" stroke-width="7" d="M5 22 32 7h7" />
+                    <path stroke="#ebb05e" stroke-width="6" d="M5 21 32 6h7" />
+                    <path
+                      stroke="#996238"
+                      stroke-width="1.5"
+                      d="m8 17 3 5m2-8 3 5m2-8 3 5m2-8 3 5m2-8 3 5m4-7v6"
+                    />
+                  </svg>
+                  简木斜坡
+                </button>
+                <button id="grassRamp" title="自然草坡 · 2 × 3 格">
+                  <svg viewBox="0 0 44 28" aria-hidden="true">
+                    <path fill="#b9804a" d="M3 22C22 22 17 7 32 7h8v17H3Z" />
+                    <path fill="#7db857" d="M3 19C22 19 17 4 32 4h8v7h-8c-9 0-9 13-29 13Z" />
+                    <path stroke="#c2e376" stroke-width="3" d="M3 19C22 19 17 4 32 4h8" />
+                    <path stroke="#84ca5a" stroke-width="2" d="m10 19-3-5m3 5 2-7m1 6 3-4" />
+                  </svg>
+                  自然草坡
                 </button>
               </div>
               <div id="dbRecent" hidden>
@@ -824,7 +928,8 @@
         <h2>调整固定用地</h2>
         <p>
           填写地形格的左下角坐标，X 向右，Z 向上。默认外框取自 V2 实测的 21 × 28 个地形格，对应 20 ×
-          27 块地板。两区分界为估计值，共用一排支撑。导入其他岛屿后请核对范围。
+          27
+          块地板。两区共用一排支撑，中心两侧草皮同样受保护。铺面宽度为估计值，导入其他岛屿后请核对范围。
         </p>
         <div class="coords">
           <span></span>
@@ -836,7 +941,7 @@
         <div id="fixedInputs"></div>
         <p id="fixedPreview"></p>
         <p>
-          所有蓝图都会使用新边界。固定用地会遮住原有内容，不能与物品或组件重叠。此调整无法撤销。
+          所有蓝图都会使用新边界。固定用地会遮住原有内容。仅坡顶可搭外沿半格，其他物品或组件不能重叠。此调整无法撤销。
         </p>
         <div class="row">
           <button type="button" id="defaults">恢复默认</button>

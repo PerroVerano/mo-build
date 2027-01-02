@@ -73,17 +73,17 @@ export function town(island) {
   box(9, 466, 260, 5, 4);
   // Pave the approaches and the walks between climbs. A continuous
   // stripe underneath would leave isolated bricks below the sloping deck.
-  box(1, 467, 208, 3, 24);
+  box(1, 467, 208, 3, 23);
   for (const [z, walk] of [
-    [233, 8],
-    [243, 3],
+    [233, 7],
+    [243, 2],
     [248, 7],
   ]) {
-    wood('ramp', 467, z - 1.5, 3, 0);
+    wood('ramp', 467, z - 2, 3, 0);
     box(1, 467, z + 1, 2, walk);
   }
-  box(1, 446, 254, 6, 2);
-  for (const x of [454, 457, 460]) wood('ramp', x - 2.5, 254, 3, 1);
+  box(1, 446, 254, 5, 2);
+  for (const x of [454, 457, 460]) wood('ramp', x - 3, 254, 3, 1);
   box(1, 460, 254, 9, 2);
   label(468, 263, '山顶花园');
   box(3, 448, 184, 5, 40);

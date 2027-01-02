@@ -2,6 +2,30 @@
 // A floor cell occupies the four adjoining quarters of terrain cells. Its
 // north-west corner is the centre of the terrain cell with the same index.
 export const FLOOR_OFFSET = 0.5;
+// Measured protection is independent of the visible paving. The two
+// default lots share a terrain row, so these inset rectangles meet.
+function innerFloor([x, z, w, d]) {
+  if (w <= 1 || d <= 1) return [x, z, x + w, z + d];
+  return [x + FLOOR_OFFSET, z + FLOOR_OFFSET, x + w - FLOOR_OFFSET, z + d - FLOOR_OFFSET];
+}
+export function civicPaving(lots) {
+  return lots.map((lot, i) => {
+    const box = innerFloor(lot);
+    // Overhead reference: roughly 14 paved tiles across the 20-tile
+    // centre. Do not extrapolate these wings to custom dimensions.
+    if (i === 1 && lot[2] === 21 && lot[3] === 8) {
+      box[0] += 3;
+      box[2] -= 3;
+    }
+    return box;
+  });
+}
+export function civicSurface(lots, [x, z]) {
+  const inside = ([l, b, r, t]) => x >= l && x < r && z >= b && z < t;
+  const paved = civicPaving(lots).findIndex(inside) + 1;
+  const civicWing = !paved && !!lots[1] && inside(innerFloor(lots[1]));
+  return { paved, civicWing, plazaRim: !paved && !civicWing };
+}
 export const gridNames = ['地形格', '地板格'];
 
 export function constructionGrid(state) {

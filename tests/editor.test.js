@@ -15,6 +15,7 @@ import { importTerrain } from '../src/core/terrain.js';
 import { fileMessage } from '../src/renderer/files.js';
 import { createEditor } from '../src/renderer/editor.js';
 import { projection } from '../src/renderer/preview/projection.js';
+import { riverDepth } from '../src/renderer/preview/water.js';
 import { canvasGesture } from '../src/renderer/canvas-menu.js';
 import { idx, inlandBounds, heightSource } from '../src/core/island.js';
 import { gameLevel } from '../src/core/rules.js';
@@ -2741,6 +2742,77 @@ test('地板单格禁修且无撤销步骤，两格端点按鼠标方向切换�
   assert.equal(ed.sheet().cut[i], 0);
 });
 
+test('3D 透明瀑布 · 点水幕选上游水块，点落水处选下游，切换原地形后重新拾取', () => {
+  const ed = setup();
+  ed.$('original').checked = true;
+  for (let x = 377; x <= 383; x++)
+    for (let z = 244; z <= 252; z++) ed.shapes.set([3, 3, Number(z >= 250)], 3 * idx(x, z));
+  const preview = ed.openPreview();
+  preview.frame([377, 383, 244, 252]);
+  for (const perspective of [false, true]) {
+    if (perspective) preview.toggleProjection();
+    const { project } = projection({
+      cam: preview.camera(),
+      W: 1000,
+      H: 800,
+      gain: 2,
+      perspective,
+    });
+    const hit = (z, h) => preview.partPoint(...project(380.5, z, h));
+    assert.deepEqual(hit(250, 0.4), { x: 380, z: 250, level: 1 - riverDepth });
+    assert.deepEqual(hit(249.8, -riverDepth), { x: 380, z: 249, level: -riverDepth });
+    ed.$('original').checked = false;
+    preview.sync(false);
+    assert.deepEqual(hit(250.5, 0), { x: 380, z: 250, level: 0 });
+    ed.$('original').checked = true;
+    preview.sync(false);
+  }
+});
+
+test('3D 斜视最低层河道，拾取跟随水面、斜岸和整笔开始时的地形，读数仍为第 1 层', () => {
+  for (const perspective of [false, true]) {
+    const ed = setup();
+    const { chooseMode, chooseAction } = ed.construction;
+    chooseMode('river');
+    drawStroke(ed, [
+      [390, 247],
+      [390, 248],
+    ]);
+    chooseAction('trim');
+    drawStroke(ed, [[390, 248]]);
+    const before = ed.snapshot();
+    assert.equal(before.cut[idx(390, 248)], 1);
+    const scene = ed.$('scene'),
+      preview = ed.openPreview();
+    preview.frame([386, 394, 244, 252]);
+    if (perspective) preview.toggleProjection();
+    const { project } = projection({
+      cam: preview.camera(),
+      W: 1000,
+      H: 800,
+      gain: 2,
+      perspective,
+    });
+    const point = (x, z, h) => preview.partPoint(...project(x, z, h));
+    assert.equal(point(390.2, 248.8, 0).level, 0);
+    assert.equal(point(390.5, 248.5, -riverDepth / 2).level, 0, '命中斜岸侧面');
+    assert.equal(point(390.7, 248.1, -riverDepth).level, -riverDepth);
+    chooseMode('river');
+    chooseAction('clear');
+    // At bank height this ray would hit the previous row.
+    const [clientX, clientY] = project(390.7, 248.1, -riverDepth);
+    const event = { pointerId: 1, button: 0, clientX, clientY };
+    scene.onpointermove(event);
+    assert.match(ed.$('read3').textContent, /1 层.*水域/);
+    scene.onpointerdown(event);
+    scene.onpointerup(event);
+    assert.equal(ed.sheet().ground[idx(390, 248)], 0);
+    assert.equal(ed.sheet().ground[idx(390, 247)], 3);
+    ed.travel(true);
+    assert.deepEqual(ed.sheet(), before);
+  }
+});
+
 test('斜视角下重复点击山体四角，正交和透视均能把圆形改成菱形再还原', () => {
   for (const perspective of [false, true]) {
     const ed = setup();
@@ -2972,6 +3044,55 @@ test('木桥独立放置、改跨度、拿起、转向、换宽、撤销和收�
   assert.equal(ed.sheet().structures[0].x, 393);
 });
 
+test('干沟可以直接架桥，桥下回填到岸高时悬停预警，整笔回滚且不影响撤销', () => {
+  const ed = setup();
+  ed.construction.chooseMode('mountain');
+  for (const z of [247, 251])
+    drawStroke(ed, [
+      [389, z],
+      [392, z],
+    ]);
+  const before = ed.snapshot();
+  ed.construction.chooseMode('items');
+  ed.$('logBridge').onclick();
+  pointer(ed, 'move', 390, 249.5);
+  assert.equal(ed.state.placement.problem, '');
+  assert.deepEqual(ed.sheet(), before);
+  const guide = ed.$('structureGuide').textContent;
+  assert.match(guide, /净跨 3 格/);
+  assert.match(guide, /各搭岸半格/);
+  assert.match(guide, /水面或干沟/);
+  ed.$('teakBridge').onclick();
+  assert.equal(ed.state.placement.item.w, 2);
+  assert.equal(ed.$('structureWidth').disabled, true);
+  assert.match(ed.$('structureGuide').textContent, /桥面中段抬高半格/);
+  assert.equal(ed.state.placement.problem, '');
+  assert.deepEqual(ed.sheet(), before);
+  ed.$('logBridge').onclick();
+  assert.equal(ed.state.placement.item.w, 1);
+  assert.equal(ed.$('structureWidth').disabled, true);
+  drawStroke(ed, [[390, 249.5]]);
+  assert.equal(ed.sheet().structures[0].style, 'log');
+  assert.deepEqual(ed.sheet().h, before.h);
+  assert.deepEqual(ed.sheet().ground, before.ground);
+  const placed = ed.snapshot(),
+    count = ed.state.history.past.length;
+  ed.construction.chooseMode('mountain');
+  assert.equal(ed.problem(388, 249), '');
+  assert.match(ed.problem(390, 249), /桥下干地/);
+  drawStroke(ed, [
+    [388, 249],
+    [391, 249],
+  ]);
+  assert.match(ed.$('msg').textContent, /桥下干地/);
+  assert.deepEqual(ed.sheet(), placed);
+  assert.equal(ed.state.history.past.length, count);
+  ed.travel(true);
+  assert.deepEqual(ed.sheet(), before);
+  ed.travel(false);
+  assert.deepEqual(ed.sheet(), placed);
+});
+
 test('已知桥梁型号与通用木桥可在原位互换，预览不改负荷，确认和撤销保留两岸落点', () => {
   const ed = setup(),
     id = 'game:9:140013';
@@ -3018,7 +3139,7 @@ test('木坡道只朝高的一面放置，反向预览失败不会改动蓝图',
   ed.placement.rotate();
   ed.placement.finish();
   assert.deepEqual(ed.sheet().structures, [
-    { x: 391, z: 249.5, w: 2, d: 3, turn: 0, kind: 'ramp', style: 'wood' },
+    { x: 391, z: 249, w: 2, d: 3, turn: 0, kind: 'ramp', style: 'wood' },
   ]);
   ed.travel(true);
   assert.equal(ed.sheet().structures.length, 0);
@@ -3096,4 +3217,151 @@ test('从右键菜单拿起奇数长偶数宽木桥，四次旋转和来回改�
   assert.deepEqual(ed.state.placement.item, bridge);
   ed.placement.finish();
   assert.equal(ed.state.board.stack.steps.length, 0);
+});
+
+test('桥梁只换外观也会提交一步，落点、型号与区域负荷不动，取消或撤销能恢复', () => {
+  const ed = setup();
+  for (let x = 389; x <= 396; x++)
+    for (let z = 248; z <= 250; z++) ed.sheet().ground[idx(x, z)] = 3;
+  ed.construction.chooseMode('items');
+  ed.placement.choose('game:9:140013');
+  ed.$('structureLength').value = '4';
+  ed.$('structureLength').onchange();
+  drawStroke(ed, [[390, 249.5]]);
+  const first = structuredClone(ed.sheet().structures[0]);
+  const total = () => [...ed.loads.current().values()].reduce((n, a) => n + a.value, 0);
+  const steps = () => ed.state.board.stack.steps.length;
+  const count = steps();
+  const edit = () => {
+    drawStroke(ed, [[390, 249.5]]);
+    const menu = ed.$('structureStyle');
+    assert.equal(menu.value, 'wood');
+    menu.value = 'stone';
+    menu.onchange();
+  };
+  edit();
+  assert.deepEqual(ed.sheet().structures, [first]);
+  assert.equal(ed.state.placement.item.style, 'stone');
+  ed.placement.cancel();
+  assert.equal(steps(), count);
+  edit();
+  ed.placement.finish();
+  assert.deepEqual(ed.sheet().structures, [{ ...first, style: 'stone' }]);
+  assert.equal(steps(), count + 1);
+  assert.match(ed.state.board.stack.steps.at(-1).title, /石拱桥/);
+  assert.equal(total(), 100);
+  ed.travel(true);
+  assert.deepEqual(ed.sheet().structures, [first]);
+  ed.travel(false);
+  assert.equal(ed.sheet().structures[0].style, 'stone');
+  assert.equal(total(), 100);
+});
+test('新桥坡款式可直接放置、重新选款并保留旧标记转换范围', () => {
+  const ed = setup();
+  for (let x = 390; x <= 395; x++) for (let z = 251; z <= 255; z++) ed.sheet().h[idx(x, z)] = 1;
+  ed.construction.chooseMode('items');
+  const before = ed.snapshot();
+  ed.sheet().ground[idx(391, 250)] = 10;
+  ed.commit(before, 'zone', '旧标记');
+  ed.placement.convert('ramp', { x: 391, z: 250 });
+  const anchor = structuredClone(ed.state.placement.item);
+  ed.$('stoneSteps').onclick();
+  assert.deepEqual(ed.state.placement.item, { ...anchor, style: 'stone' });
+  assert.equal(ed.$('itemLabel').textContent, '石阶');
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures[0].style, 'stone');
+  assert.equal(ed.sheet().ground[idx(391, 250)], 0);
+  ed.travel(true);
+  assert.equal(ed.sheet().ground[idx(391, 250)], 10);
+  ed.$('grassRamp').onclick();
+  pointer(ed, 'move', 391.5, 250.5);
+  assert.equal(ed.state.placement.problem, '');
+  assert.equal(ed.$('itemLabel').textContent, '自然草坡');
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures[0].style, 'grass');
+  ed.$('stoneBridge').onclick();
+  assert.equal(ed.$('itemLabel').textContent, '石拱桥');
+  assert.equal(ed.state.placement.item.kind, 'bridge');
+});
+
+test('摆放实测三种坡道时自动对齐广场草皮，可在原位换款、撤销和收回，板桥限宽一格和长四至七格', () => {
+  const ed = setup();
+  ed.construction.chooseMode('items');
+  for (const [name, x, style, w] of [
+    ['fluoriteSteps', 419.5, 'fluorite', 2],
+    ['logRamp', 422, 'log', 1],
+    ['grassRamp', 425.5, 'grass', 2],
+  ]) {
+    ed.$(name).onclick();
+    assert.equal(ed.$('structureWidth').disabled, true);
+    pointer(ed, 'move', x, 204.5);
+    assert.equal(ed.state.placement.problem, '');
+    assert.match(ed.$('structureGuide').textContent, /广场.*2\.5 格.*半格/);
+    assert.match(ed.$('structureWidth').title, new RegExp('固定宽度 ' + w + ' 格'));
+    const s = structuredClone(ed.state.placement.item);
+    assert.deepEqual(s, { x: x - (w - 1) / 2, z: 203, turn: 0, kind: 'ramp', style, w, d: 3 });
+    ed.placement.finish();
+    assert.deepEqual(ed.sheet().structures.at(-1), s);
+  }
+  ed.placement.pick(1, { x: 422, z: 204 }, true, true);
+  ed.$('structureStyle').value = 'stone';
+  ed.$('structureStyle').onchange();
+  assert.equal(ed.state.placement.item.z, 203);
+  assert.equal(ed.$('structureWidth').disabled, false);
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures[1].style, 'stone');
+  ed.travel(true);
+  ed.placement.pick(1, { x: 422, z: 204 }, true, true);
+  ed.placement.finish(true);
+  assert.equal(ed.sheet().structures.length, 2);
+  ed.travel(true);
+  assert.equal(ed.sheet().structures[1].style, 'log');
+  ed.$('logBridge').onclick();
+  const bridge = ed.state.placement.item;
+  assert.equal(bridge.w, 1);
+  assert.equal(bridge.d, 4);
+  for (const [input, d] of [
+    [9, 7],
+    [6, 6],
+    [2, 4],
+  ]) {
+    ed.$('structureLength').value = String(input);
+    ed.$('structureLength').onchange();
+    assert.equal(bridge.d, d);
+  }
+});
+
+test('同一保护格内区分广场铺面和半格草皮，地形格、地板格和原地形开关均不改变边线', () => {
+  const ed = setup();
+  for (const mode of ['items', 'mountain'])
+    for (const ref of [true, false]) {
+      ed.construction.chooseMode(mode);
+      ed.$('original').checked = ref;
+      for (const [world, rim] of [
+        [[422.8, 205.25], true],
+        [[422.8, 205.51], false],
+        [[414.1, 212.6], true],
+        [[414.51, 212.6], false],
+        [[434.8, 210.3], true],
+        [[434.49, 210.3], false],
+      ]) {
+        const sample = ed.surfaceAt({ world });
+        assert.equal(sample.lock, 1);
+        assert.equal(sample.plazaRim, rim);
+      }
+      assert.equal(ed.surfaceAt({ world: [419, 204.99] }).plazaRim, false);
+      for (const [world, rim, wing] of [
+        [[414.1, 228.1], true, false],
+        [[415.1, 228.1], false, true],
+        [[433.5, 228.1], false, true],
+        [[424, 225.49], false, false],
+        [[424, 225.51], false, false],
+        [[424, 232.75], true, false],
+      ]) {
+        const sample = ed.surfaceAt({ world });
+        assert.equal(sample.lock, 2);
+        assert.equal(sample.plazaRim, rim);
+        assert.equal(sample.civicWing, wing);
+      }
+    }
 });

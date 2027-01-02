@@ -1,5 +1,5 @@
 import { worldBounds, idx, N } from '../island.js';
-import { columns, layers, scene, group, checkSizes, islandHeader } from './schema.js';
+import { columns, layers, waterLayers, scene, group, checkSizes, islandHeader } from './schema.js';
 import { navigation } from './navigation.js';
 import { blocks } from './blocks.js';
 import { startSurvey } from './survey.js';
@@ -116,6 +116,9 @@ export function cacheTable(buffers, entries) {
   if (other && !terrain) throw Error('场景缓存与岛屿不匹配，请核对 .cache 文件');
   const measured = terrain && blocks(terrain, cell);
   const { surface, result: survey } = startSurvey(cells, seen, warnings);
+  // The CSV has a zero for both absent and empty layers. Keep the names
+  // actually identified by their BTID records, never paths or profile IDs.
+  survey.waterLayers = waterLayers.filter((key) => seen.has(types[layers.indexOf(key)]));
   const houses = navigation(nav, scene, cell, surface);
   survey.measured = !!measured;
   survey.houseKnown = !!houses;

@@ -428,3 +428,176 @@
     font-size: var(--text-small);
   }
 }
+
+#buildRemainder,
+#checkTabs,
+.check-extra,
+.check-rows,
+.check-pager {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+#buildRemainder {
+  padding: 5px 16px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+#buildRemainder strong,
+#buildReturn {
+  flex: none;
+}
+#buildRemainderInfo {
+  flex: 1;
+}
+#buildReturn,
+.check-pager button {
+  font-size: var(--text-small);
+  height: 26px;
+}
+#checkTabs {
+  margin: 10px 12px 0;
+  gap: 2px;
+}
+#checkTabs button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: var(--text-small);
+}
+.check-extra,
+.check-rows {
+  flex: 1;
+  align-items: stretch;
+  flex-direction: column;
+  min-height: 0;
+}
+.check-extra {
+  padding: 12px;
+  overflow: auto;
+}
+.check-extra select {
+  width: 100%;
+  appearance: auto;
+  font-size: var(--text-small);
+  min-height: 28px;
+}
+.check-rows {
+  min-height: 90px;
+}
+.check-items {
+  overflow: auto;
+  flex: 1;
+}
+.check-pager {
+  justify-content: space-between;
+}
+.check-items button {
+  display: grid;
+  width: 100%;
+  height: auto;
+  grid-template-columns: 1fr auto;
+  gap: 3px 5px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  padding: 8px;
+  font-size: var(--text-small);
+}
+.check-items button:hover {
+  background: var(--hover);
+}
+.check-items button[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--accent-border);
+}
+.check-items span {
+  color: var(--secondary);
+}
+.check-items small {
+  grid-column: 1/-1;
+}
+.check-foot small {
+  flex: 1;
+}
+#checkResults {
+  overflow: auto;
+}
+#checkGroups {
+  min-height: 65px;
+}
+@media (max-width: 740px), (max-height: 640px) {
+  #buildRemainder {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .check-extra {
+    padding: 8px;
+  }
+  #checkTabs {
+    margin: 5px 8px 0;
+  }
+}
+@media (max-width: 520px) {
+  .check-foot small:has(~ #checkRemaining:not([hidden])) {
+    display: none;
+  }
+  #buildRemainderInfo {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+#waterTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#waterTools button {
+  height: 27px;
+  flex: 1;
+  font-size: var(--text-small);
+}
+#waterTools button:first-child {
+  flex: 1.5;
+}
+#waterForm {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#waterForm strong,
+#waterForm small,
+.water-wide {
+  grid-column: 1/-1;
+}
+#waterForm label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--text-small);
+}
+#waterForm input,
+#waterForm select {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+}
+#waterStatus {
+  color: var(--accent);
+  user-select: text;
+}
+#waterStatus.error {
+  color: var(--danger);
+}
+#waterForm button {
+  padding-inline: 4px;
+  font-size: var(--text-small);
+}
+#waterList .check-items button {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

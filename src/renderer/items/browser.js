@@ -29,7 +29,7 @@ function caption(r) {
 }
 
 function note(r) {
-  if (facilityKind(r)) return '使用通用木制模型，按此型号计负荷。' + r.restriction;
+  if (facilityKind(r)) return '放置时可选桥坡款式，按此型号计负荷。' + r.restriction;
   if (r.restriction) return r.restriction;
   if (r.type === 35) return '仅预留建筑本体，入口、广场和周边留空需另计。';
   if (r.wikiMatch === false) return '两处尺寸不同，蓝图按配置宽深预留。请在游戏中复核。';
@@ -118,7 +118,7 @@ export function attachItemBrowser(editor, available) {
     $('dbLoad').textContent = '负荷 ' + (row.loadValue ?? '未收录');
     $('dbIcon').innerHTML = itemIcon(row);
     $('dbStatus').textContent = facilityKind(row)
-      ? '木制示意'
+      ? '桥坡示意'
       : row.restriction
         ? '仅查询'
         : '可规划';
@@ -154,7 +154,7 @@ export function attachItemBrowser(editor, available) {
       const name = make('span');
       name.append(make('b', r.name), make('small', caption(r)));
       const label = facilityKind(r)
-        ? '木制示意'
+        ? '桥坡示意'
         : r.restriction
           ? '仅查询'
           : r.wikiMatch === false
@@ -266,8 +266,12 @@ export function attachItemBrowser(editor, available) {
       seen.add(spec.id);
       const button = make('button', spec.name);
       button.title = '再次摆放' + spec.name + ' · ' + spec.w + ' × ' + spec.d;
+      const saved = items[i];
       button.onclick = () => {
-        if (available()) placement.choose(spec.id);
+        if (available()) {
+          if (isStructure(saved)) placement.copy(saved);
+          else placement.choose(spec.id);
+        }
       };
       shortcuts.append(button);
     }

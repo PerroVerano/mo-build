@@ -608,7 +608,7 @@ test('角点覆盖不对称时不报告山角增减，恢复完整覆盖后可�
   );
 });
 
-test('V2 原始 CSV 三个等高段按实际河宽跨河，保留水面与高度，固定地块入口不生成坡体', async () => {
+test('V2 原始 CSV 三个等高段按实际河宽跨河，保留水面与高度，中央广场入口接上真实坡顶', async () => {
   const { terrainSnapshot } = await import('../scripts/terrain.js');
   const { readFileSync } = await import('node:fs');
   const { importSnapshot } = await import('../src/core/terrain.js');
@@ -626,8 +626,10 @@ test('V2 原始 CSV 三个等高段按实际河宽跨河，保留水面与高度
       [450, 230, 1, 4, 1],
       [458, 230, 1, 4, 1],
       [449, 216, 1, 6, 1],
+      [425, 203, 1, 3, 0],
     ],
   );
+  assert.equal(plan.ground.includes(10), false);
   assert.equal(plan.ground.filter((k) => k === 3).length, 0);
   assert.equal(plan.h.some(Boolean), false);
   assert.equal(terrain.shapes[3 * idx(451, 230) + 1], 3);
@@ -645,7 +647,11 @@ test('V2 原始 CSV 三个等高段按实际河宽跨河，保留水面与高度
   assert.deepEqual(board.plan, plan);
   assert.equal(board.stack.steps[0].title, '导入桥位');
   const off = planWithout(island, board, new Set([board.stack.steps[0].id]), true);
-  assert.equal(off.structures.length, 0);
+  assert.deepEqual(off.structures, [plan.structures[3]]);
+  assert.deepEqual(
+    planWithout(island, board, new Set([board.stack.steps[1].id]), true).structures,
+    plan.structures.slice(0, 3),
+  );
 });
 
 test('桥头、桥宽和来源逐一复核，不可信只留标记，指定模型不能在重验时降级', async () => {
@@ -663,6 +669,17 @@ test('桥头、桥宽和来源逐一复核，不可信只留标记，指定模�
   island.sources[idx(405, 210)] = heightSource.uncovered;
   assert.equal(check('auto').accepted[0].symbol, 'mark');
   assert.match(check('wood').problems.get(p.key), /待定/);
+  // An uncovered deck can carry a placeholder at bank height. Only a
+  // measured dry tile is reason to advise the player to lower the bed.
+  for (const source of [heightSource.uncovered, heightSource.ambiguous]) {
+    cell(island, 405, 210, 0, 2, source);
+    const fallback = check('auto');
+    assert.equal(fallback.accepted[0].symbol, 'mark');
+    assert.match(fallback.choices.get(p.key).wood.problem, /待定/);
+    assert.match(check('wood').problems.get(p.key), /待定/);
+  }
+  cell(island, 405, 210, 0, 2);
+  assert.match(check('wood').problems.get(p.key), /桥下干地/);
   const { importedBoard } = await import('../src/core/import/layout.js');
   assert.throws(() => importedBoard(island, base, [{ ...p, symbol: 'wood' }]), /重新核对/);
   assert.equal(check('fake').accepted.length, 0);
@@ -672,7 +689,7 @@ test('桥头、桥宽和来源逐一复核，不可信只留标记，指定模�
   assert.equal(check('wood').plan.structures.length, 0);
 });
 
-test('四向坡道须有连续上升的寻路样本和完整的两低一高支撑，普通断崖不推算', async () => {
+test('四向坡道须有连续上升的寻路样本和低处 2.5 格、高处半格的完整支撑，普通断崖不推算', async () => {
   const { inclines } = await import('../src/core/cache/survey.js');
   const { island } = await layout();
   for (const [turn, [dx, dz]] of [
@@ -744,6 +761,9 @@ test('导入桥坡可指定物品库型号，保留通用外观和实际桥宽�
   assert.equal(bridge.id, id);
   assert.equal(bridge.w, 2);
   assert.equal(bridge.style, 'wood');
+  const stone = attempt('stone2|' + id);
+  assert.deepEqual(stone.plan.structures, [{ ...bridge, style: 'stone' }]);
+  assert.deepEqual(importedBoard(island, base, stone.accepted).plan, stone.plan);
   assert.equal(preview.choices.get(p.key).wood2.model.id, undefined);
   assert.equal(itemReport(id).items[0].facilityKind, 'bridge');
   assert.equal(itemReport(rampId).items[0].facilityKind, 'ramp');
@@ -797,7 +817,7 @@ test('解析模拟寻路网格与地块缓存后，北向坡道单独分层，�
     plan.structures.map((s) => [s.kind, s.x, s.z, s.turn]),
     [
       ['bridge', 437, 211, 1],
-      ['ramp', 405, 220.5, 0],
+      ['ramp', 405, 220, 0],
     ],
   );
   const project = createProject(next.terrain, '桥坡缓存', 'import', [], accepted);
@@ -808,4 +828,209 @@ test('解析模拟寻路网格与地块缓存后，北向坡道单独分层，�
   assert.deepEqual(off.h, plan.h);
   assert.deepEqual(off.ground, plan.ground);
   assert.deepEqual(inspectPlan(next.island, off, true), []);
+});
+
+test('导入可独立选择宽度和款式，重验同一落点，拒绝跨类、伪造与已失去支撑的设施', async () => {
+  const { importedBoard } = await import('../src/core/import/layout.js');
+  const { island, base, rows } = await layout();
+  for (const x of [405, 406, 407]) for (const z of [210, 211]) cell(island, x, z, 3);
+  const bridge = rows[2],
+    ramp = feature('ramp', 403, 212.5, { turn: 0, axis: 'z', span: 2 });
+  const preview = (p, s) => assessImport(island, base, [p], new Map([[p.key, s]]));
+  const one = preview(bridge, 'stone');
+  assert.equal(one.accepted.length, 1);
+  const wooden = preview(bridge, 'wood').plan.structures[0];
+  assert.deepEqual(one.plan.structures, [{ ...wooden, style: 'stone' }]);
+  assert.equal(preview(bridge, 'grass').accepted.length, 0);
+  assert.equal(preview(bridge, 'stone3').accepted.length, 0);
+  assert.equal(preview(bridge, 'mark|game:9:140013').accepted.length, 0);
+  assert.equal(preview(bridge, 'toString|game:9:140013').accepted.length, 0);
+  assert.equal(preview(bridge, 'stone2|game:9:140013|').accepted.length, 0);
+  const models = (p, code) => preview(p, code).plan.structures;
+  const [model] = models(ramp, 'wood');
+  assert.equal(model.kind, 'ramp');
+  assert.equal(preview(ramp, 'grass').accepted.length, 0);
+  assert.equal(preview(ramp, 'log2').accepted.length, 0);
+  assert.equal(preview(bridge, 'log2').accepted.length, 0);
+  for (const [style, w] of [
+    ['grass', 2],
+    ['fluorite', 2],
+    ['log', 1],
+    ['stone', 1],
+  ]) {
+    const result = preview(ramp, w === 2 ? style + '2' : style);
+    const source = w === 2 ? models(ramp, 'wood2')[0] : model;
+    assert.ok(source);
+    assert.deepEqual(result.plan.structures, [{ ...source, style }]);
+    assert.deepEqual(importedBoard(island, base, result.accepted).plan, result.plan);
+    assert.deepEqual(inspectPlan(island, result.plan, true), []);
+  }
+  cell(island, 406, 211, 0);
+  assert.equal(preview(bridge, 'stone2').accepted.length, 0);
+  assert.throws(() => importedBoard(island, base, one.accepted), /重新核对/);
+});
+
+test('等高干岸之间可跨干沟或水面导入并排双桥，换款和单独取消互不影响', async () => {
+  const { crossings } = await import('../src/core/cache/survey.js');
+  const { island } = await layout();
+  const nav = [];
+  for (const z of [211, 212])
+    for (let x = 404; x <= 407; x++)
+      nav[idx(x, z)] = { x, z, y: 1.2, marks: x === 404 || x === 407 ? 4 : 0 };
+  for (const z of [210, 213])
+    for (const x of [405, 406]) nav[idx(x, z)] = { x, z, y: 0.6, marks: 0 };
+  const survey = { bridges: crossings(nav), trims: [], plants: [], obstacles: [] };
+  const { entries } = importFeatures(island, survey);
+  assert.equal(entries.length, 2);
+  for (const [kind, h] of [
+    [0, 1],
+    [0, 0],
+    [3, 2],
+    [3, 0],
+  ]) {
+    for (let x = 405; x <= 407; x++) for (let z = 210; z <= 212; z++) cell(island, x, z, kind, h);
+    const initial = island.shapes.slice();
+    const choices = defaultChoices(entries);
+    const preview = () => assessImport(island, fresh(), entries, choices);
+    const { plan } = preview();
+    assert.equal(plan.structures.length, 2);
+    assert.deepEqual(plan.structures.map((s) => s.z).sort(), [211, 212]);
+    assert(plan.structures.every((s) => s.x === 404 && s.d === 4 && s.w === 1 && s.turn === 1));
+    assert.deepEqual(inspectPlan(island, plan, true), []);
+    choices.set(entries[0].key, 'stone');
+    choices.set(entries[1].key, 'log');
+    const result = preview();
+    assert.deepEqual(
+      result.plan.structures.map((s) => s.style),
+      ['stone', 'log'],
+    );
+    assert.equal(result.covered.size, 0);
+    choices.delete(entries[0].key);
+    assert.deepEqual(preview().plan.structures, result.plan.structures.slice(1));
+    assert.deepEqual(island.shapes, initial);
+  }
+});
+
+test('中段抬高的桥从岸高量总长，默认用两格宽示意，不猜物品型号，也不退成窄桥', async () => {
+  const { island, terrain, base } = await layout();
+  const p = feature('bridge', 405.5, 211, { axis: 'x', span: 4, raised: true });
+  for (let x = 404; x <= 408; x++) for (const z of [210, 211]) cell(island, x, z, 3);
+  const review = (symbol = 'auto') => assessImport(island, base, [p], new Map([[p.key, symbol]]));
+  const initial = review();
+  assert.equal(initial.accepted[0]?.symbol, 'teak2');
+  assert.deepEqual(initial.plan.structures, [
+    { kind: 'bridge', style: 'teak', w: 2, d: 6, turn: 1, x: 403, z: 210.5 },
+  ]);
+  assert.deepEqual(inspectPlan(island, initial.plan, true), []);
+  const project = createProject(terrain, '抬高的桥面', 'import', [], initial.accepted);
+  assert.deepEqual(
+    readProject(writeProject(project)).boards[0].plan.structures,
+    initial.plan.structures,
+  );
+  assert.equal(review('wood2').plan.structures[0].style, 'wood');
+  cell(island, 404, 210, 0);
+  cell(island, 404, 211, 0);
+  assert.equal(review().accepted[0].symbol, 'mark');
+  assert.equal(review('teak2').accepted.length, 0);
+  cell(island, 404, 210, 3);
+  cell(island, 404, 211, 3);
+  base.items.push({ id: 'custom', name: '护岸', w: 1, d: 0.5, x: 403, z: 210.5, turn: 0 });
+  assert.equal(review().accepted[0].symbol, 'mark');
+  assert.equal(review('wood').plan.structures[0].w, 1);
+});
+
+function parallelRiver(island, vertical = false) {
+  const { corner, uncovered, water, land } = heightSource;
+  const supports = { regions: [], levels: [] };
+  const positions = (n, row) => (vertical ? [404 + row, 209 + n] : [404 + n, 209 + row]);
+  const at = (n, row) => idx(...positions(n, row));
+  const set = (n, row, m, h = 2, src = corner) => cell(island, ...positions(n, row), m, h, src);
+  for (let r = -1; r <= 2; r++) {
+    for (let n = 0; n <= 6; n++) {
+      const bank = n === 0 || n === 6;
+      const gap = (r === 0 || r === 1) && n >= 4 && !bank;
+      set(
+        n,
+        r,
+        bank || gap ? 0 : 3,
+        gap ? r : 2,
+        bank ? land : gap ? uncovered : r === -1 ? water : corner,
+      );
+      const i = at(n, r);
+      supports.regions[i] = bank ? 1 : gap ? 0 : 2;
+      supports.levels[i] = bank ? 2 : gap ? 0 : 1;
+    }
+  }
+  const bridges = [0, 1].map((r) =>
+    feature('bridge', vertical ? 404 + r : 406.5, vertical ? 212.5 : 210 + r, {
+      axis: vertical ? 'z' : 'x',
+      span: 4,
+    }),
+  );
+  return { set, at, survey: { measured: true, bankKnown: true, supports, bridges } };
+}
+
+test('两座并排平桥下的四格缺测由两侧同层水面推算，保留来源、独立桥位和原角点', async () => {
+  const { resolveBridgeWater } = await import('../src/core/import/bridge-water.js');
+  for (const vertical of [false, true]) {
+    const { island, terrain } = await layout();
+    const { at, survey } = parallelRiver(island, vertical);
+    const before = island.shapes.slice(),
+      sources = island.sources.slice();
+    const expected = [at(4, 0), at(4, 1), at(5, 0), at(5, 1)];
+    resolveBridgeWater(island, survey);
+    assert.equal(island.sources.filter((v) => v === heightSource.bridgeWater).length, 4);
+    for (const i of expected) {
+      assert.equal(island.sources[i], heightSource.bridgeWater);
+      assert.equal(island.shapes[3 * i + 1], 3);
+      assert.equal(island.shapes[3 * i + 2], 2);
+      before.set([3, 3, 2], 3 * i);
+      sources[i] = heightSource.bridgeWater;
+    }
+    assert.deepEqual(island.shapes, before);
+    assert.deepEqual(island.sources, sources);
+    const { bridges } = survey;
+    const result = assessImport(island, fresh(), bridges, defaultChoices(bridges));
+    assert.equal(result.plan.structures.length, 2);
+    assert.deepEqual(inspectPlan(island, result.plan, true), []);
+    const project = readProject(
+      writeProject(createProject(terrain, '桥下水面', 'import', [], result.accepted)),
+    );
+    assert.deepEqual(project.boards[0].plan, result.plan);
+    assert.equal(project.terrain.sources[expected[0]], heightSource.bridgeWater);
+  }
+});
+
+test('岸高矛盾、缺少岸线、多层落水、干沟、路面或缺少双侧水面时不拿桥面补水', async () => {
+  const { resolveBridgeWater } = await import('../src/core/import/bridge-water.js');
+  const { island } = await layout();
+  const { land, uncovered, ambiguous } = heightSource;
+  for (const change of [
+    ({ survey }) => (survey.measured = false),
+    ({ survey }) => (survey.bankKnown = false),
+    ({ survey }) => (survey.supports = null),
+    ({ survey }) => (survey.bridges = []),
+    ({ survey }) => survey.bridges.forEach((p) => (p.raised = true)),
+    ({ survey, at }) => (survey.supports.levels[at(6, 1)] = 3),
+    ({ survey, at }) => (survey.supports.regions[at(6, 1)] = 2),
+    ({ set }) => set(0, 1, 0, 3),
+    ({ set }) => set(6, 1, 3),
+    ({ set }) => set(4, 2, 3, 1),
+    ({ set }) => set(4, -1, 0, 0, uncovered),
+    ({ set }) => set(4, 0, 0, 0, land),
+    ({ set }) => set(4, 0, 0, 0, ambiguous),
+    ({ set }) => set(4, 0, 4, 2, uncovered),
+    ({ set }) => {
+      for (let n = 1; n <= 3; n++) for (let r = 0; r <= 2; r++) set(n, r, 0, 0);
+    },
+  ]) {
+    const data = parallelRiver(island);
+    change(data);
+    const i = data.at(4, 0);
+    const before = Array.from(island.shapes.slice(3 * i, 3 * i + 3));
+    const source = island.sources[i];
+    resolveBridgeWater(island, data.survey);
+    assert.equal(island.sources[i], source, String(change));
+    assert.deepEqual(Array.from(island.shapes.slice(3 * i, 3 * i + 3)), before);
+  }
 });

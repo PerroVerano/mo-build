@@ -1,5 +1,12 @@
 import { usesFloor, gridNames, shiftedBounds, FLOOR_OFFSET } from '../core/grid.js';
-import { isStructure, structureName } from '../core/structures.js';
+import {
+  isStructure,
+  structureName,
+  styleName,
+  structureStyles,
+  measuredWidth,
+  plazaLanding,
+} from '../core/structures.js';
 import { gameItems } from '../core/items.js';
 import {
   catalogue,
@@ -169,35 +176,69 @@ export function attachConstruction(editor) {
       grid.append(b);
     }
   }
-  const woodTools = [
-    ['woodBridge', 'bridge'],
-    ['woodRamp', 'ramp'],
+  const structureTools = [
+    ['woodBridge', 'bridge', 'wood'],
+    ['stoneBridge', 'bridge', 'stone'],
+    ['woodRamp', 'ramp', 'wood'],
+    ['stoneSteps', 'ramp', 'stone'],
+    ['logBridge', 'bridge', 'log'],
+    ['teakBridge', 'bridge', 'teak'],
+    ['fluoriteSteps', 'ramp', 'fluorite'],
+    ['logRamp', 'ramp', 'log'],
+    ['grassRamp', 'ramp', 'grass'],
   ];
-  for (const [id, kind] of woodTools)
+  for (const [id, kind, style] of structureTools)
     $(id).onclick = () => {
-      if (available()) placement.chooseWood(kind);
+      if (available()) placement.chooseStructure(kind, style);
     };
   let modelSource, modelKind;
-  function renderModel(kind, id) {
-    const menu = $('structureModel');
+  function renderModel({ kind, id, style }) {
+    const menu = $('structureModel'),
+      styles = $('structureStyle');
     if (modelSource !== gameItems || modelKind !== kind) {
       modelSource = gameItems;
       modelKind = kind;
       menu.replaceChildren();
-      function choice(value, label) {
+      styles.replaceChildren();
+      function choice(target, value, label) {
         const option = document.createElement('option');
         option.value = value;
         option.textContent = label;
-        menu.append(option);
+        target.append(option);
       }
-      choice('', kind === 'bridge' ? '通用木桥' : '通用木坡道');
+      for (const [value, label] of Object.entries(structureStyles[kind]))
+        choice(styles, value, label);
+      choice(menu, '', '通用 · 未计负荷');
       const models = gameItems.filter((row) => row.facilityKind === kind);
-      for (const row of models) choice(row.id, row.name);
+      for (const row of models) choice(menu, row.id, row.name);
       $('structureModelRow').hidden = !models.length;
     }
     menu.value = id ?? '';
+    styles.value = style;
   }
   let libraryReady = false;
+  function renderStructureGuide(draft) {
+    const { kind, turn, id, d } = draft.item;
+    const bridge = kind === 'bridge';
+    const plaza = !bridge && !draft.problem && plazaLanding(draft.item, editor.island.lots);
+    const guide =
+      (draft.marker ? '确认后替换此段标记 · ' : '') +
+      (id ? styleName(draft.item) + '示意 · ' : '') +
+      (bridge
+        ? (turn % 2 ? '东西向' : '南北向') +
+          ' · 总长 4–7 格，当前净跨 ' +
+          (d - 1) +
+          ' 格。桥头各搭岸半格，可跨水面或干沟。' +
+          (draft.item.style === 'teak' ? '占地框水平，桥面中段抬高半格。' : '')
+        : '向' +
+          ['北', '东', '南', '西'][turn] +
+          '上坡 · ' +
+          (plaza
+            ? '已对齐广场和友邻中心外沿 · 低处 2.5 格，坡顶搭半格草皮'
+            : '低处 2.5 格，坡顶搭高一层干地半格'));
+    const label = $('structureGuide');
+    if (label.textContent !== guide) label.textContent = guide;
+  }
   function renderItems() {
     const draft = state.placement,
       library = state.mode === 'items';
@@ -211,23 +252,21 @@ export function attachConstruction(editor) {
     $('itemSelection').hidden = !draft;
     const crossing = isStructure(draft?.item);
     $('structureSize').hidden = !crossing;
-    for (const [id, kind] of woodTools) {
-      const on = draft?.item.kind === kind;
+    for (const [id, kind, style] of structureTools) {
+      const on = draft?.item.kind === kind && draft.item.style === style;
       $(id).classList.toggle('on', on);
       $(id).setAttribute('aria-pressed', String(on));
     }
     if (crossing) {
-      const { kind, w, d, turn, id } = draft.item;
-      renderModel(kind, id);
+      const { kind, w, d } = draft.item;
+      renderModel(draft.item);
       $('structureWidth').value = String(w);
+      const width = measuredWidth(draft.item.style);
+      $('structureWidth').disabled = !!width;
+      $('structureWidth').title = width ? styleName(draft.item) + '固定宽度 ' + width + ' 格' : '';
       $('structureLength').value = String(d);
       $('structureSpan').hidden = kind !== 'bridge';
-      $('structureGuide').textContent =
-        (draft.marker ? '确认后替换此段标记 · ' : '') +
-        (id ? '通用木制模型 · ' : '') +
-        (kind === 'bridge'
-          ? (turn % 2 ? '东西向' : '南北向') + ' · 净跨 ' + (d - 1) + ' 格，两端各搭岸半格'
-          : '向' + ['北', '东', '南', '西'][turn] + '上坡 · 坡脚两格，坡顶一格');
+      renderStructureGuide(draft);
     }
     $('itemMessage').classList.toggle('error', !!draft?.problem);
     $('itemMessage').textContent = draft?.problem || '';
@@ -404,7 +443,7 @@ export function attachConstruction(editor) {
           : '平地上可直接建到第 4 层。';
     }
     if (zone && action === 'draw' && selected === 10)
-      note = '右击标记可预览转为木桥或木坡道，也可直接从物品库放置。';
+      note = '右击标记可预览转为桥梁或坡道，再选款式。也可直接从物品库放置。';
     if (mountain && operation.eraser) {
       previewTip(
         $('original').checked ? '擦除手绘层高，恢复底图高度。' : '擦除手绘层高，恢复第 1 层平地。',
@@ -487,5 +526,5 @@ export function attachConstruction(editor) {
       if (!orbit && action === 'trim') $('hint3').textContent = trimHint;
     }
   }
-  return { render, chooseMode, chooseSurface, chooseAction, commands };
+  return { render, renderStructureGuide, chooseMode, chooseSurface, chooseAction, commands };
 }

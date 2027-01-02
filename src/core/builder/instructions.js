@@ -2,7 +2,7 @@ import { cornerDirection, isArc } from '../corners.js';
 import { W, palette } from '../island.js';
 import { definitions, dimensions, prints, surfaces } from '../construction.js';
 import { gameLevel, isPlant } from '../rules.js';
-import { structureName } from '../structures.js';
+import { structureName, styleName } from '../structures.js';
 import { runs, itemRect } from './geometry.js';
 
 const corners = ['', '左上', '右上', '右下', '左下'];
@@ -29,6 +29,12 @@ export function cellStep(kind, value, cells, rects = runs(cells)) {
 
 function instruction(kind, v) {
   switch (kind) {
+    case 'fill':
+      return [
+        '先填河',
+        '填平' + level(v) + '的水域',
+        '只填红框内的水格，暂时保持当前高度。还需升降或重新挖水的地方会在后面分步标出。',
+      ];
     case 'estimate':
       return [
         '核对现场',
@@ -141,14 +147,18 @@ export function structureStep(s) {
       ' · ' +
       (bridge ? (s.turn % 2 ? '东西向' : '南北向') : '向' + direction + '上坡'),
     detail:
+      (s.id ? styleName(s) + '示意，按所选型号试放。' : '') +
       '宽 ' +
       s.w +
       ' 格，长 ' +
       s.d +
       ' 格。' +
       (bridge
-        ? '先在两岸试放，核对桥头落点与跨度。桥下保留水面或低地。'
-        : '从低处向' + direction + '上升一层，坡脚占两格，坡顶嵌进崖壁一格。请在游戏中试放核对。'),
+        ? '先在两岸试放，桥头各搭等高干岸半格。桥下可留同层水面，也可跨更低的水面或干沟。' +
+          (s.style === 'teak' ? '占地框保持水平，桥面中段自行抬高半格，无需垫高地形。' : '')
+        : '从低处向' +
+          direction +
+          '上升一层。坡脚在低处占 2.5 格，坡顶搭上高地半格。请在游戏中试放核对。'),
     floor: true,
     items: [s],
     rects: [itemRect(s)],

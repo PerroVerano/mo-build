@@ -17,6 +17,7 @@ export const strategies = {
 const checks = ['wet', 'estimate', 'underlay'];
 const order = [
   ...checks,
+  'fill',
   'lower',
   'raise',
   'ridge',
@@ -188,7 +189,7 @@ export function sequence(guide, mode, brush) {
   const regions = mode === 'area' ? districts(guide) : [];
   const schedule = regions.length ? areaSchedule(guide, regions) : null;
   const steps = [];
-  const lips = groupBy(falls, (f) => f.lip[0]);
+  const lips = groupBy(guide.review ? [] : falls, (f) => f.lip[0]);
   const fallUnits = new Map(falls.map((fall, i) => [fall, i]));
   // Ordinals are assigned to source operations *before* any partition or
   // optimisation. Every strategy is a different partition of these units.
@@ -197,7 +198,9 @@ export function sequence(guide, mode, brush) {
   for (const kind of order) {
     const groups = tasks.get(kind);
     if (!groups) continue;
-    const keys = [...groups.keys()].sort((a, b) => (kind === 'lower' ? b - a : a - b));
+    const keys = [...groups.keys()].sort((a, b) =>
+      kind === 'lower' || kind === 'fill' ? b - a : a - b,
+    );
     for (const value of keys) {
       const cells = [...groups.get(value)].sort((a, b) => a - b);
       const ids = new Map(cells.map((i) => [i, ordinal++]));
@@ -227,7 +230,7 @@ export function sequence(guide, mode, brush) {
         continue;
       }
       const byArea = groupBy(cells, (i) =>
-        checks.includes(kind) ? -1 : schedule?.cell(i, kind, value),
+        checks.includes(kind) || kind === 'fill' ? -1 : schedule?.cell(i, kind, value),
       );
       for (const [area, list] of byArea) {
         for (const step of batches(kind, value, list, mode, brush)) {
@@ -241,8 +244,13 @@ export function sequence(guide, mode, brush) {
       }
     }
   }
-  for (const s of plan.structures) add(structureStep(s), schedule?.item(s), [ordinal++]);
-  const ordered = [...plan.items].sort((a, b) => b.z - a.z || a.x - b.x);
+  // A partly built waterfall can span several disjoint gaps. Its first
+  // lip may already be wet. Check both sides once all the gaps are closed.
+  if (guide.review)
+    for (const fall of falls) add(fallStep(fall), schedule?.pool(fall.lip), [fallUnits.get(fall)]);
+  const placement = guide.work ?? plan;
+  for (const s of placement.structures) add(structureStep(s), schedule?.item(s), [ordinal++]);
+  const ordered = [...placement.items].sort((a, b) => b.z - a.z || a.x - b.x);
   const ids = new Map(ordered.map((item) => [item, ordinal++]));
   for (const plant of [false, true]) {
     const list = ordered.filter((item) => isPlant(item) === plant);

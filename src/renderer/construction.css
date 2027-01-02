@@ -507,24 +507,36 @@ body:not(.in3d) #orbitMode,
   border-color: var(--stroke);
 }
 
-#woodTools button {
-  flex: 1;
-  display: inline-flex;
+#structureTools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+#structureTools button {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 32px;
+  gap: 3px;
+  padding: 0;
+  min-width: 0;
+  height: 50px;
+  font-size: 11px;
 }
-#woodTools svg {
-  width: 23px;
-  height: 20px;
+#structureTools button.on {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--tint);
+}
+#structureTools svg {
+  width: min(37px, 96%);
+  height: 24px;
   fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  filter: drop-shadow(0 2px 1px var(--material-shadow));
 }
-#structureModelRow:not([hidden]) {
+#structureSize > label:not([hidden]) {
   display: flex;
   align-items: center;
   margin-bottom: 6px;
@@ -541,6 +553,8 @@ body:not(.in3d) #orbitMode,
   flex: 1;
   min-width: 45px;
   height: 26px;
+  padding-block: 0;
+  line-height: normal;
 }
 #structureGuide {
   display: block;

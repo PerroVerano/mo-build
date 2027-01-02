@@ -14,6 +14,7 @@ import {
   ridgeCutAway,
 } from '../src/core/corners.js';
 import { createMesh } from '../src/renderer/preview/mesh.js';
+import { bedMaterial, riverDepth, waterThickness } from '../src/renderer/preview/water.js';
 import { blankPart, capturePart } from '../src/core/components.js';
 import { partThumbnail } from '../src/renderer/parts/visual.js';
 
@@ -160,6 +161,8 @@ function meshFor(cellList) {
 function areas(data) {
   let top = 0,
     wall = 0,
+    bed = 0,
+    bank = 0,
     low = 0;
   for (let j = 0; j < data.length; j += 24) {
     const [x, y, z] = data.subarray(j, j + 3);
@@ -170,14 +173,231 @@ function areas(data) {
       b = data[j + 17] - y,
       c = data[j + 18] - z;
     const area = Math.hypot(v * c - w * b, w * a - u * c, u * b - v * a) / 2;
-    if (data[j + 5]) {
+    if (data[j + 4] === bedMaterial) {
+      if (data[j + 5]) bank += area;
+      else bed += area;
+    } else if (data[j + 5]) {
       if (data[j + 6] === 1) wall += area;
     } else if (y === 1) {
       top += area;
     } else low += area;
   }
-  return { top, wall, low };
+  return { top, wall, low, bed, bank };
 }
+
+test('三维河岸 · 四向斜边只下沉水面一半，岸顶、侧壁和水面闭合', () => {
+  for (const cut of [0, 1, 2, 3, 4]) {
+    const cells = [];
+    for (let x = 379; x <= 381; x++) for (let z = 249; z <= 251; z++) cells.push([x, z, 1]);
+    const mesh = meshFor(cells);
+    Object.assign(mesh.get(380, 250), { kind: 9, cut });
+    const data = mesh.meshBlock(mesh.blockId(380, 250));
+    const { top, low, wall, bed, bank } = areas(data);
+    assert.equal(low, cut ? 0.5 : 1);
+    assert.equal(bed, low, '河床与水面轮廓一致');
+    assert.equal(top + low, 9);
+    const perimeter = cut ? 2 + Math.SQRT2 : 4;
+    const outside = 12 * (1 - mesh.ocean + 0.05);
+    assert.ok(Math.abs(wall - outside - perimeter * riverDepth) < 1e-5);
+    assert.ok(Math.abs(bank - perimeter * waterThickness) < 1e-5, '水下岸壁完整且不重叠');
+    for (let i = 0; i < data.length; i += 8) {
+      assert.equal(data[i + 6], 1, '层高视图和标记沿用原层');
+      if (data[i + 4] & 32) {
+        assert.equal(data[i + 5], 0, '平岸没有瀑布');
+        assert.equal(data[i + 1], Math.fround(1 - riverDepth));
+      }
+    }
+  }
+});
+
+test('三维河岸 · 跨块的原地形和手绘水面相接，瀑布从上游水面连到最低层的下游', () => {
+  const m = meshFor([
+    [392, 250, 0],
+    [393, 250, 0],
+  ]);
+  const west = m.get(392, 250);
+  Object.assign(west, { kind: 9, cut: 2 });
+  Object.assign(m.get(393, 250), { kind: 9 });
+  const seam = () => {
+    const result = [];
+    for (const x of [392, 393]) {
+      const id = m.blockId(x, 250);
+      const data = m.meshBlock(id);
+      for (let i = 0; i < data.length; i += 8) {
+        if (data[i + 4] === bedMaterial) {
+          assert.ok(i / 8 < m.waterStart[id]);
+          if (!data[i + 5])
+            assert.equal(data[i + 1], Math.fround(data[i + 6] - riverDepth - waterThickness));
+          continue;
+        }
+        if (data[i + 5] === 0) assert.equal(data[i + 1], Math.fround(data[i + 6] - riverDepth));
+        else if (data[i] === 393 - 420 && [2, 4].includes(data[i + 5]))
+          result.push([data[i + 1], data[i + 4]]);
+      }
+    }
+    return result;
+  };
+  assert.deepEqual(seam(), [], '补水后原先的斜岸隐藏');
+  Object.assign(m.get(393, 250), { kind: 3, baseKind: 3 });
+  west.cut = 0;
+  assert.deepEqual(seam(), []);
+  assert.ok(-riverDepth - waterThickness > m.ocean);
+  assert.equal(m.height(393, 250), 0);
+  west.h[0] = 2;
+  const falls = seam();
+  assert.equal(falls.length, 6);
+  assert.ok(falls.every(([, kind]) => kind & 32));
+  assert.deepEqual(
+    new Set(falls.map(([y]) => y)),
+    new Set([2 - riverDepth, -riverDepth].map(Math.fround)),
+  );
+});
+
+test('三维瀑布 · 透明水幕背面从上游水线连续封到下游河床或旱地', () => {
+  const mesh = meshFor([
+    [380, 250, 3],
+    [380, 249, 2],
+    [381, 250, 0],
+    [380, 251, 1],
+    [379, 250, 0],
+  ]);
+  mesh.get(381, 250).kind = 9;
+  Object.assign(mesh.get(379, 250), { kind: 3, baseKind: 3 });
+  const crest = mesh.get(380, 250);
+  for (const kind of [3, 9]) {
+    Object.assign(crest, { kind, baseKind: kind === 3 ? 3 : 0 });
+    const data = mesh.meshBlock(mesh.blockId(380, 250));
+    const walls = new Map();
+    for (let i = 0; i < data.length; i += 8) {
+      const side = data[i + 5];
+      if (!side || data[i + 4] !== bedMaterial || data[i + 6] !== 3) continue;
+      if (!walls.has(side)) walls.set(side, new Set());
+      walls.get(side).add(data[i + 1]);
+    }
+    const bed = -riverDepth - waterThickness;
+    for (const [j, low] of [2, bed, 1, bed].entries()) {
+      assert.deepEqual(walls.get(j + 1), new Set([3 - riverDepth, low].map(Math.fround)));
+    }
+  }
+});
+
+test('底图瀑布 · 平面图只标落水边，关闭底图或覆盖层高就移除', () => {
+  const plan = fresh(),
+    s = 80;
+  const ctx = createCanvas(s, s).getContext('2d');
+  const crest = idx(398, 233);
+  function draw(ref) {
+    ctx.clearRect(0, 0, s, s);
+    drawTerrain(ctx, plan, island, ref, 0, s, origin, origin, [398, 398, 233, 233]);
+    return [7, 40, 73].map((y) => ctx.getImageData(40, y, 1, 1).data[3] > 0);
+  }
+  assert.deepEqual(draw(true), [true, false, true]);
+  assert.deepEqual(draw(false), [false, false, false]);
+  plan.h[crest] = 3;
+  assert.deepEqual(draw(true), [false, false, false]);
+  assert.deepEqual(plan.ground, fresh().ground);
+});
+
+test('三维水块 · 四边分别露出侧面，修边留下干岸，补齐或填平后移除落水面', () => {
+  const sides = [
+    [380, 249],
+    [381, 250],
+    [380, 251],
+    [379, 250],
+  ];
+  const m = meshFor([[380, 250, 2], ...sides.map(([x, z]) => [x, z, 1])]);
+  const id = m.blockId(380, 250);
+  const center = m.get(380, 250);
+  center.kind = 9;
+  const visibleSides = () => {
+    const data = m.meshBlock(id);
+    const result = [];
+    for (let i = 0; i < data.length; i += 24) {
+      if (data[i + 6] !== 2 || !data[i + 5] || !(data[i + 4] & 32)) continue;
+      result.push(data[i + 5]);
+      assert.equal(data[i + 1], Math.fround(2 - riverDepth));
+      assert.equal(data[i + 17], data[i + 7], '水花落在实际接水高度');
+    }
+    return result;
+  };
+  assert.deepEqual(visibleSides(), [1, 1, 2, 2, 3, 3, 4, 4]);
+  center.cut = 1;
+  assert.deepEqual(visibleSides(), [1, 1, 2, 2], '西北角修成干岸，南面与东面仍然落水');
+  center.cut = 0;
+  for (const [x, z] of sides) {
+    Object.assign(m.get(x, z), { baseKind: 3, kind: 3, h: [2] });
+  }
+  assert.deepEqual(visibleSides(), []);
+  assert.deepEqual(m.waterfalls[id], []);
+  m.get(381, 250).h[0] = 0;
+  assert.deepEqual(visibleSides(), [2, 2]);
+  assert.deepEqual(
+    m.waterfalls[id].map(({ x, z }) => [x, z]),
+    [
+      [380, 250],
+      [381, 250],
+    ],
+  );
+  center.kind = 0;
+  assert.deepEqual(visibleSides(), []);
+  assert.deepEqual(m.waterfalls[id], []);
+});
+
+test('底图瀑布 · 六格双面落水，东河连续两级，中间一格既接水又落水', () => {
+  const key = (x, z) => x * 512 + z;
+  const cells = new Map();
+  const terrainMesh = createMesh(cells, key, () => true);
+  for (const [x, z] of [
+    [398, 233],
+    [452, 228],
+  ]) {
+    for (let a = x - 5; a <= x + 5; a++)
+      for (let b = z - 3; b <= z + 3; b++) {
+        const i = idx(a, b) * 3;
+        const kind = island.shapes[i + 1] === 3 ? 3 : 0;
+        cells.set(key(a, b), { x: a, z: b, h: [island.shapes[i + 2]], kind, baseKind: kind });
+      }
+  }
+  const falls = (x, z) => {
+    const data = terrainMesh.meshBlock(terrainMesh.blockId(x, z));
+    const faces = [];
+    for (let i = 0; i < data.length; i += 24) {
+      const side = data[i + 5];
+      if (!side || !(data[i + 4] & 32)) continue;
+      const firstX = data[i] + 420,
+        firstZ = data[i + 2] + 220;
+      if (
+        firstX - Number(side === 2 || side === 3) !== x ||
+        firstZ - Number(side === 3 || side === 4) !== z
+      )
+        continue;
+      faces.push([side, data[i + 1], data[i + 17]]);
+    }
+    return faces;
+  };
+  const water = (h) => Math.fround(h - riverDepth);
+  for (let x = 395; x <= 400; x++) {
+    const faces = falls(x, 233);
+    assert.deepEqual(faces, [
+      [1, water(3), 2],
+      [1, water(3), 2],
+      [3, water(3), water(2)],
+      [3, water(3), water(2)],
+    ]);
+  }
+  for (const x of [394, 401]) assert.deepEqual(falls(x, 233), []);
+  for (const [z, h] of [
+    [229, 5],
+    [228, 3],
+  ]) {
+    const faces = falls(452, z);
+    assert.deepEqual(faces, [
+      [1, water(h), water(h - 2)],
+      [1, water(h), water(h - 2)],
+    ]);
+  }
+  assert.deepEqual(falls(452, 227), []);
+});
 
 test('三维山体 · 四向圆弧的实心顶、下层补面和弯曲崖壁闭合，斜边只切去八分之一格', () => {
   for (const n of directions.keys()) {

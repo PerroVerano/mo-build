@@ -656,7 +656,7 @@ test('相邻区块的直接采样优先于寻路与补面，未覆盖位置保�
   sources.forEach((source, i) => {
     if (shapes[3 * i] === 3) counts[source]++;
   });
-  assert.deepEqual(counts, [0, 11283, 0, 0, 4392, 92, 0, 0, 0, 272, 415, 145, 26, 0]);
+  assert.deepEqual(counts, [0, 11283, 0, 0, 4392, 92, 0, 0, 0, 272, 415, 145, 26, 0, 0]);
 });
 
 test('V2 全部临海格禁止新增山体与河流，整条环岛花径保留四角支撑', () => {

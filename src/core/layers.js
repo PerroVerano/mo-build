@@ -1,4 +1,5 @@
 import { fresh } from './island.js';
+import { mapCredit } from './credits.js';
 import {
   changes,
   eachChange,
@@ -284,6 +285,7 @@ export function decodeStack(raw, readObject) {
       layer: s.layer,
       kind: s.kind,
       title: s.title,
+      ...(s.kind === 'terrainImport' ? { origin: mapCredit(s.origin) } : {}),
       bounds: s.bounds,
       delta,
     };

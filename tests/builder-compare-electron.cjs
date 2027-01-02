@@ -7,7 +7,7 @@ const welcome = require('./welcome-electron.cjs');
 
 // All the data comes from the synthetic island installed by electron.cjs.
 // Load the design in the builder only. The actual editor must stay untouched.
-module.exports = async function checkConstruction(win, openStandalone, projectImage) {
+module.exports = async function checkConstruction(win, openStandalone, projectImage, exports) {
   const { residentialGameFiles } = await import('./fixtures/game.js');
   const { cacheTable } = await import('../src/core/cache/read.js');
   const { importTerrain } = await import('../src/core/terrain.js');
@@ -101,6 +101,58 @@ module.exports = async function checkConstruction(win, openStandalone, projectIm
     assert.match(await text('checkGroups'), /过高/);
     assert.match(await text('checkGroups'), /过低/);
     assert.match(await text('checkGroups'), /缺水/);
+    assert.equal(await hidden('checkRemaining'), false);
+    await click('checkProgressTab');
+    assert.match(await text('checkOperations'), /已勾未达/);
+    assert.match(await text('checkOperations'), /未勾已达/);
+    await action("el('checkOperationList').querySelector('button')?.click()");
+    assert.match(await text('checkPoint'), /X \d+.*Z \d+/);
+    await click('checkRemaining');
+    assert.equal(await run("return el('checkDialog').open"), false);
+    assert.equal(await hidden('buildRemainder'), false);
+    assert.match(await text('buildBaseline'), /核对实景/);
+    assert.match(await text('buildRemainderInfo'), /待核 1 格/);
+    await action("el('buildStrategies').querySelector('[data-mode=efficient]').click()");
+    await action("el('buildBrush').value='1';el('buildBrush').onchange()");
+    await click('buildDone');
+    await action("el('buildModes').children[0].click()");
+    await action("el('buildModes').children[1].click()");
+    if (desktop) await projectImage('剩余施工', 'MOBUILD_REMAINING_IMAGES');
+    else {
+      const png = await run(`return (async()=>{
+        const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+        let blob,name;
+        try{
+          URL.createObjectURL=b=>{blob=b;return create.call(URL,b)};
+          HTMLAnchorElement.prototype.click=function(){name=this.download;URL.revokeObjectURL(this.href)};
+          await el('buildExport').onclick();
+          const bitmap=await createImageBitmap(blob);
+          const result=[name,blob.type,bitmap.width,bitmap.height];
+          bitmap.close();
+          return result;
+        }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click}
+      })()`);
+      assert.match(png[0], /剩余施工.*\.png$/);
+      assert.equal(png[1], 'image/png');
+      assert.ok(png[2] >= 1080 && png[3] > 100);
+    }
+    await click('buildDone');
+    const rest = await text('buildProgress');
+    assert.match(rest, /^1 \/ /);
+    await click('buildReturn');
+    assert.equal(await text('buildNumber'), step);
+    assert.equal(await text('buildProgress'), progress);
+    assert.equal(await saved(), marks, '从实景重新排笔和勾选不应覆盖原计划');
+    await click('buildCheck');
+    await selectFiles('checkFiles', { '同一实景.csv': csv });
+    await click('checkAccept');
+    await click('checkRemaining');
+    assert.equal(await text('buildProgress'), rest, '同一实景保留本次施工勾选');
+    await click('buildReturn');
+    await click('buildCheck');
+    await selectFiles('checkFiles', files);
+    await click('checkAccept');
+    await click('checkDiffTab');
     await action("el('checkGroups').querySelector('button').click()");
     assert.match(await text('checkPoint'), /406.*226/);
     assert.match(await text('checkPoint'), /第 3 层.*第 2 层/);
@@ -132,6 +184,11 @@ module.exports = async function checkConstruction(win, openStandalone, projectIm
     assert.equal(await run("return el('checkActual').getAttribute('aria-pressed')"), 'true');
     assert.match(await text('checkScope'), /404.*405.*226/);
     assert.match(await text('checkPoint'), /2 格地形全部吻合/);
+    await click('checkRemaining');
+    assert.equal(await text('buildProgress'), '0 / 0');
+    await click('buildDone');
+    assert.equal(await text('buildProgress'), progress);
+    await click('buildCheck');
     await click('checkClear');
     assert.deepEqual(await totals(), [2, 4, 1]);
     await click('checkSelect');
@@ -159,6 +216,7 @@ module.exports = async function checkConstruction(win, openStandalone, projectIm
     assert.match(await text('checkNotice'), /早于上次/);
     await click('checkAccept');
     assert.deepEqual(await totals(), [0, 0, 7]);
+    assert.equal(await run("return el('checkRemaining').disabled"), true);
     await selectFiles('checkFiles', files);
     await click('checkAccept');
     assert.deepEqual(await totals(), [2, 4, 1]);
@@ -216,6 +274,74 @@ module.exports = async function checkConstruction(win, openStandalone, projectIm
     })()`);
     assert.deepEqual(await totals(), [2, 4, 1]);
     assert.equal(await text('checkNotice'), message, '关闭后迟到的读取不能影响重新打开的核对');
+    await click('checkWaterTab');
+    assert.match(await text('waterSummary'), /水体/);
+    await action("el('waterLayer').value='changes';el('waterLayer').onchange()");
+    assert.match(await text('waterSummary'), /水体变化 · [1-9]/);
+    await action("el('waterList').querySelector('button').click()");
+    assert.match(await text('checkPoint'), /面积.*岸线.*候选岸/);
+    await action("el('waterLayer').value='Fishing';el('waterLayer').onchange()");
+    assert.match(await text('waterSummary'), /缺少|待核/);
+    await click('checkGoal');
+    assert.match(await text('waterBasis'), /仅供对照/);
+    assert.equal(await run("return el('waterAdd').disabled"), true);
+    await click('checkActual');
+    await click('waterAdd');
+    target.setContentSize(...(desktop ? [800, 560] : [390, 660]));
+    await frame();
+    await fits();
+    assert.ok(await run("return el('waterForm').scrollWidth<=el('waterForm').clientWidth+1"));
+    target.setContentSize(...size);
+    await frame();
+    await action(`el('waterTrial').value='一号池';el('waterVersion').value='模拟版';
+      el('waterMinutes').value='12';el('waterX').value='405';el('waterZ').value='224';
+      el('waterResult').value='未观察到';el('waterSubmit').click()`);
+    assert.match(await text('waterList'), /一号池.*未观察到/);
+    assert.equal(await run("return el('waterExport').disabled"), false);
+    if (desktop) {
+      await action("return el('waterExport').onclick()");
+      const name = '莫建-水体实测.json';
+      assert.ok(exports.has(name), await text('waterStatus'));
+      const row = JSON.parse(readFileSync(exports.get(name), 'utf8')).records[0];
+      assert.equal(row.version, '模拟版');
+      assert.equal(row.result, '未观察到');
+      exports.delete(name);
+    } else {
+      const saved = await run(`return (async()=>{
+        const old=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+        let result;
+        try {
+          URL.createObjectURL=b=>{result=b;return old.call(URL,b)};
+          HTMLAnchorElement.prototype.click=function(){URL.revokeObjectURL(this.href)};
+          await el('waterExport').onclick();
+          return result.text();
+        }finally{URL.createObjectURL=old;HTMLAnchorElement.prototype.click=click}
+      })()`);
+      assert.equal(JSON.parse(saved).records[0].version, '模拟版');
+      await selectFiles('waterFile', { '记录.json': saved });
+      assert.match(await text('waterSummary'), /1 条/);
+    }
+    const layer = (key) =>
+      action("el('waterLayer').value='" + key + "';el('waterLayer').onchange()");
+    await layer('sightings');
+    assert.match(await text('waterSummary'), /0 处/);
+    await click('waterAdd');
+    await action(
+      "el('waterPhase').value='改造后';el('waterResult').value='观察到鱼';el('waterSubmit').click()",
+    );
+    await layer('sightings');
+    assert.match(await text('waterSummary'), /1 处/);
+    assert.doesNotMatch(await text('waterList'), /未观察到/);
+    await layer('trials');
+    assert.match(await text('waterSummary'), /已配对 1 组/);
+    assert.match(await text('waterList'), /改造前.*未见 1 次.*改造后.*见鱼 1 次/);
+    await action("el('waterList').querySelector('button').click()");
+    assert.match(await text('checkPoint'), /一号池/);
+    await layer('records');
+    await selectFiles('checkFiles', files);
+    await click('checkAccept');
+    assert.match(await text('waterList'), /旧记录|仅供对照/);
+    await fits();
     await click('checkClose');
     await action("el('buildTarget').selectedIndex=1;return el('buildTarget').onchange()");
     assert.equal(await run("return el('buildCheck').disabled"), true);
@@ -255,6 +381,26 @@ module.exports = async function checkConstruction(win, openStandalone, projectIm
       assert.match(await text('checkPoint'), /X \d+.*Z \d+/);
       await click('checkPrevPage');
       assert.match(await text('checkPage'), /^1 \/ /);
+      await click('checkWaterTab');
+      await action("el('waterList').querySelector('button').click()");
+      assert.match(await text('checkPoint'), /岸线/);
+      await projectImage('水体生态', 'MOBUILD_REMAINING_IMAGES');
+      await action(`el('waterLayer').value='changes';el('waterLayer').onchange();
+          const buttons=[...el('waterList').querySelectorAll('.check-items button')];
+          const group=buttons.find(el=>el.textContent.includes('分开') && el.textContent.includes('面积 200'))??buttons[0];
+          group.scrollIntoView({block:'center'});group.click()`);
+      assert.match(await text('checkPoint'), /面积.*岸线/);
+      await projectImage('水体变化', 'MOBUILD_REMAINING_IMAGES');
+      for (const [layer, n] of [
+        ['Fishing', 192],
+        ['Cliff', 371],
+        ['RiverBank', 2086],
+        ['SeaCatchingArea', 4616],
+      ]) {
+        await action("el('waterLayer').value='" + layer + "';el('waterLayer').onchange()");
+        assert.match(await text('waterSummary'), new RegExp(String(n)));
+      }
+      assert.doesNotMatch(await text('waterList'), /一号池/);
       await click('checkClose');
       await action(`const field=el('buildTarget');
         field.selectedIndex=Array.from(field.options).findIndex(o=>o.text.startsWith('蔷薇水庭 ('));

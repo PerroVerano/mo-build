@@ -56,6 +56,9 @@ app
           if (defaultPath === '莫建-主题.json') {
             assert.equal(title, '保存外观主题');
             assert.deepEqual(filters, [{ name: '外观主题', extensions: ['json'] }]);
+          } else if (defaultPath === '莫建-水体实测.json') {
+            assert.equal(title, '导出水体实测');
+            assert.deepEqual(filters, [{ name: '水体实测', extensions: ['json'] }]);
           } else if (defaultPath.startsWith('莫建-PetitMaker-禾夏-')) {
             assert.equal(title, '导出谷地工坊地形');
             assert.deepEqual(filters, [{ name: '谷地工坊地形', extensions: ['json'] }]);
@@ -113,7 +116,7 @@ app
         shot.resize({ width: 1360 }).toPNG(),
       );
     }
-    await require('./builder-compare-electron.cjs')(win, openStandalone, projectImage);
+    await require('./builder-compare-electron.cjs')(win, openStandalone, projectImage, files);
     await require('./petitmaker-electron.cjs')(win, openStandalone, projectImage, files);
     const info = await run(`({
     isolation:typeof require==='undefined' && typeof process==='undefined',
@@ -468,6 +471,11 @@ app
     await run("document.getElementById('area3').click();document.getElementById('flat3').click()");
     await choose('layers', 3);
     assert.deepEqual(await quadrants('scene'), nw);
+    assert.equal(
+      await run("document.getElementById('scene').getContext('webgl2').getError()"),
+      0,
+      '透明水面和河床合成不能触发 WebGL 错误',
+    );
     await undo();
     await click(center[0] + 6, center[1] + 6);
     assert.ok(

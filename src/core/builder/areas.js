@@ -63,7 +63,7 @@ const four = [0, 1, W, W + 1];
 // floors, pools and objects) is a topological order. Propagate the latest
 // prerequisite area along each edge of that DAG before grouping cells.
 // A final stable sort by area keeps every parent before its dependants.
-export function areaSchedule({ ref, island, plan }, areas) {
+export function areaSchedule({ ref, island, plan, initial, review }, areas) {
   const home = new Uint8Array(N);
   for (const [order, area] of areas.entries()) {
     for (let row = 0; row < area.d; row++) {
@@ -86,7 +86,7 @@ export function areaSchedule({ ref, island, plan }, areas) {
     water = new Uint8Array(N);
   const lower = [],
     raise = [];
-  const original = (i) => (ref ? island.shapes[i * 3 + 2] : 0);
+  const original = (i) => (review ? initial.h[i] % 8 : ref ? island.shapes[i * 3 + 2] : 0);
   function earth(i, kind, value) {
     const levels = kind === 'raise' ? raise : lower;
     let area = Math.max(earthArea[i], heights[i]);

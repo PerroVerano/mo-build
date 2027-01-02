@@ -22,6 +22,12 @@ import { facilityKind } from '../core/item-data.js';
 import {
   isStructure,
   structureName,
+  structureStyles,
+  bridgeLength,
+  measuredWidth,
+  plazaLanding,
+  styleName,
+  suggestedStyle,
   structureCenter,
   structureAnchor,
 } from '../core/structures.js';
@@ -99,7 +105,7 @@ export function attachPlacement(editor) {
     const spec = definitions.get(id);
     if (!spec) return;
     const kind = facilityKind(spec);
-    if (kind) return chooseWood(kind, turn, spec);
+    if (kind) return chooseStructure(kind, suggestedStyle(spec), turn, spec);
     if (spec.restriction) return flash(spec.restriction);
     const item = { id, w: spec.w, d: spec.d, turn };
     if (id === 'custom') {
@@ -131,13 +137,12 @@ export function attachPlacement(editor) {
     draft.problem = reason(item, -1);
     showSelection();
   }
-  function chooseWood(kind, turn = 0, spec) {
+  function chooseStructure(kind, style, turn = 0, spec) {
+    if (!spec && state.placement?.item.kind === kind) return resizeStructure({ style });
     const bridge = kind === 'bridge';
-    const w = spec && Math.min(spec.w, spec.d) <= 1 ? 1 : 2;
-    const d = bridge
-      ? Math.max(2, Math.min(32, Math.round(spec ? Math.max(spec.w, spec.d) : 4)))
-      : 3;
-    start({ kind, style: 'wood', w, d, turn, ...(spec && { id: spec.id }) });
+    const w = measuredWidth(style) ?? (spec && Math.min(spec.w, spec.d) <= 1 ? 1 : 2);
+    const d = bridge ? bridgeLength(spec && style !== 'log' ? Math.max(spec.w, spec.d) : 4) : 3;
+    start({ kind, style, w, d, turn, ...(spec && { id: spec.id }) });
   }
   function start(source) {
     const { id, name, w, d, turn, top } = source;
@@ -176,7 +181,9 @@ export function attachPlacement(editor) {
       state.board,
       item,
       $('original').checked,
-      map.writable,
+      plazaLanding(item, editor.island.lots)
+        ? (x, z) => map.inside(x, z, $('limit').checked ? state.range : 3)
+        : map.writable,
       ignore,
     );
     if (problem) return problem;
@@ -357,6 +364,7 @@ export function attachPlacement(editor) {
     draft.problem = host
       ? pickupProblem(host) || reason(host, table)
       : reason(draft.item, draft.index);
+    if (draft.item.kind === 'ramp') editor.construction.renderStructureGuide(draft);
     $('itemMessage').textContent = draft.problem || draft.tableHint || '';
     $('itemMessage').classList.toggle('error', !!draft.problem);
     paint();
@@ -438,6 +446,7 @@ export function attachPlacement(editor) {
       const old = list[index];
       if (
         old.id === item.id &&
+        old.style === item.style &&
         old.w === item.w &&
         old.d === item.d &&
         old.x === item.x &&
@@ -454,25 +463,32 @@ export function attachPlacement(editor) {
     const [w, d] = dimensions(at);
     state.history.recent = shiftedBounds([at.x, at.x + w - 1, at.z, at.z + d - 1], FLOOR_OFFSET);
     reset();
-    const label = crossing ? structureName(item) : item.name || definitions.get(item.id).name;
     const old = listFor(item, before)[index];
+    const restyled = crossing && !remove && old && old.style !== item.style;
+    const label = restyled
+      ? styleName(item)
+      : crossing
+        ? structureName(item)
+        : item.name || definitions.get(item.id).name;
     const operation = draft.marker
       ? '转换为'
       : remove
         ? '收回'
         : !old
           ? '放置'
-          : old.id !== item.id
-            ? '替换为'
-            : crossing && (old.w !== item.w || old.d !== item.d)
-              ? '调整'
-              : crossing && old.turn !== item.turn
-                ? '旋转'
-                : old.x === item.x && old.z === item.z
-                  ? old.turn === item.turn
-                    ? '布置台面 · '
-                    : '旋转'
-                  : '移动';
+          : restyled
+            ? '款式改为'
+            : old.id !== item.id
+              ? '替换为'
+              : crossing && (old.w !== item.w || old.d !== item.d)
+                ? '调整'
+                : crossing && old.turn !== item.turn
+                  ? '旋转'
+                  : old.x === item.x && old.z === item.z
+                    ? old.turn === item.turn
+                      ? '布置台面 · '
+                      : '旋转'
+                    : '移动';
     if (!commit(before, crossing ? 'structure' : 'item', operation + label)) return;
     editor.tools();
     if (state.in3D) state.preview.sync(false);
@@ -500,9 +516,11 @@ export function attachPlacement(editor) {
     const draft = state.placement;
     if (!draft || !isStructure(draft.item)) return;
     const { item } = draft;
+    if ('style' in patch && !Object.hasOwn(structureStyles[item.kind], patch.style)) return;
     // Always snap from the original pointer, including pinned context-menu
     // adjustments. A rounded half-tile on one turn must not affect the next.
     Object.assign(item, patch);
+    item.w = measuredWidth(item.style) ?? item.w;
     if (!item.id) delete item.id;
     if (draft.point) {
       snap(draft, draft.point);
@@ -543,13 +561,14 @@ export function attachPlacement(editor) {
     return true;
   }
   $('structureModel').onchange = () => resizeStructure({ id: $('structureModel').value });
+  $('structureStyle').onchange = () => resizeStructure({ style: $('structureStyle').value });
   $('structureWidth').onchange = () =>
     resizeStructure({ w: +$('structureWidth').value === 1 ? 1 : 2 });
   $('structureLength').onchange = () => {
     const item = state.placement?.item;
     if (item?.kind !== 'bridge') return;
     const value = $('structureLength').valueAsNumber;
-    const d = Number.isFinite(value) ? Math.max(2, Math.min(32, Math.round(value))) : item.d;
+    const d = Number.isFinite(value) ? bridgeLength(value) : item.d;
     resizeStructure({ d });
   };
   $('editTable').onclick = editDraft;
@@ -563,7 +582,7 @@ export function attachPlacement(editor) {
     reset,
     cancel,
     choose,
-    chooseWood,
+    chooseStructure,
     structureAt,
     convert,
     copy: start,

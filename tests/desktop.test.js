@@ -175,3 +175,15 @@ test('谷地工坊地形只新建 JSON，取消和重名时原文件不变', asy
     assert.equal(readFileSync(filePath, 'utf8'), '原存档');
   });
 });
+
+test('导出水体实测仅经原有 JSON 对话框，取消不落盘', async () => {
+  const name = '莫建-水体实测.json';
+  const dialog = {
+    async showSaveDialog(parent, options) {
+      assert.equal(options.title, '导出水体实测');
+      assert.deepEqual(options.filters, [{ name: '水体实测', extensions: ['json'] }]);
+      return { canceled: true };
+    },
+  };
+  assert.equal(await saveFile(dialog, null, name, new TextEncoder().encode('{}').buffer), false);
+});

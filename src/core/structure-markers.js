@@ -3,7 +3,7 @@ import { floorFits } from './grid.js';
 import { idx } from './island.js';
 import { lockAt } from './layers.js';
 import { structureProblem } from './rules.js';
-import { structureAnchor } from './structures.js';
+import { structureAnchor, bridgeLength, bridgeLengths } from './structures.js';
 
 export function hasMarker(plan, x, z) {
   return x >= 321 && x < 514 && z > 132 && z <= 310 && floorKind(plan, idx(x, z)) === 10;
@@ -59,7 +59,7 @@ export function markerModel(island, plan, ref, p, kind) {
     const mid = { x: (cells[0].x + cells.at(-1).x) / 2, z: (cells[0].z + cells.at(-1).z) / 2 };
     const bridge = kind === 'bridge';
     const sizes = bridge
-      ? new Set([Math.min(32, cells.length + 2), Math.max(2, Math.min(32, cells.length))])
+      ? new Set([bridgeLength(cells.length + 2), bridgeLength(cells.length)])
       : [3];
     const test = (turn, d, center) => {
       const item = { kind, style: 'wood', turn, d, w: 1 };
@@ -73,11 +73,11 @@ export function markerModel(island, plan, ref, p, kind) {
         const item = test(turn, d, mid);
         if (item) return item;
       }
-      // Keep the anchor on half cells for ramps and whole cells for bridges.
-      const lengths = bridge ? Array.from({ length: 31 }, (_, i) => i + 2) : [3];
+      // Try each whole-cell position along the length containing this mark.
+      const lengths = bridge ? bridgeLengths : [3];
       for (const d of lengths)
-        for (let k = 0; k < d + (bridge ? 0 : 1); k++) {
-          const offset = k - (bridge ? d - 1 : d) / 2;
+        for (let k = 0; k < d; k++) {
+          const offset = k - (d - 1) / 2;
           const item = test(turn, d, {
             x: p.x + (axis ? offset : 0),
             z: p.z + (axis ? 0 : offset),

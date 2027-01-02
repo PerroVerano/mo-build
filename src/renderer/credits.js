@@ -8,6 +8,13 @@ export function creditTitle(name, { author, sourceUrl }) {
     .join('\n');
 }
 
+export function boardTitle(board, project) {
+  const lines = [project ? creditTitle(board.name, project) : board.name];
+  for (const { origin } of board.stack.steps)
+    if (origin) lines.push(creditTitle('谷地工坊 · ' + origin.name, origin), origin.description);
+  return [...new Set(lines.filter(Boolean))].join('\n');
+}
+
 // Keep a separate random receipt for each new design. No user name or
 // persistent device identifier is shared between unrelated projects.
 export function localCreations(view) {

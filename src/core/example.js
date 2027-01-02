@@ -57,7 +57,7 @@ export function exampleProject(shapes) {
   // Town starts one storey above the flat example. Lower the whole
   // garden together so both of its outer slopes meet the island.
   const terrace = transformPart(
-    capturePart(base, { x: 452, z: 281, w: 33, d: 51 }, '山顶花园'),
+    capturePart(base, { x: 451, z: 281, w: 34, d: 52 }, '山顶花园'),
     0,
     -1,
   );
@@ -89,7 +89,7 @@ export function exampleProject(shapes) {
 
   function layout(east) {
     const water = [garden, east ? { x: 439, z: 282 } : { x: 360, z: 282 }];
-    const hill = [terrace, east ? { x: 365, z: 282 } : { x: 445, z: 282 }];
+    const hill = [terrace, east ? { x: 364, z: 282 } : { x: 444, z: 282 }];
     const fountain = [park, { x: 416, z: 266 }];
     let plan = structuredClone(base);
     prepareGround(island, plan, [water, hill, fountain]);

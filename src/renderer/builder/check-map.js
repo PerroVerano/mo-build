@@ -26,6 +26,7 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
     drag,
     selection,
     report,
+    layer,
     highlighted,
     islandBox,
     previewing = false,
@@ -40,7 +41,8 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.font = 'bold ' + Math.min(16, s * 0.53) + 'px system-ui';
-    for (const cell of report?.cells ?? []) {
+    if (layer) layer.draw(c, X, Y, s);
+    for (const cell of layer ? [] : (report?.cells ?? [])) {
       const x = X(cell.x),
         y = Y(cell.z);
       if (x < -s || y < -s || x > width || y > height) continue;
@@ -90,8 +92,8 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
     const c = canvas.getContext('2d');
     c.scale(ratio, ratio);
     chart(c, w, h, view, {
-      guide: actual ? live : goal,
-      page: actual ? blank : goal.plan,
+      guide: layer?.island ? { ...goal, island: layer.island, ref: true } : actual ? live : goal,
+      page: layer?.island || actual ? blank : goal.plan,
       focus,
       overlay,
     });
@@ -102,11 +104,13 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
   function fit(rect) {
     if (!goal) return;
     cursorHint();
-    view = camera(rect ?? selection ?? goal.box, ...size());
+    view = camera(rect ?? selection ?? layer?.box ?? goal.box, ...size());
     queue();
   }
   function limit() {
-    const { x, z, w, d } = islandBox;
+    const { x, z, w, d } = layer?.island
+      ? { x: west, z: north, w: east - west + 1, d: north - south + 1 }
+      : islandBox;
     view.cx = clamp(view.cx, x - 2, x + w + 2);
     view.cz = clamp(view.cz, z - d - 2, z + 2);
     queue();
@@ -147,8 +151,9 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
     }
     queue();
   }
-  $('checkGoal').onclick = () => changeBase(false);
-  $('checkActual').onclick = () => changeBase(true);
+  const base = (value) => (layer?.switchBase ? layer.switchBase(value) : changeBase(value));
+  $('checkGoal').onclick = () => base(false);
+  $('checkActual').onclick = () => base(true);
   $('checkSelect').onclick = () => choose(!choosing);
   $('checkClear').onclick = () => {
     choose(false);
@@ -194,8 +199,10 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
     }
     const { x, z } = point(e);
     if (x < west || x > east || z < south || z > north) return cursorHint();
-    const item = report?.byIndex.get(idx(x, z));
-    $('checkCursor').textContent = 'X ' + x + '　Z ' + z + (item ? ' · ' + hover(item) : '');
+    const i = idx(x, z),
+      item = report?.byIndex.get(i);
+    const hint = layer ? layer.hover(i) : item && hover(item);
+    $('checkCursor').textContent = 'X ' + x + '　Z ' + z + (hint ? ' · ' + hint : '');
   };
   canvas.onpointerleave = () => {
     if (!drag) cursorHint();
@@ -210,8 +217,10 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
     } else if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 4) {
       const { x, z } = point(e);
       if (x >= west && x <= east && z >= south && z <= north) {
-        const item = report?.byIndex.get(idx(x, z));
-        if (item) pick(item);
+        const i = idx(x, z),
+          item = report?.byIndex.get(i);
+        if (layer) layer.pick(i);
+        else if (item) pick(item);
       }
     }
     drag = null;
@@ -238,12 +247,22 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
       previewing = preview;
       selection = box;
       report = result;
+      layer = null;
+      $('checkGoal').textContent = '目标蓝图';
       highlighted = null;
       focus = null;
       choose(false);
       changeBase(preview || actual);
       if (reset) fit(preview ? islandBox : null);
     },
+    layer(next, useActual) {
+      layer = next;
+      $('checkGoal').textContent = layer?.island ? '改造后推算' : '目标蓝图';
+      focus = highlighted = null;
+      if (useActual !== undefined) changeBase(useActual);
+      else queue();
+    },
+    fit,
     highlight(groups) {
       highlighted = groups && new Set(groups.flatMap((g) => g.cells));
       queue();
@@ -254,7 +273,7 @@ export function attachCheckMap({ $, window }, { pick, select, hover }) {
       else queue();
     },
     clear() {
-      goal = live = report = highlighted = focus = drag = selection = null;
+      goal = live = report = layer = highlighted = focus = drag = selection = null;
       actual = previewing = false;
       canvas.width = canvas.height = 0;
     },

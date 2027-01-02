@@ -105,7 +105,8 @@ function blocks(cells, box) {
   return rects.concat(runs(left));
 }
 
-export const canSweep = (kind) => ['raise', 'lower', 'water', 'road', 'stamp'].includes(kind);
+export const canSweep = (kind) =>
+  ['fill', 'raise', 'lower', 'water', 'road', 'stamp'].includes(kind);
 
 export function sweeps(cells, brush = maxBrush) {
   if (!validBrush(brush)) throw Error('施工笔宽只能选 1、2 或 3 格。');

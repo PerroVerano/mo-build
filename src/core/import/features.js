@@ -1,12 +1,14 @@
-import { heightSource, idx, W, H } from '../island.js';
+import { heightSource, idx, W, H, fresh } from '../island.js';
 import { corners } from '../corners.js';
 import { flowerBeds } from '../cache/patterns.js';
 import { inBounds } from '../cache/lattice.js';
-import { isStructure } from '../structures.js';
+import { isStructure, structureAnchor, structureBounds, structureLevel } from '../structures.js';
+import { structureSupport } from '../rules.js';
 
 export const isTree = ({ kind }) => kind === 'tree' || kind === 'arc';
 export const isTrim = ({ kind }) => kind === 'ridge' || kind === 'notch' || kind === 'bank';
 export const isPlantSite = (p) => isTree(p) || p.kind === 'low';
+export const needsRampReview = (p) => p.kind === 'ramp' && !!(p.missing || p.neighbor);
 export const featureKey = (p) =>
   [p.kind, p.x, p.z, isTrim(p) || p.kind === 'ramp' ? p.turn : p.axis].join('/');
 const inland = (island, p) => {
@@ -50,6 +52,55 @@ export function ridgeGroundProblem(island, { kind, x, z, turn, level, sampled, i
   return '';
 }
 
+// Navigation reports the midpoint of the two inclined samples. The
+// half-step tie in structureAnchor puts the last half tile on high ground.
+export function crossingModel(p, w, d, offset) {
+  const turn = p.kind === 'bridge' ? (p.axis === 'x' ? 1 : 0) : p.turn;
+  const mid = { x: p.x + offset * [0, 1, 0, -1][turn], z: p.z + offset * [1, 0, -1, 0][turn] };
+  if (p.kind === 'ramp' && w === 2 && Math.abs(p.neighbor?.offset) === 1)
+    mid[turn % 2 ? 'z' : 'x'] += p.neighbor.offset / 2;
+  const model = { kind: p.kind, style: 'wood', w, d, turn };
+  return { ...model, ...structureAnchor(model, mid) };
+}
+
+// Test the dry, resolved footprint independently of the navigation trace.
+// With incomplete traces the heights must not come from centre estimates.
+export function rampGround(island, plan, p, w = 1) {
+  const model = crossingModel(p, w, 3, 1);
+  if (structureSupport(island, plan, true, model)) return false;
+  const [l, r, b, t] = structureBounds(model);
+  for (let x = l; x <= r; x++)
+    for (let z = b; z <= t; z++) {
+      const i = idx(x, z);
+      if (island.shapes[3 * i] !== 3) return false;
+      if (
+        (p.missing || (w === 2 && p.neighbor?.missing)) &&
+        ![heightSource.corner, heightSource.land, heightSource.fieldLand].includes(
+          island.sources?.[i],
+        )
+      )
+        return false;
+    }
+  return structureLevel(model, (x, z) => island.shapes[3 * idx(x, z) + 2]) + 1 === p.level;
+}
+
+// Parallel lanes can be a single wide stair or two narrow ramps. Let the
+// user decide. At a run of three or more, show which neighbour a wide
+// choice uses, preferring the next lane in increasing coordinate order.
+function pairRamps(entries) {
+  const lanes = new Map();
+  for (const p of entries) if (p.kind === 'ramp') lanes.set(p.key, p);
+  for (const p of lanes.values()) {
+    const axis = p.turn % 2 ? 'z' : 'x';
+    for (const offset of [1, -1]) {
+      const other = lanes.get(featureKey({ ...p, [axis]: p[axis] + offset }));
+      if (!other || other.level !== p.level || other.span !== p.span) continue;
+      p.neighbor = { key: other.key, offset, missing: !!other.missing };
+      break;
+    }
+  }
+}
+
 // Repeated flower beds only suggest a use for sites observed in the cache.
 export function importFeatures(island, survey, houses = [], ignoredRoads = 0) {
   const marks = new Set();
@@ -86,13 +137,16 @@ export function importFeatures(island, survey, houses = [], ignoredRoads = 0) {
     if (seen.has(i)) shared.add(i);
     seen.add(i);
   }
-  const entries = [...trims, ...survey.bridges, ...(survey.ramps ?? []), ...plants, ...obstacles]
+  const ground = survey.ramps?.length ? fresh() : null;
+  const ramps = (survey.ramps ?? []).filter((p) => rampGround(island, ground, p));
+  const entries = [...trims, ...survey.bridges, ...ramps, ...plants, ...obstacles]
     .filter((p) => inland(island, p))
     .map((p) => ({
       ...p,
       ...(isTrim(p) && shared.has(idx(p.x, p.z)) && { multiple: true }),
       key: featureKey(p),
     }));
+  pairRamps(entries);
   return { entries, beds, farmKnown: survey.farmKnown, bankKnown: survey.bankKnown };
 }
 
@@ -100,7 +154,7 @@ export function defaultChoices(entries) {
   const result = new Map();
   for (const p of entries)
     if (isTrim(p) && p.corner) result.set(p.key, 'mark');
-    else if (isStructure(p)) result.set(p.key, 'auto');
+    else if (isStructure(p) && !needsRampReview(p)) result.set(p.key, 'auto');
   return result;
 }
 

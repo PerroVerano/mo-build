@@ -33,7 +33,7 @@ npm run dev
 
 ## 构建和清理
 
-欢迎页右上角显示产品版本和 Git HEAD 的前 10 位。宽窗口底栏另列产品名、作者和构建日期。版本取自 `package.json`，预发布版本省略为零的补丁号，`1.1.0-Beta` 显示为 `1.1-Beta`。日期按构建机本地时间写成 `YYYYMMDD`。从源码压缩包构建或无法读取 Git 时，提交号显示为「未知版本」。离线页和桌面版共用构建信息与内联矢量插画，打开时无需 Git。
+欢迎页右上角显示产品版本和 Git HEAD 的前 10 位。宽窗口底栏另列产品名、作者和构建日期。版本取自 `package.json`，预发布版本省略为零的补丁号，`1.2.0-Beta` 显示为 `1.2-Beta`。日期按构建机本地时间写成 `YYYYMMDD`。从源码压缩包构建或无法读取 Git 时，提交号显示为「未知版本」。离线页和桌面版共用构建信息与内联矢量插画，打开时无需 Git。
 
 欢迎页底部的「更新日志」随页面一起打包。每次发布在[更新日志模板](../src/renderer/welcome/changelog.html)的 `#releaseNotes` 开头加一个 `ul`，用 `data-version` 填版本号，`data-date` 填发布日期（`YYYY-MM-DD`）。时间线按发布日期倒序排列，同一天的版本按模板顺序显示。每条更新写在一个 `li` 中，局部加粗用 `strong`，高亮用 `mark`。
 
@@ -56,7 +56,8 @@ npm run dev
 | 家具台面截图 | `MOBUILD_TABLE_IMAGES=1 npm run test:electron` | [布置台面](images/项目-布置台面.png)、[茶桌三维预览](images/项目-茶桌试摆.png) |
 | 区域负荷截图（macOS） | `MOBUILD_LOAD_IMAGES=1 npm run test:electron` | [区块明细](images/项目-区域负荷.png)、[三维负荷](images/项目-三维负荷.png) |
 | 木桥和木坡道 | `MOBUILD_STRUCTURE_IMAGES=1 npm run test:electron` | [水庭南入口](images/项目-蔷薇水庭桥坡.png)、[全景 PNG](images/项目-蔷薇水庭全景.png) |
-| 单件调整、林湾岛与桥坡导入 | `MOBUILD_CROSSING_IMAGES=1 npm run test:electron` | [调整木桥](images/项目-调整木桥.png)、[林湾岛](images/项目-林湾岛桥坡.png)、[南岸运河](images/项目-南岸运河.png)、[核对布局](images/项目-核对桥坡.png)、[V2 桥位](images/项目-导入桥梁.png)、[模拟坡道](images/项目-导入坡道.png) |
+| 单件调整、林湾岛 | `MOBUILD_CROSSING_IMAGES=1 npm run test:electron` | [调整木桥](images/项目-调整木桥.png)、[林湾岛](images/项目-林湾岛桥坡.png)、[南岸运河](images/项目-南岸运河.png) |
+| 桥坡款式与导入 | `MOBUILD_STYLE_IMAGES=1 npm run test:electron` | [广场三种坡道](images/项目-广场三种坡道.png)、[广场与友邻中心](images/项目-广场与友邻中心.png)、[干沟双桥](images/项目-干沟双桥.png)、[简木板桥](images/项目-简木板桥.png)、[东河四桥](images/项目-东河四桥.png)、[俯视](images/项目-东河四桥俯视.png)、[庭院柚木桥](images/项目-庭院柚木桥.png)、[核对抬高桥面](images/项目-核对抬高桥面.png)、[坡道待核](images/项目-坡道缺测.png)、[核对布局](images/项目-核对桥坡.png)、[V2 桥位](images/项目-导入桥梁.png)、[模拟坡道](images/项目-导入坡道.png) |
 | 施工规则截图（macOS） | `MOBUILD_RULE_IMAGES=1 npm run test:electron` | `docs/images/施工检查-山体地基.png`、`docs/images/施工检查-瀑布落点.png` |
 | 主题、面板和帮助截图 | `MOBUILD_WORKSPACE_IMAGES=1 npm run test:electron` | [工作区](images/项目-工作区.png)、[林湾岛](images/项目-林湾岛.png)、[已放置组件](images/项目-已放置组件.png)、[画布设置](images/项目-画布设置.png)、[外观与主题](images/项目-外观与主题.png)、[浅色](images/项目-浅色工作区.png)、[紧凑列表](images/项目-紧凑列表.png)、[操作指南](images/项目-操作指南.png)、[快捷键](images/项目-快捷键.png)与[查找命令](images/项目-查找命令.png) |
 | 导出组件时填写署名 | `MOBUILD_CREDIT_IMAGES=1 npm run test:electron` | [导出组件](images/项目-组件署名.png) |
@@ -66,6 +67,7 @@ npm run dev
 | 分步建设器截图及导出样张 | `MOBUILD_BUILDER_IMAGES=1 npm run test:electron` | [林湾岛](images/项目-分步建设-林湾岛.png)、[用地参考](images/项目-分步建设-用地参考.png)、[木坡道](images/项目-分步建设-木坡道.png)、[易学](images/项目-分步建设-易学.png)、[高效](images/项目-分步建设-高效宽笔.png)、[分区](images/项目-分步建设-分区.png)、[小窗口](images/项目-分步建设-小窗口.png)与[导出 PNG](images/项目-分步建设-出图.png) |
 | 实景核对截图 | `MOBUILD_COMPARE_IMAGES=1 npm run test:electron` | [模拟岛的实景与施工目标](images/项目-核对实景.png) |
 | 禾夏地形导出截图 | `MOBUILD_PETITMAKER_IMAGES=1 npm run test:electron` | [林湾岛导出预览](images/项目-谷地工坊地形.png) |
+| 剩余施工、实测和导入截图 | `MOBUILD_REMAINING_IMAGES=1 npm run test:electron` | [剩余施工](images/项目-剩余施工.png) · [水体生态](images/项目-水体生态.png) · [水体变化](images/项目-水体变化.png) · [导入禾夏地形](images/项目-导入谷地工坊.png) |
 | 画布快捷菜单截图 | `MOBUILD_MENU_IMAGES=1 npm run test:electron` | [蔷薇水庭放置预览](images/项目-画布快捷菜单.png) |
 | 新建和地形导入截图（macOS） | `MOBUILD_IMPORT_IMAGES=1 npm run test:electron` | [新建项目](images/项目-新建.png)、[导入地形](images/项目-导入地形.png)、[提取缓存](images/项目-提取缓存.png)、[内陆校准](images/项目-内陆校准.png) |
 | 导入器 V3 截图（macOS） | `MOBUILD_V3_IMAGES=1 npm run test:electron` | [缓存预览](images/项目-导入器V3.png)、[花田核对](images/项目-布局核对.png)、[逐块确认](images/项目-逐块核对.png)，使用程序生成的[模拟岛屿](../tests/fixtures/garden.js) |
@@ -118,7 +120,8 @@ find . -name '*.app' -prune -print
 - [区域负荷](area-load.md)的单元测试见 [loads.test.js](../tests/loads.test.js)。[桌面测试](../tests/loads-electron.cjs)核对 2D 和 3D 区号定位、明细、摆放预览、满额拦截、撤销与台面。
 - [修边规则](../tests/trim.test.js)核对四角循环、河岸、图层回放、组件旋转和建设步骤。[视图测试](../tests/trim-views.test.js)检查圆弧轮廓、支撑面和崖壁接缝。[交互测试](../tests/trim-electron.cjs)在离线页打开[三态修边](../examples/三态修边.mobuild)，逐点检查 2D 和 WebGL 的颜色、拾取层高及点击结果。
 - [施工检查](construction-rules.md)的回归用例位于 `tests/rules.test.js`、`tests/editor.test.js` 和 `tests/agent.test.js`。改动规则时核对已有冲突的增量修复、八层双圈地基、跨选区拆支撑、整笔撤回、两侧落水、种植和组件边缘的落点。
-- [桥坡数据](../tests/structures.test.js)检查全宽支撑、组件边界、AI 和历史记录。[模型测试](../tests/structure-model.test.js)检查木桥厚度、坡面高度、俯视方向和射线拾取，在三档高度比例下逐块抽查两侧与中线的木板表面，检查落点是否悬空。[桌面测试](../tests/structures-electron.cjs)按 X 425、Z 276 放置水庭，验证 3D 拾取、2D 和 3D 单件收回、桥面和水面的 PNG 像素以及撤销。在林湾岛两张蓝图切换原地形时核对连续坡道。[导入交互测试](../tests/terrain-electron.cjs)检查 V2 桥位、标记转换、取消、撤销、型号选择与模拟坡道。
+- [直坡测试](../tests/inclines.test.js)检查四个朝向、七个可上坡的起始层、断崖、反向、缺测与噪声。结合 [V3 导入测试](../tests/import-v3.test.js)核对双网格和 V2 CSV 的位置、待核选择、确认与对比。
+- [桥坡数据](../tests/structures.test.js)检查全宽支撑、组件边界、AI 和历史记录。[校准测试](../tests/crossing-calibration.test.js)覆盖四向搭接、固定区保护、不同水位、干沟和并排桥的独立回看。[模型测试](../tests/structure-model.test.js)检查水平放置框、庭院柚木桥的踏步和半格高差、拱底、圆木和桥桩、坡面高度、台阶、广场半格搭接、四向预览轮廓和射线拾取，在三档高度比例下逐块抽查两侧与中线的木板表面，检查落点是否悬空。[桌面测试](../tests/structures-electron.cjs)按 X 425、Z 276 放置水庭，验证 3D 拾取、2D 和 3D 单件收回、桥面和水面的 PNG 像素以及撤销。在林湾岛两张蓝图切换原地形时核对连续坡道，另在「干沟双桥」和「友邻中心东河」中逐座点选。[导入交互测试](../tests/terrain-electron.cjs)检查 V2 桥位、标记转换、取消、撤销、型号选择与模拟坡道。
 - [建设器测试](../tests/builder.test.js)覆盖从最终布局生成、导入平台四角、显式削平、独立组件、回放、种植位和双向落点。[施工模式测试](../tests/builder-modes.test.js)在组件的四个朝向核对三种编排的操作一致性，逐笔检查 1×1、2×2、3×3 方形笔刷的覆盖范围、空洞、起笔坐标和地基依赖，验证切换模式、改变笔宽和读取超出上限的笔宽时保留进度。[桌面测试](../tests/builder-electron.cjs)在三种模式下逐步完成导入的梯田，核对用地提示的跳过与重开、现场核对和施工按钮、分区点选、按进度续建、编号定位、坐标切换、只读文件载入、PNG 及 800 × 560 窗口。可选的截图在最后的独立页面执行，避免隐藏窗口截图影响后续交互。
 - [图层测试](../tests/layers.test.js)覆盖两张林湾岛蓝图各 8 种显隐组合、回看、跨层依赖、组件覆盖和非法历史数据。[编辑器测试](../tests/editor.test.js)覆盖混合锁定笔画回滚、两种视图共用图层、复制蓝图和超过撤销上限的步骤保存。
 - [图层桌面测试](../tests/layers-electron.cjs)随 `npm run test:electron` 运行。核对 F7、快捷键、长名称、拖动、多选、锁定、步骤右键菜单、2D 和 3D 悬停前后像素、预览退出、保存重开。手动检查可从「项目 → 打开林湾岛示例」开始，对照[图层](images/项目-图层.png)、[范围高亮](images/项目-图层高亮.png)和[隐藏水庭](images/项目-图层预览.png)。

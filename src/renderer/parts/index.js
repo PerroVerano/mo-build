@@ -346,10 +346,11 @@ export function attachPartUI(editor) {
         (p) => p.x === a && p.z === u && p.w === box.w && p.d === box.d,
       );
       if (same) return keep(partOf(page, same));
-      checkNewPart(state.board, box, owns);
+      const origin = checkNewPart(state.board, box, owns);
       const part = capturePart(page, box, '新组件', $('original').checked ? island.shapes : null);
       if (!hasContent(part)) throw Error('选区是空的，框住要保存的地形、路面或物品');
-      keep(part, true);
+      if (origin) keep({ ...part, ...origin });
+      else keep(part, true);
     } catch (e) {
       flash('无法创建组件。' + e.message);
     }

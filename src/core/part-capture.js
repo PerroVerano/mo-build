@@ -1,4 +1,6 @@
-import { overlaps } from './components.js';
+import { overlaps, contains } from './components.js';
+import { itemPosition } from './construction.js';
+import { creditsOf } from './credits.js';
 import { fresh } from './island.js';
 import { changes, eachChange, eachClaim } from './steps.js';
 
@@ -14,7 +16,8 @@ export function checkNewPart({ plan, stack }, area, owns) {
   const { steps } = stack;
   const detached = (step) =>
     step.kind === 'detach' && step.delta.instances?.some(([, , box]) => shared(box));
-  if (!steps.some(detached)) return;
+  if (!steps.some((s) => detached(s) || s.kind === 'terrainImport')) return;
+  let source;
   const remaining = new Set();
   eachChange(changes(fresh(), plan)?.delta ?? {}, (key, i) => remaining.add(key + '/' + i));
   for (let n = steps.length - 1; n >= 0 && remaining.size; n--) {
@@ -32,6 +35,15 @@ export function checkNewPart({ plan, stack }, area, owns) {
         });
       }
     }
-    eachChange(step.delta, (key, i) => remaining.delete(key + '/' + i));
+    eachChange(step.delta, (key, i) => {
+      if (!remaining.delete(key + '/' + i) || step.kind !== 'terrainImport') return;
+      const { x, z } = itemPosition(i);
+      if (!contains(area, x, z)) return;
+      const credit = { name: step.origin.name, ...creditsOf(step.origin) };
+      if (source && JSON.stringify(source) !== JSON.stringify(credit))
+        throw Error('选区来自多份导入地图。请分开框选，保留各自的原名和署名。');
+      source = credit;
+    });
   }
+  return source;
 }

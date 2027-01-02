@@ -1,5 +1,5 @@
 import { creditsOf } from '../core/credits.js';
-import { creditTitle } from './credits.js';
+import { boardTitle, creditTitle } from './credits.js';
 import { attachBuilder } from './builder/index.js';
 import { attachLayers } from './layers/index.js';
 import { exampleProject } from '../core/example.js';
@@ -184,7 +184,13 @@ export function attachProjectUI(editor) {
     $('deleteBoard').disabled = boards.length === 1;
     $('newBoard').disabled = $('duplicateBoard').disabled = boards.length >= maxBoards;
     const list = boards.map(({ id, name }, i) => {
-      const b = control(document, 'sheet', name, () => projects.changeSheet(i), name);
+      const b = control(
+        document,
+        'sheet',
+        boardTitle(boards[i]),
+        () => projects.changeSheet(i),
+        name,
+      );
       b.dataset.board = id;
       b.classList.toggle('on', state.active === i);
       b.setAttribute('aria-current', String(state.active === i));
@@ -212,7 +218,7 @@ export function attachProjectUI(editor) {
       ]),
       projects.tabs.indexOf(state.tab),
       state.active,
-      state.project.boards.map((b) => [b.id, b.name]),
+      state.project.boards.map((b) => [b.id, boardTitle(b)]),
     ]);
     if (signature !== key) {
       signature = key;

@@ -321,32 +321,42 @@ module.exports = async ({
   assert.match(await text('terrainStatus'), /272/);
   assert.match(await text('terrainStatus'), /5,?070/);
   await projectImage('导入地形', 'MOBUILD_IMPORT_IMAGES');
-  assert.match(await text('surveySummary'), /木制模型 3/);
+  assert.match(await text('surveySummary'), /桥坡模型 4/);
   await button('reviewLayout');
   const modelValues = () =>
-    run("Array.from(document.querySelectorAll('#surveyList select'),s=>s.value)");
+    run("Array.from(document.querySelectorAll('#surveyList .crossing-style'),s=>s.value)");
   assert.deepEqual(await modelValues(), ['wood', 'wood', 'wood']);
-  const chooseModel = async (index, value) => {
-    await run(`(()=>{const s=document.querySelectorAll('#surveyList select')[${index}];
+  const chooseModel = async (index, value, control = 'crossing-style') => {
+    await run(`(()=>{const s=document.querySelectorAll('#surveyList .${control}')[${index}];
       s.value='${value}';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await frame();
   };
-  await chooseModel(0, 'wood2|game:9:140013');
+  await chooseModel(0, 'stone2');
+  await chooseModel(0, 'game:9:140013', 'crossing-id');
+  assert.deepEqual(await modelValues(), ['stone2', 'wood', 'wood']);
   assert.match(await text('surveyList'), /复古街区拱桥 · 负荷 100/);
   await chooseModel(0, 'wood2');
+  assert.match(await text('surveyList'), /复古街区拱桥 · 负荷 100/);
+  await chooseModel(0, '', 'crossing-id');
+  await chooseModel(0, 'stone2');
   await chooseModel(1, 'mark');
-  assert.deepEqual(await modelValues(), ['wood2', 'mark', 'wood']);
+  assert.deepEqual(await modelValues(), ['stone2', 'mark', 'wood']);
   await run("document.querySelector('#surveyList .survey-point').click()");
   await frame();
-  await projectImage('核对桥坡', 'MOBUILD_CROSSING_IMAGES');
+  await projectImage('核对桥坡', 'MOBUILD_STYLE_IMAGES');
+  await run("document.querySelector('#surveyDialog [data-group=ramp]').click()");
+  await frame();
+  assert.match(await text('surveyList'), /广场和友邻中心外沿搭半格/);
+  await chooseModel(0, 'log');
+  assert.deepEqual(await modelValues(), ['log']);
   await button('confirmLayout');
-  assert.match(await text('surveySummary'), /木制模型 2/);
+  assert.match(await text('surveySummary'), /桥坡模型 3/);
   await button('reviewLayout');
-  assert.deepEqual(await modelValues(), ['wood2', 'mark', 'wood']);
+  assert.deepEqual(await modelValues(), ['stone2', 'mark', 'wood']);
   await chooseModel(2, '');
   await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
   await frame();
-  assert.match(await text('surveySummary'), /木制模型 2/);
+  assert.match(await text('surveySummary'), /桥坡模型 3/);
   await button('cacheGuide');
   await projectImage('提取缓存', 'MOBUILD_IMPORT_IMAGES');
   win.setContentSize(800, 560);
@@ -363,14 +373,21 @@ module.exports = async ({
   await submit();
   const crossings = (await taskState()).structures;
   assert.deepEqual(
+    crossings.map((s) => s.style),
+    ['stone', 'wood', 'log'],
+  );
+  assert.deepEqual(
     crossings.map((s) => [s.x, s.z, s.w, s.d]),
     [
       [450, 229.5, 2, 4],
       [449, 216, 1, 6],
+      [425, 203, 1, 3],
     ],
   );
   assert.deepEqual(
-    crossings.map((s) => [s.x + (s.d - 1) / 2, s.z + (s.w - 1) / 2]),
+    crossings
+      .filter((s) => s.kind === 'bridge')
+      .map((s) => [s.x + (s.d - 1) / 2, s.z + (s.w - 1) / 2]),
     [
       [451.5, 230],
       [451.5, 216],
@@ -413,21 +430,25 @@ module.exports = async ({
       );
       await button('in3');
     }
-    await projectImage(name, 'MOBUILD_CROSSING_IMAGES');
+    await projectImage(name, 'MOBUILD_STYLE_IMAGES');
     if (grid) await button('grid');
     if (loads) await button('toggleLoads');
     await button('flat3');
     await center();
   };
+  await locate(425, 204);
+  await show('广场半格搭接', true);
+  assert.match(await text('info3'), /简木斜坡/);
+  await choose('modes', 0);
   await locate(452, 230);
   await show('导入桥梁');
-  assert.match(await text('info3'), /木桥.*长 4 格/);
+  assert.match(await text('info3'), /石拱桥.*长 4 格/);
   await button('base3');
   await center();
   assert.match(await text('info3'), /支撑待修复/);
   await button('base3');
   await center();
-  assert.match(await text('info3'), /木桥.*长 4 格/);
+  assert.match(await text('info3'), /石拱桥.*长 4 格/);
   await choose('modes', 0);
   await locate(459, 230);
   const beforeConversion = await base();
@@ -440,26 +461,94 @@ module.exports = async ({
   await center(true);
   await button('convertbridge');
   await button('placeItem');
-  assert.equal((await taskState()).structures.length, 3);
+  assert.equal((await taskState()).structures.length, 4);
   await button('undo');
   assert.equal(await base(), beforeConversion);
   await button('closeProject');
   await button('discardClose');
   await button('newProject');
   await button('importOption');
+  const { bridgeSurveyFile } = await import('./fixtures/terrain.js');
+  await fileInput('terrainFile', bridgeSurveyFile(), '四桥模拟.csv');
+  assert.match(await text('surveySummary'), /桥坡模型 4/);
+  await button('reviewLayout');
+  const suggested = ['teak2', 'wood', 'wood', 'wood'];
+  assert.deepEqual(await modelValues(), suggested);
+  assert.match(await text('surveyList'), /中段抬高约半格.*宽 2 格示意.*型号待核/);
+  assert.equal(
+    await run(
+      "Array.from(document.querySelectorAll('#surveyList .survey-point small')).filter(el=>el.textContent.includes('总长 6 格 · 净跨 5 格')).length",
+    ),
+    4,
+  );
+  assert.doesNotMatch(await text('surveyList'), /内侧等高段/);
+  await button('surveyNone');
+  assert.deepEqual(await modelValues(), ['', '', '', '']);
+  await button('surveyChoose');
+  assert.deepEqual(await modelValues(), suggested);
+  for (const i of [1, 2, 3]) await chooseModel(i, 'log');
+  await chooseModel(2, '');
+  assert.deepEqual(await modelValues(), ['teak2', 'log', '', 'log']);
+  await chooseModel(2, 'log');
+  await run("document.querySelector('#surveyList .survey-point').click()");
+  await frame();
+  await projectImage('核对抬高桥面', 'MOBUILD_STYLE_IMAGES');
+  await button('confirmLayout');
+  await button('reviewLayout');
+  assert.deepEqual(await modelValues(), ['teak2', 'log', 'log', 'log']);
+  await chooseModel(0, 'mark');
+  await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
+  await frame();
+  await button('reviewLayout');
+  assert.deepEqual(await modelValues(), ['teak2', 'log', 'log', 'log']);
+  await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
+  await frame();
+  await fileInput('terrainFile', terrainFile({ ramp: true, missing: 1 }), '坡道缺测.csv');
+  assert.match(await text('surveySummary'), /坡道待核 1/);
+  await button('reviewLayout');
+  assert.deepEqual(await modelValues(), ['']);
+  assert.equal(await run("document.getElementById('surveyChoose').disabled"), true);
+  assert.match(await text('surveyList'), /下段缺测.*手动核对/);
+  await projectImage('坡道缺测', 'MOBUILD_STYLE_IMAGES');
+  await chooseModel(0, 'fluorite2');
+  await button('confirmLayout');
+  assert.match(await text('surveySummary'), /桥坡模型 1/);
+  await button('reviewLayout');
+  assert.deepEqual(await modelValues(), ['fluorite2']);
+  await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
+  await frame();
+  await fileInput('terrainFile', terrainFile({ ramp: true, lanes: 2 }), '并排坡道.csv');
+  assert.match(await text('surveySummary'), /坡道待核 2/);
+  await button('reviewLayout');
+  assert.deepEqual(await modelValues(), ['', '']);
+  assert.match(await text('surveyList'), /并排/);
+  assert.equal(await run("document.getElementById('surveyChoose').disabled"), true);
+  await chooseModel(1, 'fluorite2');
+  assert.match(await text('surveyList'), /已由相邻宽坡覆盖/);
+  assert.equal(await count('#surveyList select.crossing-style:disabled'), 1);
+  await button('confirmLayout');
+  assert.doesNotMatch(await text('surveySummary'), /坡道待核/);
+  assert.match(await text('surveySummary'), /桥坡模型 1/);
+  await button('reviewLayout');
+  await chooseModel(1, 'log');
+  await chooseModel(0, 'log');
+  assert.deepEqual(await modelValues(), ['log', 'log']);
+  await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
+  await frame();
   await fileInput('terrainFile', terrainFile({ ramp: true }), '坡道模拟.csv');
   await button('reviewLayout');
   assert.match(await text('surveyList'), /向东上坡.*第 3 层.*第 4 层/);
   assert.deepEqual(await modelValues(), ['wood']);
-  await chooseModel(0, 'wood2');
+  await chooseModel(0, 'stone2');
+  await chooseModel(0, 'grass2');
   await button('confirmLayout');
   await submit();
   assert.deepEqual((await taskState()).structures, [
-    { kind: 'ramp', style: 'wood', w: 2, d: 3, turn: 1, x: 406.5, z: 212.5 },
+    { kind: 'ramp', style: 'grass', w: 2, d: 3, turn: 1, x: 406, z: 212.5 },
   ]);
   await locate(407, 213);
   await show('导入坡道', true);
-  assert.match(await text('info3'), /木坡道.*东.*第 4 层/);
+  assert.match(await text('info3'), /自然草坡.*东.*第 4 层/);
   await choose('modes', 0);
   await button('closeProject');
   await button('discardClose');

@@ -10,14 +10,11 @@ import { idx, palette, fixedNames, levels, heightMarker } from '../../core/islan
 import { gameLevel } from '../../core/rules.js';
 import { clamp, note } from '../map/index.js';
 import { createMesh } from './mesh.js';
+import { bankCut, riverDepth, surfaceLevel } from './water.js';
 import { initGL } from './graphics.js';
 import { projection, fitScale, terrainHit } from './projection.js';
-import {
-  isStructure,
-  structureName,
-  structureLevel,
-  structurePoint,
-} from '../../core/structures.js';
+import { isStructure, structureName, structureLevel } from '../../core/structures.js';
+import { structureOutline } from '../structure-model.js';
 import { itemBounds, firstItem, firstStructure } from './items.js';
 import { inFront, polygon } from '../overlay.js';
 import { attachPaint } from './paint.js';
@@ -160,6 +157,10 @@ export function attachPreview(editor, graphics = initGL) {
       key = (x, z) => x * 512 + z,
       mesh = createMesh(cells, key, writable);
     const { get, height } = mesh;
+    function displayHeight(x, z) {
+      const cell = get(x, z);
+      return cell ? surfaceLevel(cell) : 0;
+    }
     const canvas = $('scene');
     $('grid').checked = state.grid;
     const PI = Math.PI,
@@ -232,9 +233,10 @@ export function attachPreview(editor, graphics = initGL) {
       cam.h = all ? 1 : Math.max(0, height(cam.x, cam.z));
       let low = cam.h,
         high = cam.h;
-      for (const { x, z, h } of cells.values()) {
+      for (const cell of cells.values()) {
+        const { x, z, h } = cell;
         if (x < a || x > b || z < l || z > u) continue;
-        low = Math.min(low, h[0]);
+        low = Math.min(low, surfaceLevel(cell));
         high = Math.max(high, h[0]);
       }
       cam.frame = { width: b - a + 1, depth: u - l + 1, low, high };
@@ -371,19 +373,12 @@ export function attachPreview(editor, graphics = initGL) {
         [w, d] = dimensions(draft.item);
       const h = itemLevel(draft.item);
       const s = draft.item;
-      const outline = (u, t) => {
-        const [a, b] = structurePoint(s, u, t);
-        const rise = s.kind === 'ramp' ? Math.min(1, t / 2) : 0;
-        return project(a, b, h + rise, 0.08);
-      };
       c.save();
       c.beginPath();
       polygon(
         c,
         isStructure(s) && !draft.problem
-          ? [0, s.d - 1, s.d]
-              .map((t) => outline(-s.w / 2, t))
-              .concat([s.d, s.d - 1, 0].map((t) => outline(s.w / 2, t)))
+          ? structureOutline(s).map(([a, b, rise, lift]) => project(a, b, h + rise, lift))
           : [
               [x, z],
               [x + w, z],
@@ -408,7 +403,7 @@ export function attachPreview(editor, graphics = initGL) {
         !view.exporting &&
         editor.loads.draw(
           c,
-          (x, z) => project(x, z, Math.max(0, height(x, z)), 0.05),
+          (x, z) => project(x, z, displayHeight(x, z), 0.05),
           view.W,
           view.H,
           cam.s,
@@ -419,7 +414,7 @@ export function attachPreview(editor, graphics = initGL) {
         drawPartFrame(c, state, (x, z) => project(x, z, 0, 0.08), true);
       if (!view.exporting && !state.review && !state.draft) {
         const cellPoint = (a, b, { x, z, w = 1, d = 1 }, floor) => {
-          const h = floor ? supportedHeight(x, z, w, d, height) : Math.max(0, height(x, z));
+          const h = floor ? supportedHeight(x, z, w, d, height) : displayHeight(x, z);
           return project(a, b, h, 0.04);
         };
         if (!view.job) {
@@ -437,7 +432,7 @@ export function attachPreview(editor, graphics = initGL) {
             (x, z, h) => project(x, z, h, 0.05),
             invalid,
             state.action === 'clear',
-            (x, z) => (shift ? supportedHeight(x, z, 1, 1, height) : Math.max(0, height(x, z))),
+            (x, z) => (shift ? supportedHeight(x, z, 1, 1, height) : displayHeight(x, z)),
           );
         }
         if (view.cursor)
@@ -458,7 +453,7 @@ export function attachPreview(editor, graphics = initGL) {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       function label(x, z, t, lock) {
-        const point = project(x + 0.5, z + 0.5, Math.max(0, height(x, z)));
+        const point = project(x + 0.5, z + 0.5, displayHeight(x, z));
         if (!inFront(point)) return;
         const [u, v] = point;
         const w = c.measureText(t).width + 16;
@@ -524,11 +519,27 @@ export function attachPreview(editor, graphics = initGL) {
       if (!q) return null;
       const p = cellAt(u, v, gridShift(state));
       const world = [u, v];
-      const { lock, material, finish, stamp, reference, shore, estimate } = editor.map.surfaceAt({
+      const {
+        lock,
+        paved,
+        plazaRim,
+        civicWing,
+        material,
+        finish,
+        stamp,
+        reference,
+        shore,
+        estimate,
+      } = editor.map.surfaceAt({
         world,
       });
       let name;
-      if (lock) name = q.name + (reference ? ' · ' + referenceNames[reference] : '');
+      if (lock)
+        name =
+          fixedNames[(paved || lock) - 1] +
+          ' · 固定用地' +
+          (plazaRim ? ' · 半格草皮' : civicWing ? ' · 侧边草皮' : '') +
+          (reference ? ' · ' + referenceNames[reference] : '');
       else if (stamp) name = prints[stamp];
       else if (finish) name = surfaces[finish][0];
       else if (material) name = palette[material][0];
@@ -537,7 +548,7 @@ export function attachPreview(editor, graphics = initGL) {
       const hint = [name, shore && !view.action && '临海', estimate].filter(Boolean).join(' · ');
       return { ...q, ...p, world, name: hint };
     }
-    function sample(x, z, read = get) {
+    function sample(x, z, read = get, trim = false) {
       const p = cellAt(x, z);
       const q = read(p.x, p.z);
       if (!q) return q;
@@ -548,12 +559,19 @@ export function attachPreview(editor, graphics = initGL) {
       const height = (dx, dz) => nearby(dx, dz)?.h[0] ?? -1;
       const code = h && q.ridge && exposedRidge(q.ridge, (dx, dz) => height(dx, dz) < h);
       const { fill } = notchGeometry(height, (dx, dz) => nearby(dx, dz)?.notch);
-      if (!code && !fill) return q;
+      if (trim || (!code && !fill)) {
+        const bank = bankCut(q, read);
+        return bank ? { ...q, bank } : q;
+      }
       const u = x - p.x - 0.5,
         v = z - p.z - 0.5;
-      if (code && ridgeCutAway(code, u, v)) return { ...q, h: Array(4).fill(h - 1) };
+      // Mountain wedges have their own dry top even beside reference water.
+      if (code && ridgeCutAway(code, u, v))
+        return { ...q, kind: 0, baseKind: 0, h: Array(4).fill(h - 1) };
       if (!fill) return q;
-      return { ...q, fill, h: ridgeCutAway(fill, u, v) ? Array(4).fill(h + 1) : q.h };
+      return ridgeCutAway(fill, u, v)
+        ? { ...q, fill, kind: 0, baseKind: 0, h: Array(4).fill(h + 1) }
+        : { ...q, fill };
     }
     function hit(u, v, source = cells, pickStructures = !view.action) {
       const ray = projection(view).ray(u, v);
@@ -561,11 +579,7 @@ export function attachPreview(editor, graphics = initGL) {
       // Keep the original top square pickable while trimming. Otherwise
       // a second click through a clipped far corner hits the valley behind it.
       const trim = view.action && state.mode === 'mountain' && state.action === 'trim';
-      const found = terrainHit(ray, (x, z) => {
-        if (!trim) return sample(x, z, read);
-        const p = cellAt(x, z);
-        return read(p.x, p.z);
-      });
+      const found = terrainHit(ray, (x, z) => sample(x, z, read, trim));
       if (pickStructures && sheet().structures.length) {
         const picked = firstStructure(
           view.crossings?.models ?? sheet().structures,
@@ -599,7 +613,10 @@ export function attachPreview(editor, graphics = initGL) {
                     '上至第 ' +
                     gameLevel(base + 1) +
                     ' 层'
-                  : ' · 长 ' + structure.d + ' 格'),
+                  : ' · 长 ' +
+                    structure.d +
+                    ' 格' +
+                    (structure.style === 'teak' ? ' · 宽 2 格，桥面中段高半格' : '')),
             };
         }
       }
@@ -621,7 +638,7 @@ export function attachPreview(editor, graphics = initGL) {
       const world = found ? [found.x, found.z] : plane(u, v, 0);
       if (!world) return null;
       const p = cellAt(...world);
-      return editor.map.inside(p.x, p.z, 3) ? { ...p, level: found?.cell.h[0] ?? 0 } : null;
+      return editor.map.inside(p.x, p.z, 3) ? { ...p, level: found?.level ?? 0 } : null;
     }
     function zoom(f, u = view.W / 2, v = view.H / 2) {
       const lens = projection(view);
@@ -637,7 +654,7 @@ export function attachPreview(editor, graphics = initGL) {
       cam.frame = null;
       // Dolly toward the point under the pointer in all three axes. Keeping
       // a fixed orbit height here would let the eye pass under a high terrace.
-      cam.h = clamp(level + ((cam.h - level) * cam.s) / next, 0, 7);
+      cam.h = clamp(level + ((cam.h - level) * cam.s) / next, -riverDepth, 7);
       cam.s = next;
       const after = plane(u, v, level);
       if (

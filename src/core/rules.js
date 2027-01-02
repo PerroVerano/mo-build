@@ -1,6 +1,9 @@
 import { corners, ridgeCuts } from './corners.js';
 import {
   structureBounds,
+  plazaLanding,
+  RAMP_RUN,
+  structureSizeProblem,
   validStructure,
   structureLevel,
   structureName,
@@ -121,6 +124,9 @@ function inspectStructure(island, page, ref, s, report) {
     const issue = report('structure', i, structureName(s) + ' · ' + message, group, severity);
     issue.group = group;
   }
+  const size = structureSizeProblem(s);
+  if (size) problem(idx(Math.floor(s.x), Math.floor(s.z)), size);
+  const plaza = plazaLanding(s, island.lots);
   for (let t = 0.25; t < s.d; t += 0.5)
     for (let u = 0.25 - s.w / 2; u < s.w / 2; u += 0.5) {
       const [wx, wz] = structurePoint(s, u, t);
@@ -128,15 +134,22 @@ function inspectStructure(island, page, ref, s, report) {
         z = Math.floor(wz),
         i = idx(x, z);
       if (reported.has(i)) continue;
-      if (!onLand(island, x, z)) {
+      const landing = plaza && t > RAMP_RUN && shapes[3 * i] === 3;
+      if (!landing && !onLand(island, x, z)) {
         problem(i, '占地超出陆地或进入固定用地');
         continue;
       }
-      const h = read(x, z),
-        water = page.ground[i] === 3 || (ref && referenceTerrain(page, shapes, i) === 3);
+      const h = landing ? shapes[3 * i + 2] : read(x, z),
+        water =
+          page.ground[i] === 3 ||
+          (landing ? shapes[3 * i + 1] === 3 : ref && referenceTerrain(page, shapes, i) === 3);
       if (s.kind === 'bridge' && t > 0.5 && t < s.d - 0.5) {
         if (h > base || (h === base && !water)) {
-          problem(i, '桥下需要保留水面或更低的地形', 1 + h - base);
+          problem(
+            i,
+            water ? '桥下水面不能高于两岸' : '桥下干地须低于两岸，请挖低沟底或改选桥位',
+            1 + h - base,
+          );
           continue;
         }
         if (h === base && visibleCorner(page, shapes, ref, i, false)) {
@@ -144,13 +157,13 @@ function inspectStructure(island, page, ref, s, report) {
           continue;
         }
       } else {
-        const target = base + Number(s.kind === 'ramp' && t > s.d - 1);
+        const target = base + Number(s.kind === 'ramp' && t > RAMP_RUN);
         if (water || h !== target) {
           problem(
             i,
             s.kind === 'bridge'
               ? '两端各半格需要等高的干燥河岸或悬崖'
-              : '坡脚需要两格平地，坡顶一格应嵌入高一层的崖壁',
+              : '坡脚需要 2.5 格平地，坡顶半格应搭在高一层的干地上',
             Math.abs(h - target) + Number(water),
           );
           continue;

@@ -39,8 +39,11 @@ export function chartOffset(canvas, event) {
 }
 
 export function chart(c, width, height, view, { guide, page, step, focus, completed, overlay }) {
-  const { island, ref, local, box } = guide,
-    { shapes } = island;
+  const { local, box } = guide;
+  const observed = guide.survey && page !== guide.plan;
+  const island = observed ? guide.survey : guide.island;
+  const ref = !observed && guide.ref;
+  const { shapes } = island;
   const { s, cx, cz } = view;
   const X = (x) => (x - cx) * s + (width + left) / 2,
     Y = (z) => (cz - z) * s + (height + top) / 2;
@@ -277,7 +280,8 @@ export function attachChart({ $, window, document }, go) {
     if (guide !== scene?.guide) {
       const bg = background.getContext('2d');
       bg.setTransform(2, 0, 0, 2, 0, 0);
-      drawOverview(bg, guide.island, guide.plan, 0, guide.ref);
+      if (guide.survey) drawOverview(bg, guide.survey, guide.initial, 0, false);
+      else drawOverview(bg, guide.island, guide.plan, 0, guide.ref);
     }
     $('buildLocator').hidden = !step;
     if (step) locate(guide, step);
@@ -346,15 +350,16 @@ export function attachChart({ $, window, document }, go) {
       pointer.textContent = '';
       return;
     }
+    const observed = guide.survey && page !== guide.plan;
     const i = idx(x, z),
-      { shapes, sources } = guide.island;
+      { shapes, sources } = observed ? guide.survey : guide.island;
     const k = floorKind(page, i);
     const info = step?.floor
       ? [k === 1 ? surfaces[page.paving[i]][0] : k ? palette[k][0] : '', prints[page.stamp[i]]]
       : [
-          '第 ' + gameLevel(heightAt(page, shapes, guide.ref, i)) + ' 层',
+          '第 ' + gameLevel(heightAt(page, shapes, !observed && guide.ref, i)) + ' 层',
           page.ground[i] === 3 ? '水域' : '',
-          guide.ref && heightSourceNames[sources?.[i]],
+          (guide.ref || observed) && heightSourceNames[sources?.[i]],
         ];
     pointer.textContent = [address(guide, { x, z }), ...info].filter(Boolean).join(' · ');
   };

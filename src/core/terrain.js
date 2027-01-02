@@ -1,11 +1,12 @@
 import { parse } from 'csv-parse/browser/esm/sync';
-import { W, H, N, idx, initialLots, inlandCells, heightSource } from './island.js';
+import { W, H, N, idx, initialLots, inlandCells, heightSource, createIsland } from './island.js';
 import { supportBounds } from './grid.js';
 import { referenceRoads } from './construction.js';
 import { validLots } from './project.js';
 import { crossings, inclines } from './cache/survey.js';
-import { columns, layers } from './cache/schema.js';
+import { columns, layers, waterLayers } from './cache/schema.js';
 import { resolveSupports } from './cache/supports.js';
+import { resolveBridgeWater } from './import/bridge-water.js';
 
 export const terrainLimit = 4 * 1024 * 1024;
 const roads = new Map(Object.entries(referenceRoads).map(([k, v]) => [v.field8, +k]));
@@ -232,9 +233,14 @@ export async function importSnapshot({ csv, survey }, reference) {
     const cells = new Array(N);
     const bank = 1 << layers.indexOf('RiverBank');
     for (const row of rows ?? readRows(normalizeTerrain(csv))) {
-      if (!/^-?\d+(?:\.\d+)?$/.test(row.nav_Y) || !Number.isFinite(+row.nav_Y)) continue;
+      if (!row.nav_Y) continue;
       const x = +row.X,
         z = +row.Z;
+      // A malformed reading is not a gap that an incline may bridge.
+      if (!/^-?\d+(?:\.\d+)?$/.test(row.nav_Y) || !Number.isFinite(+row.nav_Y)) {
+        cells[idx(x, z)] = { x, z, y: NaN, marks: 0 };
+        continue;
+      }
       cells[idx(x, z)] = { x, z, y: +row.nav_Y, marks: row.RiverBank === '1' ? bank : 0 };
     }
     const bridges = crossings(cells),
@@ -257,6 +263,27 @@ export async function importSnapshot({ csv, survey }, reference) {
 export async function importTerrain(text, reference, survey) {
   const { terrain } = await decodeTerrain(text, reference, survey);
   return terrain;
+}
+
+// Read the original layer coordinates, including off-shore rows that do
+// not have a terrain height. Do not persist these in the project terrain.
+export async function importCheckTerrain({ csv, survey }, reference) {
+  const { terrain, rows } = await decodeTerrain(csv, reference, survey);
+  const data = rows ?? readRows(normalizeTerrain(csv));
+  const markers = {};
+  for (const key of waterLayers) {
+    const indices = [];
+    let valid = true;
+    for (const row of data) {
+      if (row[key] === '1') indices.push(idx(+row.X, +row.Z));
+      else if (row[key] !== '0') {
+        valid = false;
+        break;
+      }
+    }
+    markers[key] = valid && (indices.length || survey?.waterLayers?.includes(key)) ? indices : null;
+  }
+  return { terrain, markers };
 }
 
 // Parsed rows are shared with the optional layout review only. Callers
@@ -287,6 +314,9 @@ async function decodeTerrain(text, reference, survey) {
   for (const i of inland) if (sources[i] === heightSource.fill) sources[i] = heightSource.uncovered;
   const inlandMatch =
     !ignoredRoads && (await matches(interiorBytes(shapes, sources), reference?.inlandDigest));
-  if (survey?.supports) resolveSupports({ shapes, sources, inland }, survey.supports);
+  if (survey?.supports) {
+    resolveSupports({ shapes, sources, inland }, survey.supports);
+    if (survey.bridges?.length) resolveBridgeWater(createIsland(shapes, sources), survey);
+  }
   return { rows, terrain: { shapes, sources, ignoredRoads, calibrated: false, inlandMatch } };
 }

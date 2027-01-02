@@ -78,13 +78,13 @@ export function reviewSites(page, shapes, ref = true, loads = areaLoads(planObje
         message:
           structureName(s) +
           ' · 请在游戏中试放，核对' +
-          (s.kind === 'bridge' ? '两岸落点、跨度与通行净空。' : '上坡朝向、坡顶嵌入和高差。'),
+          (s.kind === 'bridge' ? '两岸落点、跨度与通行净空。' : '上坡朝向、坡顶半格搭接和通行。'),
       };
     }),
     ...clusters(
       bridges,
       'crossing',
-      () => '试放桥或坡道，检查跨度和朝向。桥两端要接河岸或悬崖，坡顶要嵌进崖壁。',
+      () => '试放桥或坡道，检查跨度和朝向。桥两端要接等高干岸，坡顶要搭上高一层的干地半格。',
     ),
     ...clusters(
       wetFloors,

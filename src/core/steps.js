@@ -23,6 +23,7 @@ export const stepKinds = [
   'detach',
   'agent',
   'layout',
+  'terrainImport',
 ];
 
 // Keep the existing five codes per height/material for square and diagonal

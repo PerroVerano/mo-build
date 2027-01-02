@@ -175,6 +175,7 @@ module.exports = async function terrainExport(win, openStandalone, projectImage,
       await click('pmCancel');
       assert.equal(await run('return pmDownloads.length'), 3);
     }
+    await require('./petit-import-electron.cjs')({ target, desktop, projectImage, projectCopy });
     assert.deepEqual(errors, []);
   }
   await check(win, true);

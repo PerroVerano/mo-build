@@ -100,6 +100,42 @@ module.exports = async function gardenCrossings(target, projectImage) {
   await click('undo');
   assert.equal(await base(), detached);
   await action("el('layers').children[0].click()");
+  const adjust = async (offset, control, name) => {
+    await center('right', 23 * offset);
+    await click('moveStructure');
+    await click(control);
+    assert.equal(await text('itemLabel'), name);
+    assert.equal(await text('itemMessage'), '');
+    assert.ok(
+      await run(
+        "return Array.from(el('structureTools').children).every(b=>b.scrollWidth<=b.clientWidth+1)",
+      ),
+    );
+    if (control === 'stoneBridge') await projectImage('桥坡款式', 'MOBUILD_STYLE_IMAGES', target);
+    await click('placeItem');
+    await center('right', 23 * offset);
+    assert.match(await text('cellTitle'), new RegExp(name));
+    await action("el('context').hidePopover()");
+  };
+  await adjust(0, 'stoneBridge', '石拱桥');
+  assert.ok((await redMinusBlue()) < 35, '石拱桥的桥面不再使用木板材质');
+  await adjust(6, 'stoneSteps', '石阶');
+  await adjust(-5, 'grassRamp', '自然草坡');
+  assert.equal((await task()).structures.filter((s) => s.style !== 'wood').length, 3);
+  if (process.env.MOBUILD_STYLE_IMAGES === '1') {
+    await click('home3');
+    await click('area3');
+    for (let n = 0; n < 9; n++) await key('ArrowRight');
+    for (let n = 0; n < 3; n++) await key('ArrowDown');
+    for (let n = 0; n < 2; n++) await click('in3');
+    const { writeFileSync } = require('node:fs');
+    const { join } = require('node:path');
+    writeFileSync(join(__dirname, '../docs/images/项目-石桥与草坡.png'), await png());
+    await click('area3');
+    await click('flat3');
+  }
+  for (let i = 0; i < 3; i++) await click('undo');
+  assert.equal(await base(), detached);
   await center();
   assert.match(await text('itemLabel'), /木桥/);
   await click('cancelItem');
@@ -177,6 +213,146 @@ module.exports = async function gardenCrossings(target, projectImage) {
   await click('flat3');
   await center();
   assert.match(await text('info3'), /木桥.*长 6 格/);
+  await key('2');
+  const { crossingLayout } = await import('./fixtures/crossing-layout.js');
+  const { writeProject } = await import('../src/core/project.js');
+  const display = writeProject(crossingLayout());
+  await action(`const field=el('planFile');const dt=new DataTransfer();
+    dt.items.add(new File([${JSON.stringify(display)}],'广场与桥坡.mobuild'));
+    field.files=dt.files;return field.onchange()`);
+  assert.deepEqual(
+    (await task()).structures.map((s) => s.style),
+    ['fluorite', 'log', 'grass', 'log', 'log', 'stone'],
+  );
+  const displayBase = await base();
+  if (process.env.MOBUILD_STYLE_IMAGES === '1') {
+    await action(
+      "el('coords').click();el('jumpX').value=424;el('jumpZ').value=225;el('jumpForm').requestSubmit()",
+    );
+    await projectImage('广场与友邻中心', 'MOBUILD_STYLE_IMAGES', target);
+  }
+  for (const [x, z, title, what] of [
+    [422, 204, '广场三种坡道', '简木斜坡'],
+    [452, 216, '简木板桥', '简木板桥'],
+  ]) {
+    await action(
+      `el('layers').children[0].click();el('coords').click();el('jumpX').value=${x};el('jumpZ').value=${z};el('jumpForm').requestSubmit()`,
+    );
+    if (z === 204) await projectImage('广场坡道平面', 'MOBUILD_STYLE_IMAGES', target);
+    await key('3');
+    await click('home3');
+    await click('area3');
+    await action(
+      "if(el('grid').checked)el('grid').click();if(el('names3').checked)el('names3').click();",
+    );
+    if (z === 204) {
+      for (let i = 0; i < 5; i++) await key('ArrowLeft');
+    } else await key('ArrowRight');
+    await key('ArrowDown');
+    await key('ArrowDown');
+    for (let i = 0; i < 3; i++) await click('in3');
+    if (process.env.MOBUILD_STYLE_IMAGES === '1') {
+      const { writeFileSync } = require('node:fs');
+      const { join } = require('node:path');
+      writeFileSync(join(__dirname, '../docs/images/项目-' + title + '.png'), await png());
+    }
+    await click('flat3');
+    await center();
+    assert.match(await text('info3'), new RegExp(what));
+    await key('2');
+  }
+  assert.equal(await base(), displayBase);
+  // Pick both independent decks across the same dry trench. The view
+  // starts at the midpoint of each bridge and must retain the two layers.
+  await action("el('boards').children[1].click()");
+  assert.deepEqual(
+    (await task()).structures.map((s) => s.style),
+    ['stone', 'wood', 'log', 'stone'],
+  );
+  const dryBase = await base();
+  for (const [z, name] of [
+    [258, '简木板桥'],
+    [259, '石拱桥'],
+  ]) {
+    await action(
+      `el('coords').click();el('jumpX').value=390;el('jumpZ').value=${z};el('jumpForm').requestSubmit()`,
+    );
+    await key('3');
+    await click('home3');
+    await click('area3');
+    await action(
+      "if(el('grid').checked)el('grid').click();if(el('names3').checked)el('names3').click();",
+    );
+    if (z === 258 && process.env.MOBUILD_STYLE_IMAGES === '1') {
+      await key('ArrowRight');
+      await key('ArrowDown');
+      await key('ArrowDown');
+      await click('in3');
+      const { writeFileSync } = require('node:fs');
+      const { join } = require('node:path');
+      writeFileSync(join(__dirname, '../docs/images/项目-干沟双桥.png'), await png());
+    }
+    await click('flat3');
+    await center();
+    assert.match(await text('info3'), new RegExp(name + '.*长 6 格'));
+    await key('2');
+  }
+  assert.equal(await base(), dryBase);
+  await action("el('boards').children[2].click()");
+  assert.deepEqual(
+    (await task()).structures.map((s) => [s.style, s.z, s.w, s.d]),
+    [
+      ['teak', 217.5, 2, 6],
+      ['log', 214, 1, 6],
+      ['log', 211, 1, 6],
+      ['log', 210, 1, 6],
+    ],
+  );
+  const eastBase = await base();
+  const saveEast = async (title) => {
+    const { writeFileSync } = require('node:fs');
+    const { join } = require('node:path');
+    writeFileSync(join(__dirname, '../docs/images/项目-' + title + '.png'), await png());
+  };
+  for (const z of [214, 218, 211, 210]) {
+    await action(
+      "el('coords').click();el('jumpX').value=452;el('jumpZ').value=" +
+        z +
+        ";el('jumpForm').requestSubmit()",
+    );
+    await key('3');
+    await click('home3');
+    await click('area3');
+    await action(
+      "if(el('grid').checked)el('grid').click();if(el('names3').checked)el('names3').click();",
+    );
+    if (process.env.MOBUILD_STYLE_IMAGES === '1' && z === 214) {
+      await click('flat3');
+      for (let i = 0; i < 13; i++) await key('ArrowRight');
+      await click('in3');
+      await click('in3');
+      await saveEast('东河四桥俯视');
+      for (let i = 0; i < 4; i++) await key('ArrowLeft');
+      for (let i = 0; i < 9; i++) await key('ArrowDown');
+      await saveEast('东河四桥');
+    }
+    if (process.env.MOBUILD_STYLE_IMAGES === '1' && z === 218) {
+      for (let i = 0; i < 7; i++) await key('ArrowRight');
+      for (let i = 0; i < 2; i++) await key('ArrowDown');
+      for (let i = 0; i < 4; i++) await click('in3');
+      await saveEast('庭院柚木桥');
+    }
+    await click('flat3');
+    await center();
+    assert.match(
+      await text('info3'),
+      z === 218 ? /庭院柚木桥.*长 6 格.*宽 2 格.*高半格/ : /简木板桥.*长 6 格/,
+    );
+    await key('2');
+  }
+  assert.equal(await base(), eastBase);
   assert.deepEqual(errors, []);
-  console.log('蔷薇水庭与林湾岛通过木桥与木坡道的放置、三维拾取、收回、出图和撤销检查');
+  console.log(
+    '桥坡通过蔷薇水庭、林湾岛、广场半格、干沟双桥和东河四桥的放置、三维拾取、换款、重开、出图和撤销检查',
+  );
 };

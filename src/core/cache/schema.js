@@ -20,6 +20,7 @@ export const layers = [
   'Farmland',
   'OpenArea',
 ];
+export const waterLayers = ['Fishing', 'RiverBank', 'Cliff', 'SeaCatchingArea'];
 export const columns = [
   'X',
   'Z',

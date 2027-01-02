@@ -6,6 +6,7 @@ import {
   filename,
   maxBoards,
   maxParts,
+  nextBoardId,
   readProject,
   writeProject,
 } from '../core/project.js';
@@ -133,16 +134,25 @@ export function attachProjects(editor, restore) {
     if (blocked()) return;
     const boards = state.project.boards;
     if (boards.length >= maxBoards) throw Error('每个项目最多 ' + maxBoards + ' 张蓝图');
-    let n = 2;
-    while (boards.some((b) => b.id === 'plan-' + n)) n++;
     boards.push({
-      id: 'plan-' + n,
+      id: nextBoardId(boards),
       name,
       ...(copy && state.board.guide ? { guide: state.board.guide } : {}),
       plan: copy ? structuredClone(state.board.plan) : fresh(),
       stack: copy ? structuredClone(state.board.stack) : newStack(),
     });
     changeSheet(boards.length - 1);
+    mark();
+  }
+  function importBoard(board) {
+    const { boards } = state.project;
+    if (blocked() || boards.length >= maxBoards || board.id !== nextBoardId(boards))
+      throw Error('项目已变化，请重新预览。');
+    const before = structuredClone({ plan: state.board.plan, stack: state.board.stack });
+    boards.push(board);
+    changeSheet(boards.length - 1);
+    state.history.past.push(before);
+    state.history.recent = board.stack.steps.at(-1).bounds;
     mark();
   }
   function deleteBoard() {
@@ -303,6 +313,7 @@ export function attachProjects(editor, restore) {
     save,
     changeSheet,
     addBoard,
+    importBoard,
     deleteBoard,
     keepPart,
   };

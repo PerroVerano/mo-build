@@ -21,17 +21,21 @@ async function saveFile(dialog, parent, name, bytes) {
   }
   const extension = extname(name).slice(1);
   const terrain = extension === 'json' && name.startsWith('莫建-PetitMaker-禾夏-');
+  const observations = name === '莫建-水体实测.json';
   const format = terrain
     ? '谷地工坊地形'
-    : name === '莫建-主题.json'
-      ? '外观主题'
-      : formats[extension];
+    : observations
+      ? '水体实测'
+      : name === '莫建-主题.json'
+        ? '外观主题'
+        : formats[extension];
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-    title: terrain
-      ? '导出' + format
-      : name.startsWith('莫建-物品库-')
-        ? '导出物品库备份'
-        : '保存' + format,
+    title:
+      terrain || observations
+        ? '导出' + format
+        : name.startsWith('莫建-物品库-')
+          ? '导出物品库备份'
+          : '保存' + format,
     defaultPath: name,
     filters: [{ name: format, extensions: [extension] }],
   });

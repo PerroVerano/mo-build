@@ -102,11 +102,11 @@ module.exports = async function testBuilder({
   await button('buildDone');
   assert.equal(await text('buildDone'), '完成并继续');
   assert.doesNotMatch(await text('buildModes'), /用地示意/);
-  assert.match(await text('buildAmount'), /720 格 · 6 笔/);
-  assert.match(await text('buildDetail'), /使用 3×3 笔刷/);
+  assert.match(await text('buildAmount'), /597 格 · 7 笔/);
+  assert.match(await text('buildDetail'), /先用 1×1，第 3 笔换 3×3，第 7 笔换 2×2/);
   await button('buildNext');
-  assert.match(await text('buildAmount'), /560 格 · 5 笔/);
-  assert.match(await text('buildDetail'), /先用 3×3，第 5 笔换 2×2/);
+  assert.match(await text('buildAmount'), /671 格 · 8 笔/);
+  assert.match(await text('buildDetail'), /先用 3×3，第 6 笔换 1×1/);
   await mode('learn');
   const openFixture = async () => {
     await fileInput('buildFile', projectFile, '林湾岛.mobuild');

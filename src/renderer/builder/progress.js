@@ -25,6 +25,7 @@ export async function progressFor(window, identity, guide) {
     mode: guide.mode,
     brush: guide.brush,
     persistent: false,
+    revision: 0,
     bind(current) {
       steps = current.steps;
       status.mode = current.mode;
@@ -34,6 +35,7 @@ export async function progressFor(window, identity, guide) {
       for (let i = 0; i < steps.length; i++) refresh(i);
     },
     toggle(i, units = steps[i].units) {
+      status.revision++;
       const remove = status.covered(units);
       for (const id of units) {
         if (remove) bits[id >> 3] &= ~(1 << (id & 7));
@@ -43,6 +45,7 @@ export async function progressFor(window, identity, guide) {
       status.save();
     },
     reset() {
+      status.revision++;
       bits.fill(0);
       done.clear();
       partial.clear();
@@ -58,6 +61,9 @@ export async function progressFor(window, identity, guide) {
       }
     },
   };
+  // A field survey is private to this builder session. Its checklist has
+  // no storage key and cannot overwrite the design's manual progress.
+  if (guide.review) return status;
   try {
     // Hash the input and ordinal schema, never a mode's presentation or
     // order. Do not write coordinates or project data to the storage key.

@@ -1,5 +1,6 @@
 import { itemPosition } from '../../core/construction.js';
 import { control } from '../controls.js';
+import { creditTitle } from '../credits.js';
 import { eachChange, stepObjects } from '../../core/steps.js';
 import { W, H } from '../../core/island.js';
 
@@ -16,6 +17,7 @@ const symbols = {
   detach: 'layers',
   agent: 'agent',
   layout: 'sheet',
+  terrainImport: 'map',
 };
 const colors = ['#8ab8ff', '#6fe0bd', '#c3a7ff', '#f7c07a', '#f69ba8', '#83d9ec'];
 
@@ -131,7 +133,10 @@ export function layerList(editor, actions) {
     const coords = 'X ' + x + (x === a ? '' : '–' + a) + '　Z ' + z + (z === b ? '' : '–' + b);
     const name = btn(
       symbols[step.kind],
-      step.title + '\n' + coords,
+      step.title +
+        '\n' +
+        coords +
+        (step.origin ? '\n' + creditTitle(step.origin.name, step.origin) : ''),
       (e) => actions.chooseStep(step, e),
       step.title,
     );

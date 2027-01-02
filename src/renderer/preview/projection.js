@@ -1,5 +1,7 @@
 import { worldBounds } from '../../core/island.js';
+import { corners } from '../../core/corners.js';
 import { nearPlane } from '../overlay.js';
+import { riverDepth, surfaceLevel } from './water.js';
 
 // 45° vertical field of view. Limit the horizontal angle on wide canvases.
 // Orthographic projection is the same transform with no depth scaling.
@@ -125,7 +127,7 @@ export function rayRange(ray, left, right, bottom, top, low, high) {
 // ground can still hit a cliff, but must never march out into the sky.
 export function terrainHit(ray, sample) {
   const [left, right, bottom, top] = worldBounds;
-  const range = rayRange(ray, left, right + 1, bottom, top + 1, 0, 7);
+  const range = rayRange(ray, left, right + 1, bottom, top + 1, -riverDepth, 7);
   if (!range) return null;
   const { x, z, h, dx, dz, dh } = ray;
   const [start, end] = range;
@@ -139,11 +141,9 @@ export function terrainHit(ray, sample) {
   let tx = next(x, dx),
     tz = next(z, dz);
   const sx = step(dx),
-    sz = step(dz),
-    sh = step(dh);
-  let th = dh < -1e-10 ? (Math.floor(h + start * dh) - h) / dh : Infinity;
-  // Visit each crossed cell and each exact horizontal terrace. Only tiles
-  // with trimmed corners need extra samples inside the square.
+    sz = step(dz);
+  // Step to the actual surface in each cell, including fractional water
+  // levels. Keep the integer construction height on the returned cell.
   for (let t = start; t <= end + 1e-9;) {
     // A grazing ray advances by less than cellAt's boundary tolerance.
     // Step inside the crossed edge in grid units, independent of its slope.
@@ -152,11 +152,22 @@ export function terrainHit(ray, sample) {
     const a = x + dx * t + (crossX ? Math.sign(dx) * 1e-8 : 0),
       b = z + dz * t + (crossZ ? Math.sign(dz) * 1e-8 : 0);
     const cell = sample(a, b);
-    if (cell && cell.h[0] >= h + dh * t - 1e-9) return { x: a, z: b, cell, t };
+    const level = cell && surfaceLevel(cell, a, b);
+    if (cell && level >= h + dh * t - 1e-9) return { x: a, z: b, cell, level, t };
+    let nextHit = cell && dh < -1e-10 ? (level - h) / dh : Infinity;
+    if (cell?.bank) {
+      // A ray can enter the dry half before reaching the water or pass
+      // over it into the wet half. Visit the diagonal before either plane.
+      const [u, v] = corners[cell.bank];
+      const speed = u * dx + v * dz;
+      if (Math.abs(speed) > 1e-10) {
+        const edge = ((cell.x + 0.5 - x) * u + (cell.z + 0.5 - z) * v) / speed;
+        if (edge >= t - 1e-9) nextHit = Math.min(nextHit, edge + 1e-7);
+      }
+    }
     if (crossX) tx += sx;
     if (crossZ) tz += sz;
-    if (th <= t + 1e-9) th += sh;
-    t = Math.min(tx, tz, th, cell?.ridge || cell?.fill ? t + 0.06 : Infinity);
+    t = Math.min(tx, tz, nextHit, cell?.ridge || cell?.fill ? t + 0.06 : Infinity);
   }
   return null;
 }

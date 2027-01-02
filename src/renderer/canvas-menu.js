@@ -174,7 +174,7 @@ export function attachCanvasMenu(editor) {
       if (placement.pick(plan.structures.indexOf(s), structureCenter(s), true, true) && rotate)
         placement.rotate();
     };
-    action('move', '移动或调整尺寸', adjust(false), { id: 'moveStructure', disabled: lock });
+    action('move', '移动、换款或调整尺寸', adjust(false), { id: 'moveStructure', disabled: lock });
     action('rotate', '旋转 90°', adjust(true), { id: 'turnStructure', disabled: lock });
     action(
       'copy',
@@ -336,8 +336,8 @@ export function attachCanvasMenu(editor) {
     if (hasMarker(state.board.plan, floor.x, floor.z)) {
       const lock = lockAt(state.board.stack, 'zone', idx(floor.x, floor.z));
       for (const [kind, label] of [
-        ['bridge', '木桥'],
-        ['ramp', '木坡道'],
+        ['bridge', '桥梁'],
+        ['ramp', '坡道'],
       ])
         action(
           'build',

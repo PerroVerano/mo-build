@@ -40,7 +40,9 @@ test('只读查找 PlayCover 及 Windows 固定目录，只返回逐格地形、
         'plants',
         'supports',
         'trims',
+        'waterLayers',
       ]);
+      assert.deepEqual(result.survey.waterLayers, []);
       assert.deepEqual(Object.keys(result.survey.supports).sort(), ['levels', 'regions']);
       assert.deepEqual(result.houses, [{ x: 407.5, z: 220.5, turn: 1 }]);
       assert.doesNotMatch(

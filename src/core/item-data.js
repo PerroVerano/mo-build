@@ -160,7 +160,7 @@ export function facilityKind(r) {
   if (!r || r.type === 35 || r.variantOf || !r.entityId) return;
   if (r.clientSize && r.name.includes('桥')) return 'bridge';
   if (r.group !== '户外布设 · 建筑设施') return;
-  if (/坡道|斜坡|阶梯|楼梯|台阶/.test(r.name)) return 'ramp';
+  if (/坡道|斜坡|草坡|石阶|阶梯|楼梯|台阶/.test(r.name)) return 'ramp';
   if (r.name.includes('桥')) return 'bridge';
 }
 

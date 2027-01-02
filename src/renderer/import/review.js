@@ -1,8 +1,10 @@
 import { definitions } from '../../core/construction.js';
+import { structureStyles, plazaLanding } from '../../core/structures.js';
 import { createIsland, fresh } from '../../core/island.js';
 import { isPlant } from '../../core/rules.js';
 import { importTerrain } from '../../core/terrain.js';
 import { defaultChoices, importFeatures, isPlantSite } from '../../core/import/features.js';
+import { suggestedCrossing } from '../../core/import/crossings.js';
 import { assessImport } from '../../core/import/layout.js';
 import { compareSurveys } from '../../core/import/compare.js';
 import { readCacheFiles } from '../terrain-files.js';
@@ -93,9 +95,17 @@ export function attachLayoutReview(editor, redraw) {
     const n = current.features.entries.filter(isPlantSite).length;
     const text = layoutSummary(ready.accepted, n);
     const extra = saved.size - ready.accepted.length;
+    const gaps = current.features.entries.filter(
+      (p) =>
+        p.kind === 'ramp' &&
+        ready.manual.has(p.key) &&
+        !saved.has(p.key) &&
+        !ready.covered.has(p.key),
+    ).length;
     $('surveySummary').textContent =
-      (n || ready.accepted.length || extra ? text : '可与旧缓存对比') +
-      (extra ? ' · 已跳过 ' + extra : '');
+      (n || ready.accepted.length || extra ? text : gaps ? '' : '可与旧缓存对比') +
+      (extra ? ' · 已跳过 ' + extra : '') +
+      (gaps ? (n || ready.accepted.length || extra ? ' · ' : '') + '坡道待核 ' + gaps : '');
     return toggle.checked ? ready.plan : housePlan;
   }
   function notice(message = '', warning = false) {
@@ -118,7 +128,7 @@ export function attachLayoutReview(editor, redraw) {
     if (child && !locate) child.scrollIntoView({ block: 'nearest' });
     map.focus(i, locate);
   }
-  function choose(p, value, i) {
+  function choose(p, value, i, focusControl = 'select,input') {
     const next = new Map(draft);
     if (value) next.set(p.key, value);
     else next.delete(p.key);
@@ -133,41 +143,72 @@ export function attachLayoutReview(editor, redraw) {
     active = i;
     renderList(true);
     const row = list.querySelector('[data-index="' + active + '"]');
-    row?.querySelector('select,input')?.focus({ preventScroll: true });
+    row?.querySelector(focusControl)?.focus({ preventScroll: true });
   }
   function control(p, i) {
     const label = describePoint(p)[0];
     const problem = result.problems.get(p.key);
     const options = result.choices.get(p.key);
     if (options) {
+      const group = document.createElement('div');
+      group.className = 'crossing-fields';
       const select = document.createElement('select');
-      const name = p.kind === 'bridge' ? '木桥' : '木坡道';
+      select.className = 'crossing-style';
+      if (result.covered.has(p.key)) {
+        select.disabled = true;
+        select.setAttribute('aria-label', label + ' 已合并');
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = '已合并';
+        select.append(option);
+        group.append(select);
+        return group;
+      }
+      const [code, id] = (draft.get(p.key) || '').split('|');
       const choices = [
         ['', '不导入'],
         ['mark', '仅标记'],
-        ['wood', name + ' · 宽 1 格'],
-        ['wood2', name + ' · 宽 2 格'],
       ];
-      for (const row of facilities[p.kind]) {
-        choices.push(
-          ['wood|' + row.id, '1 格 · ' + row.name],
-          ['wood2|' + row.id, '2 格 · ' + row.name],
-        );
+      for (const [style, name] of Object.entries(structureStyles[p.kind])) {
+        if (options[style]) choices.push([style, name + ' · 宽 1 格']);
+        if (options[style + '2']) choices.push([style + '2', name + ' · 宽 2 格']);
       }
       for (const [value, text] of choices) {
         const option = document.createElement('option');
-        const issue = options[value.split('|')[0]]?.problem;
+        const issue = options[value]?.problem;
         option.value = value;
         option.textContent = text;
         option.disabled = !!issue;
         if (issue) option.title = issue;
         select.append(option);
       }
-      select.value = draft.get(p.key) || '';
-      select.setAttribute('aria-label', label + ' 导入方式');
+      select.value = code;
+      select.title = select.selectedOptions[0]?.textContent ?? '';
+      select.setAttribute('aria-label', label + ' 导入款式和宽度');
       select.classList.toggle('chosen', !!select.value);
-      select.onchange = () => choose(p, select.value, i);
-      return select;
+      select.onchange = () =>
+        choose(p, select.value + (id && options[select.value]?.model ? '|' + id : ''), i);
+      group.append(select);
+      // The model and the catalogue id are independent. Changing only the
+      // finish or width must not silently discard a load-bearing binding.
+      if (options[code]?.model && facilities[p.kind].length) {
+        const binding = document.createElement('select');
+        binding.className = 'crossing-id';
+        binding.setAttribute('aria-label', label + ' 物品库型号');
+        for (const spec of [null, ...facilities[p.kind]]) {
+          const opt = document.createElement('option');
+          opt.value = spec?.id ?? '';
+          opt.textContent = spec?.name ?? '通用 · 未计负荷';
+          binding.append(opt);
+        }
+        binding.value = id ?? '';
+        binding.title = binding.selectedOptions[0].textContent;
+        binding.classList.toggle('chosen', !!id);
+        binding.onchange = () =>
+          choose(p, code + (binding.value ? '|' + binding.value : ''), i, '.crossing-id');
+        group.append(binding);
+      }
+      return group;
     }
     if (isPlantSite(p)) {
       const select = plantMenu.cloneNode(true);
@@ -197,24 +238,29 @@ export function attachLayoutReview(editor, redraw) {
         button = document.createElement('button');
       row.dataset.index = String(i);
       row.classList.toggle('focused', active === i);
-      const [label, explanation] = describePoint(p);
-      const problem = result.problems.get(p.key);
-      const note = document.createElement('small');
-      note.textContent =
-        problem || explanation + (result.tentative.has(p.key) ? ' · 支撑待定' : '');
       const options = result.choices.get(p.key);
       const model = options?.[draft.get(p.key)]?.model;
-      if (model && p.kind === 'bridge')
-        note.textContent += ' · 总长 ' + model.d + ' 格 · 两端各半格';
+      const [label, explanation] = describePoint(p, model);
+      const problem = result.problems.get(p.key);
+      const note = document.createElement('small');
+      const covered = result.covered.has(p.key);
+      note.textContent =
+        problem || explanation + (result.tentative.has(p.key) ? ' · 支撑待定' : '');
+      if (plazaLanding(model ?? options?.wood.model, current.island.lots))
+        note.textContent += ' · 广场和友邻中心外沿搭半格';
       if (model?.id) {
         const spec = definitions.get(model.id);
         note.textContent += ' · ' + spec.name + ' · 负荷 ' + (spec.loadValue ?? '未计');
       }
-      if (options && !problem && options.wood.problem && !model)
-        note.textContent += ' · ' + options.wood.problem;
+      const unavailable = options?.[suggestedCrossing(p)].problem;
+      if (!problem && unavailable && !model) note.textContent += ' · ' + unavailable;
+      if (covered) note.textContent = '已由相邻宽坡覆盖，调整宽度后可单独选择';
       note.classList.toggle(
         'warning',
-        !!problem || result.manual.has(p.key) || !!(options?.wood.problem && !model),
+        !covered &&
+          (!!problem ||
+            (result.manual.has(p.key) && !draft.has(p.key)) ||
+            !!(unavailable && !model)),
       );
       button.className = 'survey-point';
       button.title = '定位到地图 · ' + explanation;
@@ -241,7 +287,9 @@ export function attachLayoutReview(editor, redraw) {
   }
   function recommended(p) {
     if (!selectable(p) || result.problems.has(p.key) || draft.has(p.key)) return '';
-    if (result.choices.get(p.key)?.wood.model) return 'wood';
+    if (p.kind === 'ramp' && result.manual.has(p.key)) return '';
+    const symbol = suggestedCrossing(p);
+    if (result.choices.get(p.key)?.[symbol].model) return symbol;
     if (!isPlantSite(p)) return 'mark';
     if (result.tentative.has(p.key) || p.kind === 'arc') return '';
     if (result.manual.has(p.key)) {
@@ -289,7 +337,7 @@ export function attachLayoutReview(editor, redraw) {
         p.change ||
         (!selectable(p)
           ? 'info'
-          : draft.has(p.key)
+          : draft.has(p.key) || result.covered.has(p.key)
             ? 'chosen'
             : result.problems.has(p.key) || result.manual.has(p.key)
               ? 'check'

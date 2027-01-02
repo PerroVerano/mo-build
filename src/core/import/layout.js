@@ -1,7 +1,7 @@
 import { corners, cornerDirection, ridgeCuts, setRidgeCorner } from '../corners.js';
 import { idx, W, heightMarker, heightSource } from '../island.js';
 import { isStructure } from '../structures.js';
-import { crossingChoices } from './crossings.js';
+import { crossingChoices, suggestedCrossing } from './crossings.js';
 import { halfCell, itemAnchor, supportBounds } from '../grid.js';
 import {
   definitions,
@@ -24,7 +24,14 @@ import {
   shoreProblem,
 } from '../rules.js';
 import { areaLoads, planObjects, projectLoads, changeProblem } from '../loads.js';
-import { featureKey, isPlantSite, isTree, isTrim, ridgeGroundProblem } from './features.js';
+import {
+  featureKey,
+  isPlantSite,
+  isTree,
+  isTrim,
+  needsRampReview,
+  ridgeGroundProblem,
+} from './features.js';
 
 const integer = (x, z) => Number.isInteger(x) && Number.isInteger(z);
 const land = (island, x, z) => onLand(island, x, z) && island.shapes[3 * idx(x, z)] === 3;
@@ -152,6 +159,7 @@ export function assessImport(island, houses, entries, selection, record = false)
   const accepted = [],
     problems = new Map(),
     choices = new Map(),
+    covered = new Set(),
     manual = new Set(),
     tentative = new Set();
   const unselected = [];
@@ -210,11 +218,15 @@ export function assessImport(island, houses, entries, selection, record = false)
       } else if (isStructure(p)) {
         const options = crossingChoices(island, plan, occupied, p, symbol);
         choices.set(p.key, options);
-        if (symbol === 'auto' && !record) symbol = options.wood.model ? 'wood' : 'mark';
-        const selected = Object.hasOwn(options, symbol) ? options[symbol] : null;
+        if (needsRampReview(p)) manual.add(p.key);
+        const suggestion = suggestedCrossing(p);
+        if (symbol === 'auto' && !record && !needsRampReview(p))
+          symbol = options[suggestion].model ? suggestion : 'mark';
+        const selected =
+          typeof symbol === 'string' && Object.hasOwn(options, symbol) ? options[symbol] : null;
         if (!symbol) {
-          if (!options.wood.model && options.mark.problem) problem = options.mark.problem;
-        } else if (!selected) problem = '请选择木制模型或保留标记';
+          if (!options[suggestion].model && options.mark.problem) problem = options.mark.problem;
+        } else if (!selected) problem = '请选择可用款式或保留标记';
         else if (selected.problem) problem = selected.problem;
         else if (selected.model) {
           const changes = projectLoads(loads, [], [selected.model]);
@@ -222,6 +234,8 @@ export function assessImport(island, houses, entries, selection, record = false)
           if (!problem) {
             applyLoads(changes);
             plan.structures.push(selected.model);
+            if (p.neighbor && selected.model.w === 2 && !selection.get(p.neighbor.key))
+              covered.add(p.neighbor.key);
           }
         } else for (const [x, z] of selected.cells) plan.ground[idx(x, z)] = 10;
       } else {
@@ -257,7 +271,8 @@ export function assessImport(island, houses, entries, selection, record = false)
     if (issue) throw Error(describe(issue));
     stack = stack ? addLayer(stack, '图层 1') : newStack();
   }
-  return { plan, accepted, manual, tentative, problems, stack, choices };
+  for (const key of covered) problems.delete(key);
+  return { plan, accepted, manual, covered, tentative, problems, stack, choices };
 }
 
 export function importedBoard(island, houses, selected) {

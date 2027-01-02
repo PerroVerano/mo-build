@@ -80,6 +80,7 @@ export function attachPaint(editor, view, controls) {
       old?.cut === q?.cut &&
       old?.ridge === q?.ridge &&
       old?.notch === q?.notch &&
+      old?.baseKind === q?.baseKind &&
       old?.kind === q?.kind
     )
       return;

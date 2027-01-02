@@ -49,8 +49,14 @@ function garden(side,pillar,notch,incline) {
     // array, this passes through the binary reader and triangle sampler.
     rect(404.5,218.5,1,1,2);
     rect(404.5,221.5,1,1,3);
-    const ramp=[[404.5,219.5,2],[405.5,219.5,2],[405.5,221.5,3],[404.5,221.5,3]];
-    tiles.push(tileBytes(ramp.map(([x,z,h])=>[(x-415.5)*0.6,h*0.6,(z-207.5)*0.6]),3));
+    // The split version leaves both centre samples uncovered. Its two
+    // quarter-tile offsets can still be measured independently.
+    const strips=incline===true?[[404.5,405.5]]:[[404.5,404.875],[405.125,405.5]];
+    if(incline!=='single' || !side) for(const [l,r] of strips){
+      const ramp=[[l,219.5,2],[r,219.5,2],[r,221.5,3],[l,221.5,3]];
+      tiles.push(tileBytes(ramp.map(([x,z,h])=>[(x-415.5)*0.6,h*0.6,(z-207.5)*0.6]),3));
+    }
+    if(incline==='blocked') rect(404.9,219.75,.2,.5,4);
   }
   if(pillar) {
     // A one-cell summit and the surrounding lower walkable ring on each mesh.

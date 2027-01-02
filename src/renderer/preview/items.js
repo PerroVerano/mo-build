@@ -90,6 +90,24 @@ export function firstStructure(structures, height, ray, gain) {
     );
     if (!range || (hit && range[0] >= hit.t)) continue;
     const origin = [ray.x - x, ray.z - z, (ray.h - base) * gain];
+    // The ends of a log bridge are bare bank between two posts. Keep
+    // those half-tile landings selectable even without planks over them.
+    if (structure.kind === 'bridge' && structure.style === 'log' && direction[2] < 0) {
+      const t = (0.01 - origin[2]) / direction[2];
+      const u = ray.x + ray.dx * t,
+        v = ray.z + ray.dz * t;
+      const along = structure.turn % 2 ? u - left : v - bottom;
+      if (
+        t >= ray.near &&
+        t < (hit?.t ?? Infinity) &&
+        u >= left &&
+        u < left + w &&
+        v >= bottom &&
+        v < bottom + d &&
+        Math.min(along, structure.d - along) <= FLOOR_OFFSET
+      )
+        hit = { structure, t, base, x: u, z: v };
+    }
     const data = structureTemplate(structure);
     const point = (j) => [data[j], data[j + 2], data[j + 1] * gain + data[j + 3]];
     for (let j = 0; j < data.length; j += 24) {

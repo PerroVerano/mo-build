@@ -137,6 +137,10 @@ export function compareTerrain(guide, terrain, { selection, previous, stale = fa
   return {
     cells,
     counts,
+    terrain,
+    selection,
+    waterScope: selection ?? (guide.instance ? box : null),
+    stale,
     manual,
     overlap,
     groups: terrainGroups(cells),

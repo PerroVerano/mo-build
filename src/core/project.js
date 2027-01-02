@@ -1,4 +1,4 @@
-import { validStructure, validStructures } from './structures.js';
+import { validStructure, validStructures, plazaLanding } from './structures.js';
 import { isArc } from './corners.js';
 import { creditsOf, partIdentity } from './credits.js';
 import { habitats } from './habitats/catalog.js';
@@ -112,7 +112,7 @@ export function reservationConflict(plan, lots) {
   for (const [x, b, w, d] of lots) {
     if (plan.instances.some((part) => overlaps(part, { x, z: b + d - 1, w, d })))
       return '固定用地与已放置组件重叠';
-    if (plan.structures.some((s) => intersectsTerrain(s, x, b, w, d)))
+    if (plan.structures.some((s) => intersectsTerrain(s, x, b, w, d) && !plazaLanding(s, lots)))
       return '固定用地与桥坡设施重叠';
     if (plan.items.some((item) => intersectsTerrain(item, x, b, w, d)))
       return '固定用地与已摆放物品重叠';
@@ -239,6 +239,12 @@ export function uniqueName(name, items) {
     const candidate = name.slice(0, 58) + ' ' + n;
     if (!taken.has(candidate)) return candidate;
   }
+}
+
+export function nextBoardId(boards) {
+  let n = 2;
+  while (boards.some((b) => b.id === 'plan-' + n)) n++;
+  return 'plan-' + n;
 }
 
 function parse(text, format, limit, title) {

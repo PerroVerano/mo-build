@@ -198,15 +198,15 @@ test('高效模式只用 1×1、2×2、3×3 方形笔刷，所有起止点精确
   for (const width of [0, 1.5, 4, 6, 9]) assert.throws(() => sweeps([0], width), /笔宽/);
 });
 
-test('蔷薇水庭的 1280 格地基按游戏笔宽拆成 11 笔，覆盖完整且互不重叠', () => {
+test('蔷薇水庭的 1268 格地基按游戏笔宽拆成 15 笔，覆盖完整且互不重叠', () => {
   const guide = partGuide(garden, 'efficient');
   assert.equal(guide.brush, 3);
   const foundation = guide.steps.filter((step) => step.kind === 'raise' && step.value === 1);
   const strokes = foundation.flatMap((step) => step.rects.map((r) => r.sweep));
-  assert.equal(strokes.length, 11);
+  assert.equal(strokes.length, 15);
   const covered = strokes.flatMap(drag);
-  assert.equal(covered.length, 1280);
-  assert.equal(new Set(covered).size, 1280);
+  assert.equal(covered.length, 1268);
+  assert.equal(new Set(covered).size, 1268);
   assert.deepEqual(sort(covered), sort(guide.tasks.get('raise').get(1)));
 });
 

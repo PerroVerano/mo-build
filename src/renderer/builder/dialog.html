@@ -19,6 +19,11 @@
     <button id="buildClose" data-dismiss data-icon="close" title="返回编辑器 (Esc)"></button>
   </div>
   <div id="buildMessage" role="status" hidden></div>
+  <div id="buildRemainder" hidden>
+    <strong>剩余施工</strong>
+    <span id="buildRemainderInfo"></span>
+    <button id="buildReturn">返回原计划</button>
+  </div>
   <div class="build-body">
     <div class="build-index">
       <button id="buildOverview" data-icon="map">
@@ -153,6 +158,11 @@
     </div>
     <div class="check-side">
       <div id="checkManual"></div>
+      <div id="checkTabs" class="seg" role="group" aria-label="实景核对视图" hidden>
+        <button id="checkDiffTab">地形差异</button>
+        <button id="checkProgressTab">施工对照</button>
+        <button id="checkWaterTab">水体生态</button>
+      </div>
       <div id="checkIntro">
         <strong>读取一份最新地形</strong>
         <p>先在游戏中保存并退出建设模式，等缓存更新后再读取。也可以选择地形 ZIP 或逐格层高 CSV。</p>
@@ -207,10 +217,95 @@
         </div>
         <small id="checkOther"></small>
       </div>
+      <div id="checkOperations" class="check-extra" hidden>
+        <select id="checkOperationKind" aria-label="施工对照分类"></select>
+        <small id="checkOperationNote"></small>
+        <div id="checkOperationList" class="check-rows" aria-label="施工对照位置"></div>
+        <small>按坐标和目标层逐次对照升降，路面、物品和修边仍以手动勾选为准。</small>
+      </div>
+      <div id="checkWater" class="check-extra" hidden>
+        <select id="waterLayer" aria-label="水体观察图层">
+          <optgroup label="由地形推算">
+            <option value="pools">水体与岸线</option>
+            <option value="changes">水体变化</option>
+            <option value="banks">可能站立的岸边</option>
+            <option value="candidates">岸边候选水格</option>
+          </optgroup>
+          <optgroup label="缓存原坐标">
+            <option value="Fishing">钓鱼区 · Fishing</option>
+            <option value="RiverBank">河岸 · RiverBank</option>
+            <option value="Cliff">山崖 · Cliff</option>
+            <option value="SeaCatchingArea">赶海区 · SeaCatchingArea</option>
+          </optgroup>
+          <optgroup label="玩家实测">
+            <option value="sightings">实测见鱼点</option>
+            <option value="records">全部实测记录</option>
+            <option value="trials">改造前后对照</option>
+          </optgroup>
+        </select>
+        <strong id="waterSummary"></strong>
+        <small id="waterBasis"></small>
+        <div id="waterList" class="check-rows" aria-label="水体和实测位置"></div>
+        <div id="waterTools">
+          <button id="waterAdd">记录实测</button>
+          <button id="waterImport" title="追加水体实测 JSON，重复记录会略过">读回</button>
+          <button id="waterExport" title="导出本次实测 JSON" disabled>导出</button>
+          <input id="waterFile" type="file" accept=".json" hidden />
+        </div>
+        <small id="waterReminder">刷鱼条件待核，不能据此判断鱼塘无效。</small>
+        <form id="waterForm" hidden>
+          <strong>本次只改变一个条件</strong>
+          <small>在图上点选观察位置，也可直接填写坐标。读回旧记录只供对照。</small>
+          <label>
+            对照组名
+            <input id="waterTrial" required maxlength="36" placeholder="如 北岸 1" />
+          </label>
+          <label>
+            游戏版本
+            <input id="waterVersion" required maxlength="36" />
+          </label>
+          <label>
+            水体类型
+            <select id="waterScenario"></select>
+          </label>
+          <label>
+            改造变量
+            <select id="waterVariable"></select>
+          </label>
+          <label>
+            观察阶段
+            <select id="waterPhase"></select>
+          </label>
+          <label>
+            时长（分钟）
+            <input id="waterMinutes" type="number" min="0.01" max="1440" step="any" required />
+          </label>
+          <label>
+            X
+            <input type="number" id="waterX" min="321" max="514" required />
+          </label>
+          <label>
+            Z
+            <input type="number" id="waterZ" min="132" max="310" required />
+          </label>
+          <label>
+            实测结果
+            <select id="waterResult"></select>
+          </label>
+          <label class="water-wide">
+            备注或反例说明
+            <input maxlength="160" id="waterNote" />
+          </label>
+          <button id="waterCancel" type="button">取消</button>
+          <button id="waterSubmit" type="submit" class="primary">记入本次对照</button>
+        </form>
+        <small id="waterStatus" role="status" hidden></small>
+      </div>
     </div>
   </div>
   <div class="check-foot">
     <small>仅本次查看 · 不改蓝图、游戏存档和手动进度</small>
     <button data-dismiss>返回分步建设</button>
+    <button id="checkRemaining" class="primary" hidden>只看剩余</button>
   </div>
 </dialog>

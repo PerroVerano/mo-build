@@ -31,6 +31,22 @@ export function creditsOf({ author, sourceUrl }) {
   return result;
 }
 
+// Source titles belong to the imported map. A board or layer title is
+// editable independently, so neither can serve as the attribution record.
+export function mapCredit(raw) {
+  const name = raw?.name;
+  if (typeof name !== 'string' || !name.trim() || name.length > 64 || controls.test(name))
+    throw Error('导入地图的原名无效');
+  const value = { name: name.trim(), ...creditsOf(raw) };
+  if (raw.description !== undefined) {
+    const text = raw.description;
+    if (typeof text !== 'string' || text.length > 400 || controls.test(text))
+      throw Error('导入地图的说明无效');
+    if (text.trim()) value.description = text.trim();
+  }
+  return value;
+}
+
 // A project can refer to a local creation record. The ID alone does not
 // establish authorship, and a shareable component never carries this field.
 export function partIdentity(part) {

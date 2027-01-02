@@ -19,6 +19,7 @@ function desktopMenu() {
       submenu: [
         action('新建项目…', 'newProject', 'CmdOrCtrl+N'),
         action('打开项目…', 'openPlan', 'CmdOrCtrl+O'),
+        action('导入谷地工坊地形…', 'importPetit'),
         action('最近打开…', 'recentProjects'),
         action('打开林湾岛示例', 'exampleProject'),
         action('关闭项目', 'closeProject', 'CmdOrCtrl+W'),

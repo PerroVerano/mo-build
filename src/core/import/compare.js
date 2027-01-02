@@ -1,7 +1,7 @@
 import { idx, heightSource, N, W, worldBounds } from '../island.js';
 import { referenceNames } from '../construction.js';
 import { inBounds } from '../cache/lattice.js';
-import { featureKey, isTree, isTrim } from './features.js';
+import { featureKey, isTree, isTrim, needsRampReview } from './features.js';
 
 const directions = ['南', '西', '北', '东'];
 const turns = ['', '西北', '东北', '东南', '西南'];
@@ -45,14 +45,20 @@ function groupAt(snapshot, opposite, uncertain) {
     for (const p of houses) add('住宅', p, '朝' + directions[p.turn]);
   for (const p of features.entries) {
     if (p.kind === 'ramp') {
-      if (survey.measured && other.measured)
+      if (survey.measured && other.measured && !uncertain.has(featureKey(p)))
         add('坡道', p, '向' + ['北', '东', '南', '西'][p.turn] + ' · 第 ' + p.level + ' 层');
     } else if (p.kind === 'bridge') {
       if (survey.bankKnown && other.bankKnown)
         add(
           '桥位',
           p,
-          (p.axis === 'x' ? '东西' : '南北') + ' ' + p.span + ' 格 · 第 ' + p.level + ' 层',
+          (p.axis === 'x' ? '东西' : '南北') +
+            '向 · 内侧采样 ' +
+            p.span +
+            ' 格 · 第 ' +
+            p.level +
+            ' 层' +
+            (p.raised ? ' · 中段抬高' : ''),
         );
     } else if (survey.limited || other.limited) continue;
     else if (isTree(p))
@@ -134,7 +140,8 @@ export function compareSurveys(previous, current) {
   const uncertain = new Set();
   for (const snapshot of [previous, current])
     for (const p of snapshot.features.entries)
-      if (isTrim(p) && (p.corner === null || p.inset)) uncertain.add(featureKey(p));
+      if (needsRampReview(p) || (isTrim(p) && (p.corner === null || p.inset)))
+        uncertain.add(featureKey(p));
   const from = groupAt(previous, current, uncertain),
     to = groupAt(current, previous, uncertain);
   const text = (p) => p?.details.sort().join('、') ?? '';

@@ -1,4 +1,5 @@
-#petitDialog {
+#petitDialog,
+#petitImport {
   width: min(1120px, 96vw);
   height: min(770px, 92dvh);
   max-width: 100vw;
@@ -8,6 +9,8 @@
   background: var(--shell);
 }
 #petitDialog[open],
+#petitImport[open],
+#piPanel,
 .pm-preview,
 #pmPanel {
   display: flex;
@@ -35,26 +38,31 @@
 .pm-bar button:enabled:hover {
   background: var(--control);
 }
-#pmTitle {
+#pmTitle,
+#piTitle {
   white-space: nowrap;
 }
 #pmTitle .icon,
+#piTitle .icon,
 .pm-bar strong {
   color: var(--accent);
 }
 #pmSource,
+#piTarget,
 .pm-foot span:first-child {
   flex: 1;
   min-width: 0;
   font-size: var(--text-small);
   color: var(--secondary);
 }
-#pmSource {
+#pmSource,
+#piTarget {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#pmBody {
+#pmBody,
+#piBody {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(328px, 34%, 390px);
   flex: 1;
@@ -87,7 +95,8 @@
 #pmPrev .icon {
   transform: rotate(180deg);
 }
-#pmMap {
+#pmMap,
+#piMap {
   display: block;
   cursor: crosshair;
   flex: 1;
@@ -118,7 +127,8 @@
   font-size: var(--text-small);
   color: var(--secondary);
 }
-#pmPanel {
+#pmPanel,
+#piPanel {
   border-left: 1px solid var(--line);
   background: var(--panel);
 }
@@ -202,7 +212,8 @@
 #pmRows .pm-risk small {
   color: var(--danger);
 }
-#pmWarning {
+#pmWarning,
+#piWarning {
   padding: 7px 16px;
   background: var(--warning-tint);
   color: var(--warning);
@@ -221,13 +232,15 @@
   }
 }
 @media (max-width: 740px) {
-  #petitDialog {
+  #petitDialog,
+  #petitImport {
     height: 100dvh;
     width: 100vw;
     border: 0;
     border-radius: 0;
   }
-  #pmBody {
+  #pmBody,
+  #piBody {
     grid-template-columns: 1fr;
     grid-template-rows: 50% 50%;
   }
@@ -249,7 +262,8 @@
   .pm-counts b {
     font-size: var(--text-base);
   }
-  #pmPanel {
+  #pmPanel,
+  #piPanel {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
@@ -263,7 +277,8 @@
   .pm-foot {
     gap: 6px;
   }
-  #pmWarning {
+  #pmWarning,
+  #piWarning {
     padding: 4px 10px;
   }
   #pmFit .icon {
@@ -271,10 +286,12 @@
   }
 }
 @media (max-height: 500px) {
-  #petitDialog[open] {
+  #petitDialog[open],
+  #petitImport[open] {
     overflow-y: auto;
   }
-  #pmBody {
+  #pmBody,
+  #piBody {
     flex: none;
     height: 360px;
   }
@@ -282,5 +299,174 @@
 @media (max-height: 500px) and (max-width: 740px) {
   #pmBody {
     height: 540px;
+  }
+}
+
+#piRange,
+#piRange label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-small);
+  color: var(--secondary);
+}
+#piRange {
+  background: var(--well);
+  padding: 6px 12px;
+  gap: 12px;
+}
+#piRange label {
+  flex: 1;
+  min-width: 0;
+}
+#piRange input {
+  height: 27px;
+  min-width: 0;
+  width: 100%;
+  font-size: var(--text-small);
+}
+#piRange button {
+  height: 27px;
+  font-size: var(--text-small);
+}
+#piTools {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#piFit {
+  margin-left: auto;
+}
+#piMap {
+  cursor: grab;
+  touch-action: none;
+}
+#piMap:active {
+  cursor: grabbing;
+}
+#piMap.selecting {
+  cursor: crosshair;
+}
+#piSelect[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+#piSummary {
+  padding: 4px 14px 9px;
+}
+#piImpact.flattening {
+  color: var(--warning);
+  font-weight: 550;
+}
+#piPoint {
+  flex: 1;
+  overflow-wrap: anywhere;
+  max-height: 50px;
+  overflow: auto;
+  font-size: var(--text-small);
+  user-select: text;
+}
+#piPanel {
+  overflow: auto;
+  padding-bottom: 10px;
+}
+#piPanel .pm-counts {
+  padding-top: 8px;
+}
+#piList {
+  margin: 0 10px;
+}
+#piCredit {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 100px;
+  overflow: auto;
+  min-height: 34px;
+  padding: 10px 14px;
+  font-size: var(--text-small);
+  user-select: text;
+  border-bottom: 1px solid var(--line);
+}
+#piCredit::first-line {
+  font-weight: 600;
+  font-size: var(--text-base);
+}
+#piFilter {
+  margin: 8px 12px;
+  min-height: 28px;
+  appearance: auto;
+  width: auto;
+}
+#piConflicts:not(:disabled) b {
+  color: var(--danger);
+}
+#piWarning {
+  max-height: 15dvh;
+  overflow: auto;
+}
+#piBody {
+  flex: 1;
+  min-height: 0;
+}
+#piBody .pm-summary label {
+  font-size: var(--text-small);
+}
+@media (max-width: 910px) {
+  #piTools,
+  #piRange {
+    gap: 4px;
+    padding: 5px 7px;
+  }
+  #piTools button,
+  #piRange button {
+    font-size: var(--text-small);
+    padding-inline: 5px;
+  }
+  #piRange label {
+    gap: 2px;
+  }
+  #piRange input {
+    padding-inline: 3px;
+    appearance: textfield;
+  }
+  #piRange input::-webkit-inner-spin-button {
+    appearance: none;
+  }
+  #piSummary {
+    padding: 2px 8px 6px;
+  }
+}
+@media (max-width: 740px) {
+  #piBody {
+    grid-template-rows: minmax(266px, 1.1fr) minmax(186px, 1fr);
+    overflow: auto;
+  }
+  #piCredit {
+    max-height: 58px;
+    padding: 6px 10px;
+  }
+  #piIn,
+  #piOut,
+  #piSelect .icon {
+    display: none;
+  }
+  #piPanel .pm-counts {
+    padding-top: 4px;
+  }
+  #piTitle {
+    font-size: var(--text-base);
+  }
+  #piTarget {
+    margin-left: 0;
+  }
+  #piFilter {
+    margin: 4px 9px;
+  }
+  #piBody .pm-summary {
+    padding: 4px 8px;
+  }
+  #petitImport .pm-foot button {
+    font-size: var(--text-small);
+    padding-inline: 7px;
   }
 }

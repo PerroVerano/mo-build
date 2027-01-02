@@ -145,6 +145,7 @@ export const heightSource = {
   fieldWater: 11,
   cellWater: 12,
   generated: 13,
+  bridgeWater: 14,
 };
 export const heightSourceNames = [
   '',
@@ -161,6 +162,7 @@ export const heightSourceNames = [
   '推算·实机对照水面',
   '推算·实机逐格水面',
   '随机生成',
+  '推算·桥下水面',
 ];
 
 // 0 unmarked, 1 inferred, 2 unresolved. Explicit level 1 is encoded as 8.

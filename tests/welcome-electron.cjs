@@ -28,7 +28,7 @@ async function check(target) {
       el('buildInfo').innerText.split(' - ').at(-1),
       el('welcomeLast').disabled,
       el('welcomeLinks').querySelectorAll('button:enabled').length
-    ]`).then(([version, head, ...rest]) => [version === '1.1-Beta · ' + head, ...rest]),
+    ]`).then(([version, head, ...rest]) => [version === '1.2-Beta · ' + head, ...rest]),
     [true, true, 2],
   );
   const repo = 'https://github.com/PerroVerano/mo-build';
@@ -38,7 +38,7 @@ async function check(target) {
   const body = feedback.searchParams.get('body');
   assert.match(body, /想改进什么/);
   assert.match(body, /如何复现/);
-  assert.match(body, /莫建 1\.1-Beta/);
+  assert.match(body, /莫建 1\.2-Beta/);
   const links = [
     ['GitHub', repo],
     ['软件许可协议', repo + '/blob/main/LICENSE'],
@@ -89,25 +89,35 @@ async function check(target) {
         el('welcomeToast').hidden, el('autosaveDialog').open,
         current.innerText, current.querySelector('time').dateTime,
         !!notes.querySelector('li strong'), !!notes.querySelector('li mark')]`),
-    [true, true, true, false, '1.1-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
+    [true, true, true, false, '1.2-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
+  );
+  assert.ok(
+    await run(`return ['庭院柚木桥', '坡顶', '桥下水面', '只看剩余', '水体生态', '瀑布', '导入谷地工坊地形']
+      .every(word => el('releaseNotes').innerText.includes(word))`),
+    '最新日志涵盖桥坡、地形导入、施工、水体和谷地工坊',
+  );
+  await action("el('releaseTimeline').children[1].click()");
+  assert.equal(
+    await run("return el('releaseNotes').firstElementChild.dataset.version"),
+    '1.1-Beta',
   );
   assert.ok(
     await run(`return ['核对实景', '木桥', '木坡道', '谷地工坊', '建议反馈']
       .every(word => el('releaseNotes').innerText.includes(word))`),
   );
-  await action("el('releaseTimeline').children[1].click()");
+  await action("el('releaseTimeline').children[2].click()");
   assert.deepEqual(
     await run(`return [el('releaseNotes').firstElementChild.dataset.version,
       el('releaseNotes').innerText.includes('山体内角')]`),
     ['1.0.1-Beta', true],
   );
-  await action("el('releaseTimeline').children[2].click()");
+  await action("el('releaseTimeline').children[3].click()");
   assert.deepEqual(
     await run(`return [el('releaseTimeline').querySelector('[aria-current]').innerText,
       el('releaseNotes').firstElementChild.dataset.version,
       el('releaseNotes').innerText.includes('36 张小栖地图纸')]`),
     ['1.0-Beta\n2027 年 1 月 2 日', '1.0-Beta', true],
-    '同日发布的三个版本按新旧排列，切换后显示对应内容',
+    '同日发布的四个版本按新旧排列，切换后显示对应内容',
   );
   await action("el('changelogDialog').requestClose()");
   assert.ok(
@@ -117,7 +127,7 @@ async function check(target) {
   await click('welcomeChangelog');
   assert.equal(
     await run("return el('releaseNotes').firstElementChild.dataset.version"),
-    '1.1-Beta',
+    '1.2-Beta',
     '重开更新日志默认显示最新版本',
   );
   for (const type of ['mouseDown', 'mouseUp'])

@@ -1,5 +1,5 @@
 import { drawStructure } from './structures.js';
-import { FLOOR_OFFSET } from '../../core/grid.js';
+import { FLOOR_OFFSET, civicPaving } from '../../core/grid.js';
 import { W, H, palette, levels } from '../../core/island.js';
 import {
   dimensions,
@@ -61,6 +61,10 @@ export function drawOverview(bg, island, page, layer = 0, original = false) {
     for (let i = 0; i < W * H; i++)
       if (page.ground[i] === 3) bg.fillRect(i % W, Math.floor(i / W), 1, 1);
   }
+  bg.fillStyle = '#a9d87d';
+  for (const [x, z, w, h] of island.lots) bg.fillRect(x - 321, 311 - z - h, w, h);
+  bg.fillStyle = '#74829b';
+  for (const [l, b, r, t] of civicPaving(island.lots)) bg.fillRect(l - 321, 311 - t, r - l, t - b);
   for (const s of page.structures) {
     const [, d] = dimensions(s);
     drawStructure(bg, s, s.x - 321 + FLOOR_OFFSET, 311 - s.z - d + FLOOR_OFFSET, 1);
@@ -70,8 +74,6 @@ export function drawOverview(bg, island, page, layer = 0, original = false) {
     const [w, d] = dimensions(item);
     bg.fillRect(item.x - 321 + FLOOR_OFFSET, 311 - item.z - d + FLOOR_OFFSET, w, d);
   }
-  bg.fillStyle = '#74829b';
-  for (const [x, z, w, h] of island.lots) bg.fillRect(x - 321, 311 - z - h, w, h);
 }
 
 // The overview is a two-pixel-per-cell copy. Panning only moves the viewport outline.

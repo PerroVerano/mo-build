@@ -2,7 +2,7 @@ import { dimensions, definitions, intersectsTerrain, itemKey } from './construct
 import { halfCell, halfStep } from './grid.js';
 import { rectOf } from './components.js';
 import { lockAt } from './layers.js';
-import { isStructure } from './structures.js';
+import { isStructure, plazaLanding } from './structures.js';
 import { itemProblem, structureProblem } from './rules.js';
 import { areaLoads, planObjects, projectLoads, changeProblem } from './loads.js';
 import { assignGroup, copyGroups, expandGroups, lastGroupId, nextGroupId } from './item-groups.js';
@@ -25,7 +25,11 @@ export function pickupIssue(island, board, item) {
   const lock = lockAt(board.stack, isStructure(item) ? 'structures' : 'items', itemKey(item));
   if (lock) return lock;
   if (inComponent(board.plan, item)) return '先拆开组件，再移动里面的物品';
-  if (island.lots.some((box) => intersectsTerrain(item, ...box))) return '固定用地里的物品不能移动';
+  if (
+    !plazaLanding(item, island.lots) &&
+    island.lots.some((box) => intersectsTerrain(item, ...box))
+  )
+    return '固定用地里的物品不能移动';
   return '';
 }
 
