@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const offlineEditor = require('./offline-editor.cjs');
@@ -22,6 +23,19 @@ module.exports = async function browserProjects(openStandalone) {
         )),
     );
   };
+  const expectWelcome = async () => {
+    await wait("document.querySelector('dialog[open]')");
+    assert.deepEqual(
+      await run("return Array.from(document.querySelectorAll('dialog[open]'), d=>d.id)"),
+      ['welcomeDialog'],
+      '启动和刷新时只显示欢迎页，即使有中断的草稿',
+    );
+  };
+  const clickBackdrop = async () => {
+    for (const type of ['mouseDown', 'mouseUp'])
+      page.webContents.sendInputEvent({ type, x: 12, y: 120, button: 'left', clickCount: 1 });
+    await wait("!el('welcomeDialog').open");
+  };
   const restart = async (keepWelcome = false) => {
     // Destroy without an unload handler. Only committed browser data can survive.
     if (page) {
@@ -32,7 +46,7 @@ module.exports = async function browserProjects(openStandalone) {
     ({ run, click, action, errors } = offlineEditor(page));
     await page.loadFile(join(__dirname, '../dist/莫建.html'));
     page.webContents.setBackgroundThrottling(false);
-    await wait("el('welcomeDialog').open || el('recentDialog').open");
+    await expectWelcome();
     // Intercept every attempted download, including accidental ones from shortcuts.
     await run(`
       window.downloads = [];
@@ -47,8 +61,7 @@ module.exports = async function browserProjects(openStandalone) {
         URL.revokeObjectURL(this.href);
       };
     `);
-    if (!keepWelcome)
-      await action("if(el('welcomeDialog').open) el('welcomeDialog').requestClose()");
+    if (!keepWelcome) await action("el('welcomeDialog').requestClose()");
   };
   const rename = (name) =>
     action(
@@ -83,6 +96,9 @@ module.exports = async function browserProjects(openStandalone) {
       } finally {IDBObjectStore.prototype.put=put}
     })()`);
   try {
+    await restart(true);
+    await clickBackdrop();
+    await wait("el('autosaveDialog').open");
     await restart(true);
     assert.ok(await run("return !el('recentProjects').hidden"), '离线页也要提供最近打开');
     page.setContentSize(320, 520);
@@ -211,7 +227,8 @@ module.exports = async function browserProjects(openStandalone) {
       await sibling.loadFile(join(__dirname, '../dist/莫建.html'));
       sibling.webContents.setBackgroundThrottling(false);
       const other = offlineEditor(sibling);
-      await require('./welcome-electron.cjs').dismiss(sibling);
+      await require('./welcome-electron.cjs').ready(sibling);
+      await other.action("el('welcomeDialog').requestClose()");
       assert.ok(
         await other.run("return !el('recentDialog').open"),
         '在另一窗口编辑的草稿不应弹出恢复提示',
@@ -224,8 +241,35 @@ module.exports = async function browserProjects(openStandalone) {
     } finally {
       sibling.destroy();
     }
-    await restart();
+    await restart(true);
+    assert.deepEqual(
+      await run(`const row=el('welcomeRecent').firstElementChild;
+        return [row.querySelector('span').textContent, row.querySelector('small').textContent]`),
+      ['河港新城', '草稿'],
+    );
+    await click('welcomeBlank');
+    assert.ok(await run("return el('projectDialog').open && !el('recentDialog').open"));
+    await action("el('projectDialog').requestClose()");
+    await run("return el('showWelcome').onclick()");
+    await action("el('welcomeDialog').requestClose()");
+    assert.ok(await run("return !el('recentDialog').open"), '手动重开欢迎页不重复触发启动提示');
+
+    const loaded = once(page.webContents, 'did-finish-load');
+    page.webContents.reload();
+    await loaded;
+    await expectWelcome();
+    await click('welcomeLast');
+    await wait("el('boardCount').textContent==='2'");
+    assert.equal(await title(), '河港新城');
+    assert.ok(await modified());
+    assert.ok(
+      await run("return !document.querySelector('dialog[open]')"),
+      '直接打开草稿不再弹恢复列表',
+    );
+    await restart(true);
+    await clickBackdrop();
     await wait("el('recentDialog').open && !el('recoveryInfo').hidden");
+    assert.equal(await run("return el('recentTitle').textContent"), '恢复上次编辑');
     assert.deepEqual(await names(), ['河港新城']);
     assert.ok(await run("return !!el('recents').querySelector('img,canvas')"));
     page.setContentSize(320, 520);

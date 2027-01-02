@@ -42,10 +42,9 @@ export function attachWelcome(editor, newProject, openRecent) {
 
   function enter(action) {
     dialog.close();
-    const prompt = beforeEnter;
+    const next = beforeEnter;
     beforeEnter = null;
-    if (prompt) return prompt(action);
-    return action?.();
+    return next ? next(action) : action?.();
   }
   editor.leaveWelcome = enter;
   // The sheet fills the dialog. A drag beginning on the artwork or text
@@ -74,8 +73,8 @@ export function attachWelcome(editor, newProject, openRecent) {
   };
   dialog.addEventListener('close', () => toast(''));
 
-  return (entries, { firstUse, unavailable } = {}) => {
-    beforeEnter = firstUse;
+  return (entries, { onEnter, unavailable } = {}) => {
+    beforeEnter = onEnter;
     pressedOutside = false;
     recent.replaceChildren();
     $('welcomeMore').hidden = entries.length <= 3;

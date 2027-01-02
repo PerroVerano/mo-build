@@ -80,24 +80,37 @@ export function attachRecentProjects(editor, newProject) {
     );
   }
 
+  function leaveStartup(action) {
+    if (action) return action();
+    // Another window may have opened or saved the draft while the welcome page was visible.
+    if (browser.enabled) return show('recovery');
+  }
+
   async function show(view = 'recent') {
     if (projects.blocked()) return;
-    const startup = view === 'startup' && browser?.enabled;
+    const openingWelcome = view === 'startup' || view === 'welcome';
+    const recovering = view === 'recovery';
+    const autosave = browser?.enabled;
     try {
       const { entries, unavailable } = native
         ? { entries: await native.list() }
         : await browser.list();
       if (projects.blocked() || document.querySelector('dialog[open]:not(#recentDialog)')) return;
       if (dialog.open && view !== 'recent') return;
+      if (autosave && unavailable) flash('此浏览器无法自动保存，请用「导出」备份项目。');
+      if (openingWelcome) {
+        const checkDrafts = view === 'startup' && autosave && entries.some((item) => item.recover);
+        return welcome(entries, { unavailable, onEnter: checkDrafts ? leaveStartup : undefined });
+      }
       let items = entries;
-      if (startup) {
-        if (unavailable) flash('此浏览器无法自动保存，请用「导出」备份项目。');
+      if (recovering) {
+        if (!browser.enabled) return;
         items = entries.filter((item) => item.draft && item.recover && !item.inUse);
-        if (!items.length) return welcome(entries, { unavailable });
+        if (!items.length) return;
         recovery = items;
-      } else if (view !== 'recent') return welcome(entries, { unavailable });
-      $('recentTitle').textContent = startup ? '恢复上次编辑' : '最近打开的项目';
-      $('recoveryInfo').hidden = !startup;
+      }
+      $('recentTitle').textContent = recovering ? '恢复上次编辑' : '最近打开的项目';
+      $('recoveryInfo').hidden = !recovering;
       if (browser) settings(unavailable);
       root.replaceChildren();
       if (!items.length) root.textContent = '暂无最近打开的项目';
@@ -119,7 +132,7 @@ export function attachRecentProjects(editor, newProject) {
       if (!dialog.open) dialog.showModal();
     } catch (error) {
       flash('无法读取最近打开的项目。' + fileMessage(error));
-      if (view !== 'recent' && !document.querySelector('dialog[open]'))
+      if (openingWelcome && !document.querySelector('dialog[open]'))
         welcome([], { unavailable: true });
     }
   }
@@ -158,7 +171,7 @@ export function attachRecentProjects(editor, newProject) {
   if (browser.first) {
     // Ask just once, between leaving the welcome page and starting work.
     welcome([], {
-      firstUse(action) {
+      onEnter(action) {
         pendingAction = action;
         prompt.showModal();
       },
