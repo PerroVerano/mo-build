@@ -58,6 +58,7 @@ export const commands = {
   buildGuide: ['分步建设', '', '施工 步骤 建设器'],
   agentButton: ['AI 方案', '', '任务 导入 导出 JSON'],
   png: ['导出 PNG', '⌘E', '图片 施工图'],
+  exportPetit: ['导出谷地工坊地形', '', 'PetitMaker v3 禾夏 JSON BetterPP'],
   appearance: ['外观与主题', '⌘,', '设置 偏好 配色 深色 浅色 间距 导入 导出'],
   shortcuts: ['快捷键', '?', '键盘'],
   help: ['帮助', 'F1', '使用说明 操作指南'],

@@ -1,3 +1,4 @@
+import { builtins } from '../src/core/library.js';
 import { ridgeCuts, ridgeCode } from '../src/core/corners.js';
 import { testItems } from './fixtures/items.js';
 import { prepareItems } from '../src/core/items.js';
@@ -589,7 +590,11 @@ test('3D 材质覆盖、底图、显式零层、两页独立', async () => {
       assert(q.h.every((v) => v >= 0 && v <= 7));
     }
   assert.equal(count, 22933);
-  for (let k = 7; k <= 16; k++) assert(materials.has(k));
+  for (let k = 7; k < 16; k++) assert(materials.has(k));
+  assert(!materials.has(16));
+  assert.equal(copy.sheet().structures.length, 10);
+  copy.sheet().ground[copy.idx(383, 260)] = 10;
+  assert.equal(copy.previewCell(383, 260, false).kind, 16);
 });
 test('固定区和校准、道路、标注、可写范围与保存', async () => {
   const a = setup(file);
@@ -1294,7 +1299,7 @@ test('梯田试验区的现状底图落点分两处，切换参考后即时更�
   for (let i = 0; i < 2; i++) ed.travel(true);
   assert.deepEqual(ed.sheet(), before);
   ed.changeSheet(1);
-  assert.match(ed.$('issueText').textContent, /桥或坡道/);
+  assert.match(ed.$('issueText').textContent, /木桥.*两岸/);
   ed.changeSheet(0);
   assert.equal(ed.$('checkCount').textContent, '未发现冲突');
 });
@@ -1879,7 +1884,8 @@ test('校准固定区后，撤销不会把已移除的组件恢复在固定区�
   ed.$('delete').onclick();
   const before = ed.snapshot();
   ed.$('fixedButton').onclick();
-  ed.controls[0][0].value = 370;
+  // Stay clear of the neighbouring board’s new bridge at X382.
+  ed.controls[0][0].value = 360;
   ed.controls[0][1].value = 243;
   ed.$('lotForm').onsubmit({ preventDefault() {} });
   assert.equal(ed.island.fixedAt(371, 243), 1);
@@ -2371,8 +2377,6 @@ test('半格只保护实际占地，接边可放、重叠退回，锁定后不�
 test('实体围栏按光标所在半格摆放，旋转、接边、冲突和撤销后重开保留编号', () => {
   const ed = setup();
   ed.construction.chooseMode('items');
-  ed.placement.choose('game:9:140013');
-  assert.equal(ed.state.placement, null);
   const id = 'game:9:2353';
   ed.placement.choose(id);
   pointer(ed, 'move', 390.4, 248.1);
@@ -2892,4 +2896,204 @@ test('旧方案越线内容可重开和逐格修复，分步建设不指导越�
   assert.equal(ed.sheet().ground[idx(353, 288)], 3);
   ed.travel(false);
   assert.equal(ed.sheet().ground[idx(353, 288)], 0);
+});
+
+test('拆开水庭后，2D 填河和 3D 抬高坡脚先提示设施冲突，松开整笔回滚', () => {
+  const ed = setup();
+  const [garden] = builtins(ed.island.shapes);
+  const placed = placePart(ed.island, ed.sheet(), garden, { x: 425, z: 276 }).plan;
+  ed.state.board.plan = detachPart(placed, 1);
+  const before = ed.snapshot();
+  ed.construction.chooseMode('river');
+  ed.construction.chooseAction('clear');
+  assert.match(ed.problem(447, 248), /木桥/);
+  assert.deepEqual(ed.sheet(), before);
+  drawStroke(ed, [
+    [442, 248],
+    [447, 248],
+  ]);
+  assert.match(ed.$('msg').textContent, /木桥/);
+  assert.deepEqual(ed.sheet(), before);
+  const p = ed.openPreview();
+  p.start(2, 0, 1, 0, 1, { x: 446, z: 241 });
+  p.endStroke(true);
+  assert.match(ed.$('msg').textContent, /木坡道/);
+  assert.deepEqual(ed.sheet(), before);
+  assert.equal(p.get(446, 241).h[0], 0);
+  assert.equal(ed.state.revision, 0);
+});
+
+test('木桥独立放置、改跨度、拿起、转向、换宽、撤销和收回不损坏河水或同序号家具', () => {
+  const ed = setup(),
+    { state } = ed;
+  const page = ed.sheet();
+  page.items.push({ id: 'chair', x: 399, z: 248, w: 1, d: 1, turn: 0 });
+  for (let x = 389; x <= 396; x++) for (let z = 248; z <= 250; z++) page.ground[idx(x, z)] = 3;
+  const before = ed.snapshot();
+  ed.construction.chooseMode('items');
+  ed.$('woodBridge').onclick();
+  ed.$('structureWidth').value = '1';
+  ed.$('structureWidth').onchange();
+  ed.$('structureLength').value = '6';
+  ed.$('structureLength').onchange();
+  pointer(ed, 'move', 390, 249.5);
+  assert.match(state.placement.problem, /桥/);
+  assert.deepEqual(ed.sheet(), before);
+  ed.$('structureLength').value = '4';
+  ed.$('structureLength').onchange();
+  assert.equal(state.placement.problem, '');
+  drawStroke(ed, [[390, 249.5]]);
+  const s = { kind: 'bridge', style: 'wood', turn: 0, w: 1, d: 4, x: 390, z: 248 };
+  assert.deepEqual(ed.sheet().structures, [s]);
+  assert.equal(ed.state.board.stack.steps.at(-1).kind, 'structure');
+  drawStroke(ed, [
+    [390, 249.5],
+    [393, 249.5],
+  ]);
+  assert.deepEqual(ed.sheet().structures, [{ ...s, x: 393 }]);
+  assert.deepEqual(ed.sheet().items, before.items);
+  drawStroke(ed, [[393, 249.5]]);
+  ed.placement.rotate();
+  assert.match(state.placement.problem, /桥/);
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures[0].turn, 0);
+  ed.placement.cancel();
+  drawStroke(ed, [[393, 249.5]]);
+  ed.$('structureWidth').value = '2';
+  ed.$('structureWidth').onchange();
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures[0].w, 2);
+  ed.travel(true);
+  assert.equal(ed.sheet().structures[0].w, 1);
+  drawStroke(ed, [[393, 249.5]]);
+  ed.placement.finish(true);
+  assert.deepEqual(ed.sheet(), before);
+  ed.travel(true);
+  assert.equal(ed.sheet().structures[0].x, 393);
+});
+
+test('已知桥梁型号与通用木桥可在原位互换，预览不改负荷，确认和撤销保留两岸落点', () => {
+  const ed = setup(),
+    id = 'game:9:140013';
+  for (let x = 389; x <= 396; x++)
+    for (let z = 248; z <= 250; z++) ed.sheet().ground[idx(x, z)] = 3;
+  ed.construction.chooseMode('items');
+  ed.placement.choose(id);
+  assert.equal(ed.state.placement.item.kind, 'bridge');
+  assert.equal(ed.state.placement.item.id, id);
+  ed.$('structureLength').value = '4';
+  ed.$('structureLength').onchange();
+  drawStroke(ed, [[390, 249.5]]);
+  const named = { kind: 'bridge', style: 'wood', turn: 0, x: 390, z: 248, w: 1, d: 4, id };
+  const total = () => [...ed.loads.current().values()].reduce((n, a) => n + a.value, 0);
+  assert.deepEqual(ed.sheet().structures, [named]);
+  assert.equal(total(), 100);
+  drawStroke(ed, [[390, 249.5]]);
+  ed.$('structureModel').value = '';
+  ed.$('structureModel').onchange();
+  assert.equal(Object.hasOwn(ed.state.placement.item, 'id'), false);
+  assert.equal(total(), 100);
+  ed.placement.finish();
+  assert.equal(total(), 0);
+  assert.deepEqual({ ...ed.sheet().structures[0], id }, named);
+  ed.travel(true);
+  assert.equal(total(), 100);
+  assert.deepEqual(ed.sheet().structures, [named]);
+});
+
+test('木坡道只朝高的一面放置，反向预览失败不会改动蓝图', () => {
+  const ed = setup();
+  for (let x = 390; x <= 395; x++) for (let z = 251; z <= 255; z++) ed.sheet().h[idx(x, z)] = 1;
+  ed.construction.chooseMode('items');
+  ed.$('woodRamp').onclick();
+  assert(ed.$('structureSpan').hidden);
+  pointer(ed, 'move', 391.5, 250.5);
+  assert.equal(ed.state.placement.problem, '');
+  ed.placement.rotate();
+  ed.placement.rotate();
+  ed.placement.finish();
+  assert.match(ed.state.placement.problem, /坡脚/);
+  assert.equal(ed.sheet().structures.length, 0);
+  ed.placement.rotate();
+  ed.placement.rotate();
+  ed.placement.finish();
+  assert.deepEqual(ed.sheet().structures, [
+    { x: 391, z: 249.5, w: 2, d: 3, turn: 0, kind: 'ramp', style: 'wood' },
+  ]);
+  ed.travel(true);
+  assert.equal(ed.sheet().structures.length, 0);
+});
+
+test('旧标记在确认前保留。转换仅清除覆盖的标记，支持撤销并保留水、印花和未选分支', () => {
+  const ed = setup(),
+    plan = ed.sheet();
+  for (let x = 389; x <= 392; x++) for (let z = 247; z <= 248; z++) plan.ground[idx(x, z)] = 3;
+  for (let x = 389; x <= 391; x++) plan.under[idx(x, 248)] = 10;
+  plan.stamp[idx(390, 248)] = 1;
+  plan.ground[idx(390, 249)] = 10;
+  const initial = ed.snapshot(),
+    p = { x: 390, z: 248 };
+  ed.construction.chooseMode('items');
+  ed.placement.convert('bridge', p);
+  assert.equal(ed.state.placement.problem, '');
+  assert.equal(ed.state.placement.item.d, 5);
+  assert.deepEqual(ed.sheet(), initial);
+  ed.placement.cancel();
+  assert.deepEqual(ed.sheet(), initial);
+  ed.placement.convert('bridge', p);
+  ed.placement.finish();
+  assert.deepEqual(ed.sheet().structures, [
+    { kind: 'bridge', style: 'wood', turn: 1, w: 1, d: 5, x: 388, z: 248 },
+  ]);
+  assert.equal(ed.sheet().ground[idx(390, 249)], 10);
+  assert.equal(ed.sheet().under[idx(390, 248)], 0);
+  assert.equal(ed.sheet().stamp[idx(390, 248)], 1);
+  assert.deepEqual(ed.sheet().ground, initial.ground);
+  ed.travel(true);
+  assert.deepEqual(ed.sheet(), initial);
+  ed.placement.convert('ramp', p);
+  ed.placement.finish();
+  assert(ed.state.placement.problem);
+  assert.deepEqual(ed.sheet(), initial);
+});
+
+test('旧坡道逐格匹配高差，锁定标记不能转成模型', () => {
+  const ed = setup(),
+    plan = ed.sheet();
+  for (let x = 390; x <= 392; x++) for (let z = 252; z <= 255; z++) plan.h[idx(x, z)] = 1;
+  const before = ed.snapshot();
+  for (let z = 250; z <= 251; z++) plan.ground[idx(390, z)] = 10;
+  ed.commit(before, 'zone', '标记坡道');
+  ed.construction.chooseMode('items');
+  const p = { x: 390, z: 250 };
+  ed.placement.convert('ramp', p);
+  assert.equal(ed.state.placement.problem, '');
+  assert.equal(ed.state.placement.item.turn, 0);
+  ed.placement.cancel();
+  const board = ed.state.board;
+  board.stack = addLayer(toggleLock(board.stack, board.stack.active), '新层');
+  ed.placement.convert('ramp', p);
+  assert.match(ed.state.placement.problem, /锁定/);
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures.length, 0);
+  assert.equal(ed.sheet().ground[idx(390, 250)], 10);
+});
+
+test('从右键菜单拿起奇数长偶数宽木桥，四次旋转和来回改尺寸后中心不漂移', () => {
+  const ed = setup(),
+    plan = ed.sheet();
+  const bridge = { kind: 'bridge', style: 'wood', x: 390, z: 248, w: 2, d: 5, turn: 0 };
+  for (let x = 390; x <= 392; x++) for (let z = 248; z < 252; z++) plan.ground[idx(x, z)] = 3;
+  plan.structures.push(bridge);
+  ed.construction.chooseMode('items');
+  ed.placement.pick(0, { x: 390.5, z: 250 }, true, true);
+  for (let i = 0; i < 4; i++) ed.placement.rotate();
+  assert.deepEqual(ed.state.placement.item, bridge);
+  for (const length of [4, 3, 6, 5]) {
+    ed.$('structureLength').value = length;
+    ed.$('structureLength').onchange();
+  }
+  assert.deepEqual(ed.state.placement.item, bridge);
+  ed.placement.finish();
+  assert.equal(ed.state.board.stack.steps.length, 0);
 });

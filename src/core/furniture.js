@@ -2,8 +2,9 @@ import { dimensions, definitions, intersectsTerrain, itemKey } from './construct
 import { halfCell, halfStep } from './grid.js';
 import { rectOf } from './components.js';
 import { lockAt } from './layers.js';
-import { itemProblem } from './rules.js';
-import { areaLoads, projectLoads, changeProblem } from './loads.js';
+import { isStructure } from './structures.js';
+import { itemProblem, structureProblem } from './rules.js';
+import { areaLoads, planObjects, projectLoads, changeProblem } from './loads.js';
 import { assignGroup, copyGroups, expandGroups, lastGroupId, nextGroupId } from './item-groups.js';
 import { W } from './island.js';
 import { selectionBounds, transformSelection } from './item-transform.js';
@@ -21,17 +22,18 @@ export function inComponent(plan, item) {
 }
 
 export function pickupIssue(island, board, item) {
-  const lock = lockAt(board.stack, 'items', itemKey(item));
+  const lock = lockAt(board.stack, isStructure(item) ? 'structures' : 'items', itemKey(item));
   if (lock) return lock;
   if (inComponent(board.plan, item)) return '先拆开组件，再移动里面的物品';
   if (island.lots.some((box) => intersectsTerrain(item, ...box))) return '固定用地里的物品不能移动';
   return '';
 }
 
-export function destinationIssue(island, board, item, ref, allowed) {
-  const lock = lockAt(board.stack, 'items', itemKey(item));
+export function destinationIssue(island, board, item, ref, allowed, ignore) {
+  const lock = lockAt(board.stack, isStructure(item) ? 'structures' : 'items', itemKey(item));
   if (lock) return lock;
   if (inComponent(board.plan, item)) return '这里与组件重叠，换个位置';
+  if (isStructure(item)) return structureProblem(island, board.plan, ref, item, allowed, ignore);
   return itemProblem(island, board.plan, ref, item, allowed);
 }
 
@@ -83,7 +85,7 @@ export function editFurniture(island, board, selection, operation, options = {})
       return { preview, problem: (item.name || definitions.get(item.id).name) + ' · ' + problem };
   }
   const changes = projectLoads(
-    options.loads ?? areaLoads(plan.items),
+    options.loads ?? areaLoads(planObjects(plan)),
     copy ? [] : originals,
     preview,
   );

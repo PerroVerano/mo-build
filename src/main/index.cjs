@@ -28,6 +28,7 @@ function desktopMenu() {
         action('重命名项目…', 'renameProject'),
         separator,
         action('导出 PNG…', 'png', 'CmdOrCtrl+E'),
+        action('导出谷地工坊地形…', 'exportPetit'),
         separator,
         { role: 'close', accelerator: 'CmdOrCtrl+Shift+W' },
         ...(!mac ? [{ role: 'quit' }] : []),

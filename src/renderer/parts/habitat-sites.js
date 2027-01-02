@@ -9,7 +9,7 @@ export function habitatSites(island, plan, part, center, allowed, ref) {
   const beach = habitats.get(part.habitat).site === '沙滩';
   const [left, right, bottom, top] = island.bounds[beach ? 0 : 1];
   const { w, d } = part;
-  const occupied = occupiedCells(plan.items);
+  const occupied = occupiedCells([...plan.items, ...plan.structures]);
   for (const label of plan.labels) occupied.add(idx(label.x, label.z));
   const choices = [];
   for (let z = top; z >= bottom + d - 1; z--) {

@@ -138,7 +138,8 @@ export function areaSchedule({ ref, island, plan }, areas) {
   function item(object) {
     let area = 0;
     supports(itemRect(object), (i) => {
-      area = Math.max(area, home[i], terrain[i]);
+      // A single channel can be held back until its last bank is ready.
+      area = Math.max(area, home[i], terrain[i], water[i]);
       for (const d of four) area = Math.max(area, floor[i - d] || 0);
     });
     return area;

@@ -1,0 +1,55 @@
+<dialog id="petitDialog" aria-labelledby="pmTitle">
+  <div class="pm-head">
+    <h2 data-icon="map" id="pmTitle">导出谷地工坊地形</h2>
+    <span id="pmSource"></span>
+    <button data-dismiss data-icon="close" title="关闭 (Esc)" autofocus></button>
+  </div>
+  <div id="pmBody">
+    <div class="pm-preview">
+      <div class="pm-bar">
+        <strong>禾夏</strong>
+        <span>PetitMaker v3 · 169 × 140</span>
+        <span id="pmOriginal"></span>
+        <button id="pmFit" data-icon="fit" title="回到全岛">全岛</button>
+      </div>
+      <canvas id="pmMap" aria-label="导出后的山水，选择明细可放大定位"></canvas>
+      <div class="pm-summary">
+        <span id="pmPoint" role="status"></span>
+        <label id="pmLegend">
+          <input type="checkbox" id="pmMarks" checked />
+          <span></span>
+        </label>
+      </div>
+      <div id="pmFixed"></div>
+    </div>
+    <div id="pmPanel">
+      <div class="pm-counts" role="group" aria-label="选择要核对的内容">
+        <button id="pmExact">
+          可还原
+          <b></b>
+        </button>
+        <button id="pmApproximate">
+          需近似
+          <b></b>
+        </button>
+        <button id="pmSkipped">
+          将跳过
+          <b></b>
+        </button>
+      </div>
+      <div class="pm-bar">
+        <select id="pmFilter" aria-label="筛选导出明细"></select>
+        <span id="pmPage"></span>
+        <button id="pmPrev" data-icon="right" title="上一页"></button>
+        <button id="pmNext" data-icon="right" title="下一页"></button>
+      </div>
+      <div id="pmRows" aria-label="坐标和处理方式"></div>
+    </div>
+  </div>
+  <div id="pmWarning" role="alert" hidden></div>
+  <div class="pm-foot">
+    <span>仅导出地形，完整设计请保留 .mobuild 项目。</span>
+    <button id="pmCancel" data-dismiss>取消</button>
+    <button id="pmSave" data-icon="export" class="primary"><span>导出 JSON</span></button>
+  </div>
+</dialog>

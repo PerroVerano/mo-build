@@ -1,3 +1,4 @@
+import { isStructure } from '../../core/structures.js';
 import { definitions } from '../../core/construction.js';
 import { isTree, isTrim, isPlantSite } from '../../core/import/features.js';
 import { idx, W, worldBounds } from '../../core/island.js';
@@ -33,6 +34,11 @@ export function describePoint(p) {
         p.d2 +
         ' 单位' +
         (p.w === p.d ? '' : p.w > p.d ? ' · 东西向' : ' · 南北向'),
+    ];
+  if (p.kind === 'ramp')
+    return [
+      title('向' + ['北', '东', '南', '西'][p.turn] + '上坡'),
+      level + ' → 第 ' + (p.level + 1) + ' 层',
     ];
   if (p.kind === 'bridge')
     return [
@@ -85,11 +91,23 @@ export function describePoint(p) {
   return [title(type), detail.join(' · ')];
 }
 
-export const selectable = (p) => isPlantSite(p) || p.kind === 'bridge' || (isTrim(p) && !!p.corner);
-export const layoutSummary = (list) => {
+export const selectable = (p) => isPlantSite(p) || isStructure(p) || (isTrim(p) && !!p.corner);
+export const layoutSummary = (list, totalPlants = 0) => {
   const trims = list.filter(isTrim).length,
-    bridges = list.filter((p) => p.kind === 'bridge').length;
-  return '修边 ' + trims + ' · 桥位 ' + bridges + ' · 植物 ' + (list.length - trims - bridges);
+    bridges = list.filter((p) => p.kind === 'bridge').length,
+    ramps = list.filter((p) => p.kind === 'ramp').length,
+    models = list.filter((p) => isStructure(p) && p.symbol !== 'mark').length;
+  return (
+    '修边 ' +
+    trims +
+    ' · 桥位 ' +
+    bridges +
+    (ramps ? ' · 坡道 ' + ramps : '') +
+    ' · 植物 ' +
+    (list.length - trims - bridges - ramps) +
+    (totalPlants ? ' / ' + totalPlants : '') +
+    (models ? ' · 木制模型 ' + models : '')
+  );
 };
 
 export function sections(features, comparison) {
@@ -124,7 +142,13 @@ export function sections(features, comparison) {
     'bridge',
     '桥位',
     entries.filter((p) => p.kind === 'bridge'),
-    '按桥下两侧的高差推算走向。只在两岸之间标出等高段，桥头、实际跨度和款式仍需进游戏核对。',
+    '按两岸和中间等高段推算。点坐标查看桥头，选择宽度、已加载的型号或只留标记。木桥为通用示意，款式和净空需在游戏中核对。',
+  );
+  add(
+    'ramp',
+    '坡道',
+    entries.filter((p) => p.kind === 'ramp'),
+    '根据连续上坡样本推算方向。坡脚两格和坡顶一格须在相邻两层干地上。木坡道为通用示意，未确认的位置可只留标记。',
   );
   add(
     'trees',

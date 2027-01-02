@@ -154,6 +154,16 @@ export function parseItemData(text) {
   return checkItemData(data);
 }
 
+// Only offer a model for unambiguous facility records. A name alone can
+// also describe a decoration. The catalogue rectangle remains read-only.
+export function facilityKind(r) {
+  if (!r || r.type === 35 || r.variantOf || !r.entityId) return;
+  if (r.clientSize && r.name.includes('桥')) return 'bridge';
+  if (r.group !== '户外布设 · 建筑设施') return;
+  if (/坡道|斜坡|阶梯|楼梯|台阶/.test(r.name)) return 'ramp';
+  if (r.name.includes('桥')) return 'bridge';
+}
+
 // Empty means that the editor can reserve a dry, level rectangle for this
 // record. It does not establish game availability, walkability or clearance.
 export function restriction(r) {
@@ -201,6 +211,7 @@ export function checkItemUpdate(before, after, prevPlanes, nextPlanes) {
           prev.surfaces?.[0] ?? prevPlanes?.[prev.planeId]?.[0],
           r.surfaces?.[0] ?? nextPlanes?.[r.planeId]?.[0],
         )) ||
+      facilityKind(prev) !== facilityKind(r) ||
       (!restriction(prev) && restriction(r))
     )
       throw Error('新物品库缺少原有型号或改变了占地、负荷，已保留当前物品库');

@@ -50,7 +50,7 @@ module.exports = async function testBuilder({
   })()`);
   await open('buildGuide');
   const overview = await text('buildDetail');
-  assert.match(overview, /732 格水域/);
+  assert.match(overview, /804 格水域/);
   assert.deepEqual(await layout(), []);
   const first = await run('document.querySelector(".build-entry button:last-child").title');
   await button('buildClose');
@@ -65,6 +65,49 @@ module.exports = async function testBuilder({
   assert.equal(await run('document.querySelector(".build-entry button:last-child").title'), first);
   await select(2);
   assert.match(await text('buildInstruction'), /45 × 37/);
+  assert.match(await text('buildAmount'), /4 条可跳过的用地提示/);
+  await jump('林地');
+  assert.equal(await text('buildInstruction'), '林地（可跳过）');
+  assert.match(await text('buildDetail'), /种树.*留空.*不用做标记.*不用.*铺地/);
+  assert.match(await text('buildModes'), /用地示意/);
+  assert.equal(await text('buildDone'), '跳过提示');
+  assert.equal(await text('buildAmount'), '预留面积 64 格');
+  assert.equal(await run('document.getElementById("buildRanges").children.length'), 4);
+  await button('buildNext');
+  assert.match(await text('buildProgress'), /^0 \//);
+  await button('buildBack');
+  await run("document.querySelector('#buildRanges button').click()");
+  await button('buildPiece');
+  assert.equal(await text('buildPiece'), '取消已读');
+  assert.equal(await text('buildDone'), '跳过提示');
+  assert.match(await text('buildLegend'), /已读 1 \/ 4 处/);
+  await button('buildNext');
+  await button('buildBack');
+  assert.match(await text('buildAmount'), /剩余 48 格/);
+  await button('buildDone');
+  assert.match(await text('buildInstruction'), /铺石砖路/);
+  await jump('木桥');
+  assert.match(await text('buildDetail'), /两岸.*桥下/);
+  await jump('木坡道');
+  assert.match(await text('buildDetail'), /坡脚.*坡顶/);
+  assert.match(await text('buildProgress'), /^1 \//);
+  await select(0);
+  await select(2);
+  assert.match(await text('buildProgress'), /^1 \//);
+  await mode('efficient');
+  await jump('林地');
+  assert.equal(await text('buildDone'), '继续建设');
+  await button('buildReset');
+  await button('buildReset');
+  await button('buildDone');
+  assert.equal(await text('buildDone'), '完成并继续');
+  assert.doesNotMatch(await text('buildModes'), /用地示意/);
+  assert.match(await text('buildAmount'), /720 格 · 6 笔/);
+  assert.match(await text('buildDetail'), /使用 3×3 笔刷/);
+  await button('buildNext');
+  assert.match(await text('buildAmount'), /560 格 · 5 笔/);
+  assert.match(await text('buildDetail'), /先用 3×3，第 5 笔换 2×2/);
+  await mode('learn');
   const openFixture = async () => {
     await fileInput('buildFile', projectFile, '林湾岛.mobuild');
     await select(0);
@@ -93,6 +136,13 @@ module.exports = async function testBuilder({
   assert.match(await text('buildRanges'), /列 1.*行 11/);
   await mode('efficient');
   assert.match(await text('buildLegend'), /种植点间 \d+ 格 · 换种 2 次/);
+  assert.deepEqual(
+    await run(`(() => {
+      const brush=document.getElementById('buildBrush');
+      return [brush.value, ...Array.from(brush.options, option=>option.textContent)];
+    })()`),
+    ['3', '最大笔刷 1×1', '最大笔刷 2×2', '最大笔刷 3×3'],
+  );
   const changeWidth = async (width) => {
     await run(
       '(()=>{const field=document.getElementById("buildBrush");field.value=' +
@@ -104,15 +154,15 @@ module.exports = async function testBuilder({
     assert.deepEqual(await layout(), []);
   };
   assert.match(await text('buildAmount'), /部分完成/);
-  await changeWidth(3);
+  await changeWidth(2);
   assert.match(await text('buildAmount'), /直线笔/);
   assert.match(await text('buildGrid'), /列 \/ 行/);
   assert.match(await text('buildDone'), /继续建设/);
   assert.ok(await run("document.querySelectorAll('.build-entry [aria-pressed=mixed]').length>0"));
   await button('buildDone');
-  assert.match(await text('buildRanges'), /格笔.*→/);
-  assert.doesNotMatch(await text('buildRanges'), /[4-9] 格笔/);
-  await changeWidth(9);
+  assert.match(await text('buildRanges'), /2×2 笔刷.*→/);
+  assert.doesNotMatch(await text('buildRanges'), /3×3/);
+  await changeWidth(3);
   assert.match(await text('buildNumber'), /第 .* 步/);
   await button('buildOverview');
   await button('buildDone');
@@ -143,6 +193,7 @@ module.exports = async function testBuilder({
   await button('buildDone');
   assert.match(await text('buildNumber'), /^第 2 /);
   await jump('向落水');
+  assert.equal(await text('buildDone'), '已核对，继续');
   assert.match(await text('buildRanges'), /瀑布口.*落点/);
   await run('document.getElementById("buildExport").onclick()');
   const exported = [...files].find(
@@ -155,7 +206,20 @@ module.exports = async function testBuilder({
   assert.match(await text('buildRanges'), /瀑布口/);
   const { exampleProject } = await import('../src/core/example.js');
   const { terrain } = await import('../scripts/terrain.js');
-  const { writeProject } = await import('../src/core/project.js');
+  const { writePart, writeProject } = await import('../src/core/project.js');
+  const { capturePart } = await import('../src/core/components.js');
+  const { fresh, idx } = await import('../src/core/island.js');
+  const reserved = fresh();
+  reserved.ground[idx(360, 276)] = 7;
+  const note = capturePart(reserved, { x: 360, z: 276, w: 4, d: 4 }, '只留一片林地');
+  await fileInput('buildFile', writePart(note), '林地.mopart');
+  assert.match(await text('buildInstruction'), /只有用地参考，无需施工/);
+  assert.equal(await text('buildDone'), '查看提示');
+  await button('buildDone');
+  assert.equal(await text('buildDone'), '跳过提示');
+  await button('buildDone');
+  assert.equal(await text('buildAmount'), '已读 1 / 1 条用地提示');
+  assert.equal(await text('buildDone'), '返回编辑器');
   const disk = exampleProject(terrain());
   disk.active = 1;
   await fileInput('buildFile', writeProject(disk), '林湾岛.mobuild');
@@ -266,26 +330,26 @@ module.exports = async function testBuilder({
   await mode('efficient');
   await button('buildDone');
   await run('document.getElementById("buildExport").onclick()');
-  const high = [...files].find(([name]) => name.includes('-高效（最大 9 格）-第 1 步.png'));
+  const high = [...files].find(([name]) => name.includes('-高效（最大 3×3）-第 1 步.png'));
   assert.ok(high);
   const highPng = readFileSync(high[1]);
-  assert.ok(highPng.readUInt32BE(20) > 42 * 18 + 26 + 132, '导出图要附带直线起止坐标');
+  assert.ok(highPng.readUInt32BE(20) >= 550 + 132 + 24 + 3 * 32, '导出图要附带三行起止坐标');
   if (process.env.MOBUILD_BUILDER_IMAGES === '1')
     writeFileSync(join(__dirname, '../docs/images/项目-分步建设-出图.png'), highPng);
   await button('buildNextRange');
   await button('buildPiece');
   assert.equal(await text('buildPiece'), '取消此笔');
-  assert.match(await text('buildLegend'), /1 \/ 5 笔/);
+  assert.match(await text('buildLegend'), /1 \/ 7 笔/);
   await button('buildNext');
   await button('buildBack');
-  assert.match(await text('buildAmount'), /剩余 1386 格/);
+  assert.match(await text('buildAmount'), /剩余 756 格/);
+  await changeWidth(1);
   await changeWidth(3);
-  await changeWidth(9);
   await button('buildOverview');
   await button('buildDone');
-  assert.match(await text('buildAmount'), /剩余 1386 格/);
+  assert.match(await text('buildAmount'), /剩余 756 格/);
   const left = await run("document.getElementById('buildRanges').children.length");
-  assert.equal(left, 4);
+  assert.equal(left, 6);
   for (let i = 0; i < left; i++) {
     await button('buildNextRange');
     await button('buildPiece');
@@ -328,7 +392,9 @@ module.exports.images = async function images(target, projectImage) {
     'Array.from(document.querySelectorAll(".build-entry b")).find(el=>el.textContent.includes(' +
     JSON.stringify(title) +
     ')).click()';
+  await capture('用地参考', jump('林地'));
   await capture('易学', jump('在第 2 层挖河'));
+  await capture('木坡道', jump('木坡道'));
   const mode = (name) =>
     'document.querySelector("#buildStrategies [data-mode=' + name + ']").click()';
   await run(mode('efficient'));

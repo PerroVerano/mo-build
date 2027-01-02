@@ -75,6 +75,7 @@ export function cacheTable(buffers, entries) {
   checkSizes(buffers.map((b) => b.byteLength));
   const cells = new Array(N),
     seen = new Set(),
+    timing = {},
     warnings = [];
   const [west, east, south, north] = worldBounds;
   function cell(x, z) {
@@ -92,10 +93,14 @@ export function cacheTable(buffers, entries) {
     }
     if (!(bytes instanceof Uint8Array) || bytes.length < 4) throw Error('地形缓存文件不完整');
     const magic = String.fromCharCode(...bytes.subarray(0, 4));
+    // Only the two files that actually supplied this snapshot. A ZIP's
+    // last-modified time says nothing about the age of the records inside.
+    const modified = entries?.[i].modified;
     if (magic === 'BTID') readGrid(bytes, seen, cell);
     else if (magic === 'NVDB') {
       if (nav) throw Error('有多份寻路文件，请只选择同一时间的一份 .nav');
       nav = bytes;
+      if (modified > 0) timing.nav = modified;
     } else if (magic === 'UBLK') {
       if (bytes.length < 40) throw Error('地块缓存文件不完整');
       if (!islandHeader(bytes)) {
@@ -104,6 +109,7 @@ export function cacheTable(buffers, entries) {
       }
       if (terrain) throw Error('同一场景有多份地块缓存，请只保留一份 .cache');
       terrain = bytes;
+      if (modified > 0) timing.terrain = modified;
     } else throw Error('无法识别地形缓存格式，请检查文件或游戏版本');
   }
   if (!nav || !seen.has(6)) throw Error('缺少同一座岛的 OpenArea.bin 或寻路文件 .nav');
@@ -123,5 +129,7 @@ export function cacheTable(buffers, entries) {
   const csv = [columns.join(','), ...cells.filter(Boolean).map(row)].join('\n');
   // A closed boundary can also surround a separate walkable patch.
   const blocked = ({ x, z }) => cells[idx(Math.round(x), Math.round(z))]?.y === undefined;
-  return { csv, warnings, houses: houses?.filter(blocked) ?? [], survey };
+  const table = { csv, warnings, houses: houses?.filter(blocked) ?? [], survey };
+  if (timing.nav || timing.terrain) table.timing = timing;
+  return table;
 }

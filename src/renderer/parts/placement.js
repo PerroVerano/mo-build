@@ -186,6 +186,7 @@ export function attachPartPlacement(editor) {
     $('partCover').checked = false;
     const stats = [
       part.items.length && (part.habitat ? entries(part).length : part.items.length) + ' 件物品',
+      part.structures.length && '桥和坡道 ' + part.structures.length + ' 处',
       part.labels.length && part.labels.length + ' 处标注',
     ].filter(Boolean);
     $('partStats').hidden = !stats.length;

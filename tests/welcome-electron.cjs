@@ -28,13 +28,21 @@ async function check(target) {
       el('buildInfo').innerText.split(' - ').at(-1),
       el('welcomeLast').disabled,
       el('welcomeLinks').querySelectorAll('button:enabled').length
-    ]`).then(([version, head, ...rest]) => [version === '1.0.1-Beta · ' + head, ...rest]),
-    [true, true, 3],
+    ]`).then(([version, head, ...rest]) => [version === '1.1-Beta · ' + head, ...rest]),
+    [true, true, 2],
   );
   const repo = 'https://github.com/PerroVerano/mo-build';
+  const feedback = new URL(await run("return el('welcomeFeedback').href"));
+  assert.equal(feedback.origin + feedback.pathname, repo + '/issues/new');
+  assert.deepEqual([...feedback.searchParams.keys()], ['body']);
+  const body = feedback.searchParams.get('body');
+  assert.match(body, /想改进什么/);
+  assert.match(body, /如何复现/);
+  assert.match(body, /莫建 1\.1-Beta/);
   const links = [
     ['GitHub', repo],
     ['软件许可协议', repo + '/blob/main/LICENSE'],
+    ['建议反馈', feedback.href],
   ];
   assert.deepEqual(
     await run(`return [...el('welcomeLinks').querySelectorAll('a[target="_blank"]')]
@@ -48,30 +56,31 @@ async function check(target) {
     for (const i of links.keys()) {
       await action(`el('welcomeLinks').querySelectorAll('a')[${i}].click()`);
       assert.equal(wc.getURL(), before);
-      assert.ok(await run("return el('welcomeDialog').open && el('welcomeToast').hidden"));
+      assert.ok(
+        await run(
+          "return el('welcomeDialog').open && el('welcomeToast').hidden && !el('autosaveDialog').open",
+        ),
+      );
     }
-    await action(`window.open('${repo}/issues', '_blank')`);
+    await action(`window.open('${repo}/issues/new?body=other', '_blank')`);
     assert.deepEqual(
       external.mock.calls.map((call) => call.arguments[0]),
       links.map(([, url]) => url),
-      '只允许在系统浏览器中打开仓库和 LICENSE',
+      '只允许在系统浏览器中打开仓库、许可和带固定模板的反馈页',
     );
   } finally {
     external.mock.restore();
   }
   const message = '功能正在建设中，请等待后续更新';
-  for (const name of ['建议反馈', '宣传首页']) {
-    assert.equal(
-      await run(`const links=el('welcomeLinks'), toast=el('welcomeToast'), url=location.href;
-        const button=[...links.querySelectorAll('button')].find(b=>b.innerText===${JSON.stringify(name)});
-        button.click();
-        const box=toast.getBoundingClientRect();
-        return el('welcomeDialog').open && !el('autosaveDialog').open && location.href===url &&
-          box.height>0 && box.bottom<=links.getBoundingClientRect().top && toast.textContent`),
-      message,
-      name,
-    );
-  }
+  assert.equal(
+    await run(`const links=el('welcomeLinks'), toast=el('welcomeToast'), url=location.href;
+      [...links.querySelectorAll('button')].find(b=>b.innerText==='宣传首页').click();
+      const box=toast.getBoundingClientRect();
+      return el('welcomeDialog').open && !el('autosaveDialog').open && location.href===url &&
+        box.height>0 && box.bottom<=links.getBoundingClientRect().top && toast.textContent`),
+    message,
+    '宣传首页',
+  );
   await action("el('welcomeChangelog').focus();el('welcomeChangelog').click()");
   assert.deepEqual(
     await run(`const current=el('releaseTimeline').querySelector('[aria-current="true"]');
@@ -80,16 +89,25 @@ async function check(target) {
         el('welcomeToast').hidden, el('autosaveDialog').open,
         current.innerText, current.querySelector('time').dateTime,
         !!notes.querySelector('li strong'), !!notes.querySelector('li mark')]`),
-    [true, true, true, false, '1.0.1-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
+    [true, true, true, false, '1.1-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
   );
-  assert.ok(await run("return el('releaseNotes').innerText.includes('山体内角')"));
+  assert.ok(
+    await run(`return ['核对实景', '木桥', '木坡道', '谷地工坊', '建议反馈']
+      .every(word => el('releaseNotes').innerText.includes(word))`),
+  );
   await action("el('releaseTimeline').children[1].click()");
+  assert.deepEqual(
+    await run(`return [el('releaseNotes').firstElementChild.dataset.version,
+      el('releaseNotes').innerText.includes('山体内角')]`),
+    ['1.0.1-Beta', true],
+  );
+  await action("el('releaseTimeline').children[2].click()");
   assert.deepEqual(
     await run(`return [el('releaseTimeline').querySelector('[aria-current]').innerText,
       el('releaseNotes').firstElementChild.dataset.version,
       el('releaseNotes').innerText.includes('36 张小栖地图纸')]`),
     ['1.0-Beta\n2027 年 1 月 2 日', '1.0-Beta', true],
-    '同日发布的两个版本按新旧排列，切换后显示对应内容',
+    '同日发布的三个版本按新旧排列，切换后显示对应内容',
   );
   await action("el('changelogDialog').requestClose()");
   assert.ok(
@@ -99,7 +117,7 @@ async function check(target) {
   await click('welcomeChangelog');
   assert.equal(
     await run("return el('releaseNotes').firstElementChild.dataset.version"),
-    '1.0.1-Beta',
+    '1.1-Beta',
     '重开更新日志默认显示最新版本',
   );
   for (const type of ['mouseDown', 'mouseUp'])

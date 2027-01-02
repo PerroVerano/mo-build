@@ -44,7 +44,10 @@ function groupAt(snapshot, opposite, uncertain) {
   if (survey.houseKnown && other.houseKnown)
     for (const p of houses) add('住宅', p, '朝' + directions[p.turn]);
   for (const p of features.entries) {
-    if (p.kind === 'bridge') {
+    if (p.kind === 'ramp') {
+      if (survey.measured && other.measured)
+        add('坡道', p, '向' + ['北', '东', '南', '西'][p.turn] + ' · 第 ' + p.level + ' 层');
+    } else if (p.kind === 'bridge') {
       if (survey.bankKnown && other.bankKnown)
         add(
           '桥位',
@@ -105,22 +108,27 @@ function changesAt(i, a, b, hasFarm) {
     return { ...cell(i), type: '原始地形', terrain: true, change: 'changed', before, after };
 }
 
-// Both imports have already passed the scene and fixed-lot checks. No
-// player identifier is available. Reject markedly different coastlines.
-export function compareSurveys(previous, current) {
-  const changes = [];
+// A shared outline can rule out a different map, never identify the player.
+// Compare the whole island even when the work site covers just a few cells.
+export function checkIslandRange(a, b) {
   let shared = 0,
     union = 0;
-  const a = previous.island,
-    b = current.island;
   for (let i = 0; i < N; i++) {
     const left = a.shapes[3 * i] === 3,
       right = b.shapes[3 * i] === 3;
     if (left || right) union++;
     if (left && right) shared++;
   }
-  if (!union || shared < 0.95 * union)
-    throw Error('两份缓存的内陆范围差异过大，请选择同一座岛的旧缓存。');
+  if (!union || shared * 100 < 95 * union)
+    throw Error('内陆范围差异过大，请选择同一座岛的地形缓存。');
+  return shared / union;
+}
+
+export function compareSurveys(previous, current) {
+  const changes = [];
+  const a = previous.island,
+    b = current.island;
+  checkIslandRange(a, b);
   // Better coverage of one corner is not itself evidence of an edit.
   // Keep the other directions on that cell independently comparable.
   const uncertain = new Set();

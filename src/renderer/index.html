@@ -76,16 +76,13 @@
             <b class="beta-badge">BETA</b>
           </span>
         </button>
-        <button id="png" data-icon="export" title="导出 PNG (⌘E)" class="primary">
-          <span>导出</span>
-        </button>
+        <button id="png" data-icon="export" title="导出 PNG (⌘E)" hidden></button>
         <button
           id="exportButton"
           data-icon="export"
-          title="导出 (⇧⌘S)"
+          title="导出"
           class="primary"
           popovertarget="exportMenu"
-          hidden
         >
           <span>导出</span>
         </button>
@@ -100,6 +97,7 @@
     </header>
     <!-- @@PROJECTS@@ -->
     <!-- @@BUILDER@@ -->
+    <!-- @@PETITMAKER@@ -->
     <!-- @@LAYER_MENUS@@ -->
     <div id="regionBar" hidden>
       <b id="selectionTitle">框选设计区域</b>
@@ -399,6 +397,33 @@
                 ></button>
               </div>
               <small id="itemLoad"></small>
+              <div id="structureSize" hidden>
+                <label id="structureModelRow" hidden>
+                  型号
+                  <select id="structureModel" aria-label="桥坡型号"></select>
+                </label>
+                <div class="row">
+                  <label>
+                    宽度
+                    <select id="structureWidth" aria-label="桥坡宽度">
+                      <option value="1">1 格</option>
+                      <option value="2">2 格</option>
+                    </select>
+                  </label>
+                  <label id="structureSpan">
+                    总长
+                    <input
+                      id="structureLength"
+                      type="number"
+                      min="2"
+                      max="32"
+                      step="1"
+                      aria-label="木桥总长（含桥头）"
+                    />
+                  </label>
+                </div>
+                <small id="structureGuide"></small>
+              </div>
               <div class="row">
                 <button id="turnItem" title="旋转 (E)">旋转 E</button>
                 <button id="placeItem" class="primary" title="放置 (F)">放置 F</button>
@@ -417,6 +442,22 @@
                 搜索家具和建筑
                 <span id="dbTotal"></span>
               </button>
+              <div id="woodTools" class="row">
+                <button id="woodBridge" title="在两岸之间架设木桥">
+                  <svg viewBox="0 0 32 24" aria-hidden="true">
+                    <path
+                      d="M3 20V9m26 11V9M3 10Q16 1 29 10M3 16Q16 7 29 16M10 7v6m12-6v6M7 20h18"
+                    />
+                  </svg>
+                  木桥
+                </button>
+                <button id="woodRamp" title="从低处向上一层铺设木坡道">
+                  <svg viewBox="0 0 32 24" aria-hidden="true">
+                    <path d="M3 20v-8m17 0V4m9 8V4M3 13l17-8h9M3 19l17-8h9M12 9v6M20 20v-6h9" />
+                  </svg>
+                  木坡道
+                </button>
+              </div>
               <div id="dbRecent" hidden>
                 <small>本图已用</small>
                 <div id="dbShortcuts"></div>
@@ -699,21 +740,17 @@
             </h2>
             <div id="welcomeLinks">
               <button id="welcomeChangelog" type="button" aria-haspopup="dialog">更新日志</button>
+              <a href="@@REPOSITORY_URL@@" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="@@LICENSE_URL@@" target="_blank" rel="noopener noreferrer">软件许可协议</a>
               <a
-                href="https://github.com/PerroVerano/mo-build"
+                id="welcomeFeedback"
+                href="@@FEEDBACK_URL@@"
                 target="_blank"
                 rel="noopener noreferrer"
+                title="在 GitHub 上填写问题或建议"
               >
-                GitHub
+                建议反馈
               </a>
-              <a
-                href="https://github.com/PerroVerano/mo-build/blob/main/LICENSE"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                软件许可协议
-              </a>
-              <button type="button" role="link">建议反馈</button>
               <button type="button" role="link">宣传首页</button>
               <div id="welcomeToast" role="status" hidden></div>
             </div>

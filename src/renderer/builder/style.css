@@ -1,3 +1,5 @@
+@import './check.css';
+
 #buildGuide .icon,
 #buildHeading .icon {
   color: var(--accent);

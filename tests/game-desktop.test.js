@@ -24,7 +24,9 @@ test('只读查找 PlayCover 及 Windows 固定目录，只返回逐格地形、
         'MISC unrelated data',
       );
       writeFileSync(join(root, 'BlockTerrainInfo/Uid_100/1_20000000_Beach.bin'), 'private');
-      const result = await readGameTerrain(never, null, { platform, home });
+      const { timing, ...result } = await readGameTerrain(never, null, { platform, home });
+      assert.deepEqual(Object.keys(timing).sort(), ['nav', 'terrain']);
+      assert.ok(timing.terrain > 0 && timing.nav > 0);
       assert.deepEqual(result, expected);
       assert.deepEqual(Object.keys(result).sort(), ['csv', 'houses', 'survey', 'warnings']);
       assert.deepEqual(Object.keys(result.survey).sort(), [
@@ -66,10 +68,9 @@ test('未定位到游戏时由原生对话框选择上级目录，取消无副�
     };
     assert.equal(await readGameTerrain(native, null, options), null);
     next = folder;
-    assert.deepEqual(
-      await readGameTerrain(native, null, options),
-      cacheTable(Object.values(gameFiles())),
-    );
+    const { timing, ...snapshot } = await readGameTerrain(native, null, options);
+    assert.ok(timing.terrain > 0);
+    assert.deepEqual(snapshot, cacheTable(Object.values(gameFiles())));
     installGameFixture(home, 'darwin', {
       'Navmesh/Uid_200/navmesh_2_10000030_-333.nav': Buffer.alloc(0),
     });

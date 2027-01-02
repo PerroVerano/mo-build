@@ -87,8 +87,8 @@ export function attachPaint(editor, view, controls) {
     for (const i of [x - 1, x + 7])
       for (const j of [z - 8, z + 1]) dirty.add(blockId(clamp(i, 321, 514), clamp(j, 132, 310)));
   }
-  function pointAt(u, v) {
-    const found = hit(u, v, view.job?.surface || cells);
+  function pointAt(u, v, pickStructures) {
+    const found = hit(u, v, view.job?.surface || cells, pickStructures);
     if (found) return found;
     const world = plane(u, v, ocean);
     if (!world) return null;
@@ -307,8 +307,11 @@ export function attachPaint(editor, view, controls) {
   function menuAt(e) {
     const pt = xy(e);
     if (state.draft) return editor.cellMenu?.show(partPoint(...pt), e);
-    const picked = !state.placement && !state.review && controls.pickItem(...pt);
-    editor.cellMenu?.show(pointAt(...pt), e, picked);
+    // A right click targets visible models even while a left drag paints
+    // the terrain beneath them.
+    const pickModels = !state.placement && !state.review;
+    const picked = pickModels && controls.pickItem(...pt);
+    editor.cellMenu?.show(pointAt(...pt, pickModels && !picked), e, picked);
   }
   const pointer = canvasGesture(editor, canvas, menuAt);
   function strokePoint(e) {
@@ -346,17 +349,20 @@ export function attachPaint(editor, view, controls) {
       canvas.classList.toggle(gesture, true);
       return;
     }
-    const picked = !state.placement && placement.active() && controls.pickItem(...start);
+    const picking = !state.placement && placement.active();
+    const picked = picking && controls.pickItem(...start);
+    const target = picking && !picked && pointAt(...start, true);
     if (
       placement.active() &&
       !state.placement &&
-      multi.begin(e, start, picked?.itemIndex ?? placement.at(pointAt(...start)), screen)
+      !target?.structure &&
+      multi.begin(e, start, picked?.itemIndex ?? placement.at(target), screen)
     ) {
       gesture = 'furniture';
       return;
     }
     if (!state.placement) {
-      const p = pointAt(...start);
+      const p = target || pointAt(...start);
       if (p && view.pen !== circlePen && editor.partUI?.pick(p, false)) {
         gesture = 'component';
         return;
@@ -367,7 +373,7 @@ export function attachPaint(editor, view, controls) {
       // A second touch can turn this press into navigation. Keep the
       // original preview separate from the coordinates changed by begin().
       heldItem = state.placement && structuredClone(state.placement);
-      placement.begin(picked || itemPoint(...start));
+      placement.begin(picked || target || itemPoint(...start));
     } else {
       const point = pointAt(...start);
       if (!point && view.perspective && !plane(...start, ocean)) flash('请在地面上绘制');

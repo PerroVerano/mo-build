@@ -182,6 +182,9 @@ module.exports = async ({
   assert.equal(await count('#surveyList input:checked'), 1);
   await tab('bridge');
   assert.match(await text('surveyList'), /东西向.*439.5.*第 3 层.*4 格/);
+  assert.equal(await run("document.querySelector('#surveyList select').value"), 'wood');
+  await select('mark');
+  assert.equal(await run("document.querySelector('#surveyList select').value"), 'mark');
   await button('surveyNone');
   assert.match(await text('surveyTotal'), /桥位 0/);
   await button('surveyChoose');
@@ -202,6 +205,10 @@ module.exports = async ({
   assert.equal(await enabled(), false);
   await button('importLayout');
   await submit();
+  assert.deepEqual(
+    (await taskState()).structures.map((s) => [s.x, s.z, s.w, s.d]),
+    [[437, 211, 1, 5]],
+  );
   const garden = (await taskState()).items;
   assert.equal(garden.filter((item) => item.id === 'sapling').length, 10);
   assert.equal(garden.filter((item) => item.id === 'flower').length, 32);

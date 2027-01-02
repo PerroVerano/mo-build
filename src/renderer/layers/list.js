@@ -10,6 +10,7 @@ const symbols = {
   mountain: 'hill',
   river: 'river',
   item: 'cube',
+  structure: 'build',
   label: 'text',
   part: 'part',
   detach: 'layers',
@@ -52,7 +53,7 @@ export function createThumbnails({ document, island }) {
       } else if (x2 - x < 9 && z2 - z < 9) ctx.fillRect(x - 325, 306 - z2, x2 - x + 9, z2 - z + 9);
       else
         eachChange(s.delta, (key, i) => {
-          if (key === 'items') {
+          if (key === 'items' || key === 'structures') {
             const { x, z } = itemPosition(i);
             ctx.fillRect(x - 321, 310 - z, 8, 8);
             return;

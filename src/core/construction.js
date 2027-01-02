@@ -137,6 +137,8 @@ export function validItems(items, ground) {
   for (const item of items) {
     if (
       !item ||
+      item.kind === 'bridge' ||
+      item.kind === 'ramp' ||
       !definitions.has(item.id) ||
       !positioned(item) ||
       !itemSize(item.w) ||

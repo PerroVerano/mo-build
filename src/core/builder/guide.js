@@ -106,6 +106,8 @@ function planGuide(mode, island, plan, ref, baseline, box, local = false, initia
     prints: 0,
     plants: 0,
     objects: 0,
+    bridges: 0,
+    ramps: 0,
   };
   function add(kind, i, value = 0) {
     if (!tasks.has(kind)) tasks.set(kind, new Map());
@@ -125,6 +127,11 @@ function planGuide(mode, island, plan, ref, baseline, box, local = false, initia
   for (const fall of falls) {
     for (const side of fall.sides) side.landing.forEach(check);
     fall.banks.forEach(check);
+  }
+  for (const s of plan.structures) {
+    supports(itemRect(s), footprintCell);
+    if (s.kind === 'bridge') count.bridges++;
+    else count.ramps++;
   }
   for (const item of plan.items) {
     supports(itemRect(item), footprintCell);
@@ -249,7 +256,8 @@ export function buildFrame(guide, completed) {
   for (const step of guide.steps.slice(0, completed)) {
     const { kind, value, cells } = step;
     if (step.items) {
-      frame.items.push(...step.items);
+      if (kind === 'structure') frame.structures.push(...step.items);
+      else frame.items.push(...step.items);
       continue;
     }
     for (const i of cells) {

@@ -1,6 +1,6 @@
 import { cellFields } from '../../core/construction.js';
 import { remaining, strategies } from '../../core/builder/sequence.js';
-import { maxBrush } from '../../core/builder/sweeps.js';
+import { maxBrush, validBrush } from '../../core/builder/sweeps.js';
 
 // Keep one bit per operation. A second lift of the same cell has its own
 // bit. A waterfall check counts once even if it has two landing strips.
@@ -69,6 +69,7 @@ export async function progressFor(window, identity, guide) {
       box && [box.x, box.z, box.w, box.d],
       island.lots,
       plan.items,
+      ...(plan.structures.length ? [plan.structures] : []),
     ]);
     const payload = new Blob([
       data,
@@ -91,8 +92,8 @@ export async function progressFor(window, identity, guide) {
       const raw = window.atob(saved.data);
       if (raw.length === bits.length) {
         status.mode = saved.mode;
-        if (Number.isInteger(saved.brush) && saved.brush > 0 && saved.brush <= maxBrush)
-          status.brush = saved.brush;
+        // Completion bits describe cells, independent of the brush used to reach them.
+        status.brush = validBrush(saved.brush) ? saved.brush : maxBrush;
         for (let i = 0; i < bits.length; i++) bits[i] = raw.charCodeAt(i);
       }
     }

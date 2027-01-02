@@ -4,6 +4,7 @@ import { exampleProject } from '../src/core/example.js';
 import { builtins } from '../src/core/library.js';
 import { writeProject, writePart } from '../src/core/project.js';
 import { readTheme } from '../src/renderer/theme/model.js';
+import welcome from '../src/main/welcome.cjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
@@ -82,9 +83,8 @@ function buildStamp() {
   });
   const head = git.status === 0 ? git.stdout.trim().slice(0, 10) : '';
   const revision = /^[a-f0-9]{10}$/.test(head) ? head : '未知版本';
-  const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
   return {
-    VERSION: version.replace(/\.0(?=-)/, ''),
+    VERSION: welcome.version,
     BUILD_STAMP: date + ' - ' + revision,
     GIT_HEAD: revision,
   };
@@ -102,6 +102,9 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
     ...buildStamp(),
     LICENSE_NOTICE: '<!--\n' + license + '\n-->',
     WELCOME_ART: source('welcome/island.svg'),
+    REPOSITORY_URL: welcome.links.repository,
+    LICENSE_URL: welcome.links.license,
+    FEEDBACK_URL: welcome.links.feedback,
     CHANGELOG: source('welcome/changelog.html'),
     ITEM_ENDPOINTS: itemEndpoints.join(' '),
     TERRAIN_DIGEST: csvDigest,
@@ -126,6 +129,7 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
     DOCK: source('dock.html'),
     PROJECTS: source('projects.html'),
     BUILDER: source('builder/dialog.html'),
+    PETITMAKER: source('petitmaker/dialog.html'),
     LAYER_MENUS: source('layers/menus.html'),
     PART: source('parts/inspector.html'),
     HABITAT: source('parts/habitat.html'),

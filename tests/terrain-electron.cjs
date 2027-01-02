@@ -321,6 +321,32 @@ module.exports = async ({
   assert.match(await text('terrainStatus'), /272/);
   assert.match(await text('terrainStatus'), /5,?070/);
   await projectImage('导入地形', 'MOBUILD_IMPORT_IMAGES');
+  assert.match(await text('surveySummary'), /木制模型 3/);
+  await button('reviewLayout');
+  const modelValues = () =>
+    run("Array.from(document.querySelectorAll('#surveyList select'),s=>s.value)");
+  assert.deepEqual(await modelValues(), ['wood', 'wood', 'wood']);
+  const chooseModel = async (index, value) => {
+    await run(`(()=>{const s=document.querySelectorAll('#surveyList select')[${index}];
+      s.value='${value}';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await frame();
+  };
+  await chooseModel(0, 'wood2|game:9:140013');
+  assert.match(await text('surveyList'), /复古街区拱桥 · 负荷 100/);
+  await chooseModel(0, 'wood2');
+  await chooseModel(1, 'mark');
+  assert.deepEqual(await modelValues(), ['wood2', 'mark', 'wood']);
+  await run("document.querySelector('#surveyList .survey-point').click()");
+  await frame();
+  await projectImage('核对桥坡', 'MOBUILD_CROSSING_IMAGES');
+  await button('confirmLayout');
+  assert.match(await text('surveySummary'), /木制模型 2/);
+  await button('reviewLayout');
+  assert.deepEqual(await modelValues(), ['wood2', 'mark', 'wood']);
+  await chooseModel(2, '');
+  await run("document.querySelector('#surveyDialog [data-dismiss]').click()");
+  await frame();
+  assert.match(await text('surveySummary'), /木制模型 2/);
   await button('cacheGuide');
   await projectImage('提取缓存', 'MOBUILD_IMPORT_IMAGES');
   win.setContentSize(800, 560);
@@ -334,7 +360,111 @@ module.exports = async ({
   await frame();
   assert.ok(await fits());
   win.setContentSize(1360, 800);
-  await cancel();
+  await submit();
+  const crossings = (await taskState()).structures;
+  assert.deepEqual(
+    crossings.map((s) => [s.x, s.z, s.w, s.d]),
+    [
+      [450, 229.5, 2, 4],
+      [449, 216, 1, 6],
+    ],
+  );
+  assert.deepEqual(
+    crossings.map((s) => [s.x + (s.d - 1) / 2, s.z + (s.w - 1) / 2]),
+    [
+      [451.5, 230],
+      [451.5, 216],
+    ],
+  );
+  const locate = async (x, z) => {
+    await choose('layers', 0);
+    await run(`(()=>{ const el=id=>document.getElementById(id);
+      el('coords').click();el('jumpX').value=${x};el('jumpZ').value=${z};el('jumpForm').requestSubmit();
+    })()`);
+    await frame();
+  };
+  const center = async (flat = false) => {
+    const [x, y] =
+      await run(`(()=>{const r=document.getElementById('${flat ? 'stage' : 'scene'}').getBoundingClientRect();
+      return [Math.round(r.left+r.width/2+${flat ? 15 : 0}),Math.round(r.top+r.height/2+${flat ? 11 : 0})]})()`);
+    for (const type of ['mouseDown', 'mouseUp'])
+      win.webContents.sendInputEvent({
+        type,
+        x,
+        y,
+        button: flat ? 'right' : 'left',
+        clickCount: 1,
+      });
+    await frame();
+  };
+  const show = async (name, slope = false) => {
+    await choose('modes', 1);
+    await button('home3');
+    await button('area3');
+    const loads = await run("!document.getElementById('loadDetails').hidden");
+    const grid = await run("document.getElementById('grid').checked");
+    if (loads) await button('toggleLoads');
+    if (grid) await button('grid');
+    await button('in3');
+    await button('in3');
+    if (slope) {
+      await run(
+        `(()=>{for(let i=0;i<6;i++)document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));})()`,
+      );
+      await button('in3');
+    }
+    await projectImage(name, 'MOBUILD_CROSSING_IMAGES');
+    if (grid) await button('grid');
+    if (loads) await button('toggleLoads');
+    await button('flat3');
+    await center();
+  };
+  await locate(452, 230);
+  await show('导入桥梁');
+  assert.match(await text('info3'), /木桥.*长 4 格/);
+  await button('base3');
+  await center();
+  assert.match(await text('info3'), /支撑待修复/);
+  await button('base3');
+  await center();
+  assert.match(await text('info3'), /木桥.*长 4 格/);
+  await choose('modes', 0);
+  await locate(459, 230);
+  const beforeConversion = await base();
+  await center(true);
+  await button('convertbridge');
+  assert.match(await text('structureGuide'), /确认后替换/);
+  assert.equal(await text('itemMessage'), '');
+  await button('cancelItem');
+  assert.equal(await base(), beforeConversion);
+  await center(true);
+  await button('convertbridge');
+  await button('placeItem');
+  assert.equal((await taskState()).structures.length, 3);
+  await button('undo');
+  assert.equal(await base(), beforeConversion);
+  await button('closeProject');
+  await button('discardClose');
+  await button('newProject');
+  await button('importOption');
+  await fileInput('terrainFile', terrainFile({ ramp: true }), '坡道模拟.csv');
+  await button('reviewLayout');
+  assert.match(await text('surveyList'), /向东上坡.*第 3 层.*第 4 层/);
+  assert.deepEqual(await modelValues(), ['wood']);
+  await chooseModel(0, 'wood2');
+  await button('confirmLayout');
+  await submit();
+  assert.deepEqual((await taskState()).structures, [
+    { kind: 'ramp', style: 'wood', w: 2, d: 3, turn: 1, x: 406.5, z: 212.5 },
+  ]);
+  await locate(407, 213);
+  await show('导入坡道', true);
+  assert.match(await text('info3'), /木坡道.*东.*第 4 层/);
+  await choose('modes', 0);
+  await button('closeProject');
+  await button('discardClose');
+  await button('newProject');
+  await button('importOption');
   await cacheSelection(run, 'zip', true);
   await run("document.getElementById('projectName').value='新街区'");
   await projectImage('住宅导入', 'MOBUILD_HOUSE_IMAGES');

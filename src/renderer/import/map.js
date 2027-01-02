@@ -1,6 +1,9 @@
 import { W, H, worldBounds, fresh } from '../../core/island.js';
 import { corners } from '../../core/corners.js';
 import { isTrim } from '../../core/import/features.js';
+import { isStructure, structureCenter } from '../../core/structures.js';
+import { dimensions } from '../../core/construction.js';
+import { drawStructure } from '../map/structures.js';
 import { drawOverview } from '../map/navigator.js';
 import { ridgePath, trimFace } from '../map/trim.js';
 
@@ -17,6 +20,7 @@ const colors = {
 const clamp = (v, l, r) => Math.min(r, Math.max(l, v));
 
 function position(p) {
+  if (p.model) p = structureCenter(p.model);
   const shift = isTrim(p) || p.terrain ? 0.5 : 1;
   const [dx, dz] = corners[p.multiple ? p.turn : 0];
   return [p.x - west + shift + dx / 4, north - p.z + shift - dz / 4];
@@ -46,7 +50,7 @@ function symbol(ctx, p, x, y, size, key, active) {
     ridgePath(ctx, p.corner, x - size / 2, y - size / 2, size);
   else if (isTrim(p) && p.corner && size > 9)
     trimFace(ctx, p.corner, false, x - size / 2, y - size / 2, size);
-  else if (p.kind === 'bridge' || p.kind === 'obstacle') {
+  else if (isStructure(p) || p.kind === 'obstacle') {
     const w = p.kind === 'obstacle' ? p.w / 12 : p.axis === 'x' ? p.span : 1;
     const d = p.kind === 'obstacle' ? p.d / 12 : p.axis === 'z' ? p.span : 1;
     const width = Math.max(2 * r, w * size),
@@ -57,8 +61,15 @@ function symbol(ctx, p, x, y, size, key, active) {
   ctx.fillStyle = outline ? '#fffcf4' : ink;
   ctx.strokeStyle = outline ? ink : '#ffffff';
   ctx.lineWidth = outline ? 1.9 : 1.2;
-  ctx.fill();
-  ctx.stroke();
+  if (p.model && size >= 4) {
+    const [w, d] = dimensions(p.model);
+    drawStructure(ctx, p.model, x - (w * size) / 2, y - (d * size) / 2, size);
+    ctx.strokeStyle = ink;
+    ctx.strokeRect(x - (w * size) / 2, y - (d * size) / 2, w * size, d * size);
+  } else {
+    ctx.fill();
+    ctx.stroke();
+  }
   if (active) {
     ctx.beginPath();
     ctx.arc(x, y, Math.max(9, r + 5, size * 0.72), 0, 2 * Math.PI);

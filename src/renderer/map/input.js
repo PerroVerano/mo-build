@@ -185,7 +185,7 @@ export function attachMapInput(editor, { canvas, changeTool, zoom }) {
               : placement.active()
                 ? 9
                 : state.tool;
-    if (type === 9 && multi.begin(e, pt, placement.at(p), screen)) {
+    if (type === 9 && placement.structureAt(p) < 0 && multi.begin(e, pt, placement.at(p), screen)) {
       state.drag = { type: 'furniture', start: p, last: p };
       state.hover = null;
       return;

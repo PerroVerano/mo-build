@@ -12,7 +12,13 @@ import { clamp, note } from '../map/index.js';
 import { createMesh } from './mesh.js';
 import { initGL } from './graphics.js';
 import { projection, fitScale, terrainHit } from './projection.js';
-import { itemBounds, firstItem } from './items.js';
+import {
+  isStructure,
+  structureName,
+  structureLevel,
+  structurePoint,
+} from '../../core/structures.js';
+import { itemBounds, firstItem, firstStructure } from './items.js';
 import { inFront, polygon } from '../overlay.js';
 import { attachPaint } from './paint.js';
 import { footprint } from '../stroke.js';
@@ -25,6 +31,7 @@ import {
   surfaces,
   referenceNames,
   dimensions,
+  covers,
   referenceTerrain,
   heightAt,
   touchesFloor,
@@ -320,6 +327,7 @@ export function attachPreview(editor, graphics = initGL) {
         });
     }
     function itemLevel(item) {
+      if (isStructure(item)) return structureLevel(item, height);
       const [w, d] = dimensions(item);
       return supportedHeight(item.x, item.z, w, d, height);
     }
@@ -333,6 +341,11 @@ export function attachPreview(editor, graphics = initGL) {
       if (!picked) return null;
       const terrain = terrainHit(ray, sample);
       if (terrain && terrain.t < picked.t - 1e-6) return null;
+      if (
+        firstStructure(view.crossings?.models ?? sheet().structures, height, ray, view.gain)?.t <
+        picked.t
+      )
+        return null;
       return {
         itemIndex: picked.itemIndex,
         world: lens.plane(u, v, picked.base) ?? [picked.x, picked.z],
@@ -357,16 +370,26 @@ export function attachPreview(editor, graphics = initGL) {
       const { x, z } = draft.item,
         [w, d] = dimensions(draft.item);
       const h = itemLevel(draft.item);
+      const s = draft.item;
+      const outline = (u, t) => {
+        const [a, b] = structurePoint(s, u, t);
+        const rise = s.kind === 'ramp' ? Math.min(1, t / 2) : 0;
+        return project(a, b, h + rise, 0.08);
+      };
       c.save();
       c.beginPath();
       polygon(
         c,
-        [
-          [x, z],
-          [x + w, z],
-          [x + w, z + d],
-          [x, z + d],
-        ].map(([a, b]) => project(a + FLOOR_OFFSET, b - FLOOR_OFFSET, h, 0.03)),
+        isStructure(s) && !draft.problem
+          ? [0, s.d - 1, s.d]
+              .map((t) => outline(-s.w / 2, t))
+              .concat([s.d, s.d - 1, 0].map((t) => outline(s.w / 2, t)))
+          : [
+              [x, z],
+              [x + w, z],
+              [x + w, z + d],
+              [x, z + d],
+            ].map(([a, b]) => project(a + FLOOR_OFFSET, b - FLOOR_OFFSET, h, 0.03)),
       );
       c.strokeStyle = draft.problem ? '#dc4738' : '#0b976e';
       c.fillStyle = draft.problem ? '#ff514d55' : '#36f1b035';
@@ -532,7 +555,7 @@ export function attachPreview(editor, graphics = initGL) {
       if (!fill) return q;
       return { ...q, fill, h: ridgeCutAway(fill, u, v) ? Array(4).fill(h + 1) : q.h };
     }
-    function hit(u, v, source = cells) {
+    function hit(u, v, source = cells, pickStructures = !view.action) {
       const ray = projection(view).ray(u, v);
       const read = (x, z) => source.get(key(x, z));
       // Keep the original top square pickable while trimming. Otherwise
@@ -543,7 +566,50 @@ export function attachPreview(editor, graphics = initGL) {
         const p = cellAt(x, z);
         return read(p.x, p.z);
       });
-      return found && snapped(found.x, found.z, found.cell);
+      if (pickStructures && sheet().structures.length) {
+        const picked = firstStructure(
+          view.crossings?.models ?? sheet().structures,
+          height,
+          ray,
+          view.gain,
+        );
+        if (
+          picked &&
+          (!found || picked.t < found.t) &&
+          !(firstItem(sheet().items, itemLevel, ray, view.gain)?.t < picked.t)
+        ) {
+          const { structure, base, x, z } = picked;
+          const [w, d] = dimensions(structure);
+          // Keep clicks exactly on a fascia inside the owning component.
+          const left = structure.x + FLOOR_OFFSET,
+            bottom = structure.z - FLOOR_OFFSET;
+          const u = clamp(x, left + 1e-5, left + w - 1e-5);
+          const v = clamp(z, bottom + 1e-5, bottom + d - 1e-5);
+          const tile = snapped(u, v);
+          if (tile)
+            return {
+              ...tile,
+              structure,
+              h: [base],
+              name:
+                structureName(structure) +
+                (structure.kind === 'ramp'
+                  ? ' · 向' +
+                    ['北', '东', '南', '西'][structure.turn] +
+                    '上至第 ' +
+                    gameLevel(base + 1) +
+                    ' 层'
+                  : ' · 长 ' + structure.d + ' 格'),
+            };
+        }
+      }
+      const tile = found && snapped(found.x, found.z, found.cell);
+      if (pickStructures && tile && view.crossings?.invalid.length) {
+        const structure = view.crossings.invalid.find((s) => covers(s, tile));
+        if (structure)
+          return { ...tile, structure, name: structureName(structure) + ' · 支撑待修复' };
+      }
+      return tile;
     }
     // Pick the committed terrain, never the moving preview. Otherwise an
     // elevated component can intercept its own ray and jump under the cursor.

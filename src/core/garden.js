@@ -1,10 +1,24 @@
+// Clear the half-tile rim on the lower terrace before laying a zone.
+// Keep the outer rim inside the design's 40 × 32 terrain rectangle.
+function terrace(x, z, w, d, height, ground) {
+  const left = Math.max(363, x - 1),
+    top = Math.min(270, z + d);
+  return [
+    { rect: [left, z, x + w - left, top - z + 1], ground: 'blank' },
+    { rect: [x, z, w, d], height },
+    { rect: [x, z + 1, w - 1, d - 1], ground },
+  ];
+}
+
 export function gardenProposal(reply) {
   return {
     ...reply,
     title: '西北水庭 · 蔷薇回廊',
     ops: [
-      { rect: [363, 239, 40, 32], ground: 'lawn', height: 1 },
-      { ellipse: [364, 240, 38, 30], ground: 'road' },
+      ...terrace(363, 239, 40, 32, 1, 'lawn'),
+      // A centred 40 × 32 terrace supports 39 × 31 whole floor tiles.
+      // The water ellipse below is on the terrain grid, half a tile away.
+      { ellipse: [363, 240, 39, 31], ground: 'road' },
       // The four quarters touching the bank cannot carry road tiles.
       ...[
         [365, 242],
@@ -14,47 +28,52 @@ export function gardenProposal(reply) {
       { ellipse: [366, 242, 34, 26], ground: 'water' },
       { ellipse: [371, 246, 24, 18], ground: 'garden' },
       { ellipse: [373, 248, 20, 14], ground: 'lawn' },
-      { rect: [376, 250, 14, 10], ground: 'plaza', height: 2 },
-      {
-        path: [
-          [382, 237],
-          [382, 271],
-        ],
-        ground: 'road',
-        width: 2,
-      },
-      {
-        path: [
-          [361, 254],
-          [403, 254],
-        ],
-        ground: 'road',
-        width: 2,
-      },
+      ...terrace(376, 250, 14, 10, 2, 'plaza'),
+      // The four approaches are explicitly at ground level even when the
+      // reference terrain is enabled. Only lay roads on dry, level supports.
       ...[
-        [382, 242, 2, 5],
-        [382, 264, 2, 5],
-        [365, 254, 6, 2],
-        [394, 254, 6, 2],
-        [382, 249, 2, 2],
-        [382, 259, 2, 2],
-        [375, 254, 2, 2],
-        [389, 254, 2, 2],
-      ].map((rect) => ({ rect, ground: 'bridge' })),
+        [382, 237, 3, 2],
+        [382, 271, 3, 2],
+        [361, 253, 2, 3],
+        [403, 253, 2, 3],
+      ].map((rect) => ({ rect, height: 0 })),
       ...[
-        [382, 237, 2, 3],
-        [382, 271, 2, 2],
-        [361, 254, 2, 2],
-        [402, 254, 3, 2],
-      ].map((rect) => ({ rect, ground: 'bridge', height: 1 })),
+        [382, 247, 2, 2],
+        [382, 251, 2, 1],
+        [382, 261, 2, 3],
+        [371, 254, 4, 2],
+        [377, 254, 2, 2],
+        [386, 254, 3, 2],
+        [391, 254, 3, 2],
+      ].map((rect) => ({ rect, ground: 'road' })),
+      ...[
+        [382, 242, 5, 0],
+        [382, 264, 5, 0],
+        [365, 254, 6, 1],
+        [394, 254, 6, 1],
+      ].map(([x, z, d, turn]) => ({
+        structure: { kind: 'bridge', style: 'wood', x, z, w: 2, d, turn },
+      })),
+      ...[
+        [382, 237.5, 0],
+        [382, 248.5, 0],
+        [382, 270.5, 2],
+        [382, 259.5, 2],
+        [360.5, 254, 1],
+        [373.5, 254, 1],
+        [401.5, 254, 3],
+        [388.5, 254, 3],
+      ].map(([x, z, turn]) => ({
+        structure: { kind: 'ramp', style: 'wood', x, z, w: 2, d: 3, turn },
+      })),
       { rect: [379, 252, 7, 7], ground: 'plaza' },
       { ellipse: [380, 252, 6, 6], ground: 'water' },
       ...[
-        [364, 240],
-        [398, 240],
-        [364, 266],
+        [363, 239],
+        [398, 239],
+        [363, 266],
         [398, 266],
-      ].map(([x, z]) => ({ rect: [x, z, 4, 4], ground: 'forest', height: 2 })),
+      ].flatMap(([x, z]) => terrace(x, z, 5, 5, 2, 'forest')),
       { label: [382, 255], text: '蔷薇水庭' },
     ],
   };

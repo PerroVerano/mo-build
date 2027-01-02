@@ -21,6 +21,7 @@
 @import './parts/habitat.css';
 @import './layers/style.css';
 @import './builder/style.css';
+@import './petitmaker/style.css';
 @import './theme/style.css';
 @import './help/style.css';
 @import './ui/finder.css';

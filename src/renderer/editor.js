@@ -1,3 +1,4 @@
+import { structureName } from '../core/structures.js';
 import { appendStep, newStack } from '../core/layers.js';
 import { circleAt } from '../core/circle.js';
 import { positioned, usesFloor, gridBounds, gridShift, gridNames } from '../core/grid.js';
@@ -372,6 +373,8 @@ export function createEditor(document, window, { graphics, download = saveBlob, 
                   : why;
             } else if (inspected.shore) t += ' · 临海，位于黄虚线外';
           }
+          const structure = sheet().structures.find((s) => covers(s, state.hover));
+          if (structure) t = structureName(structure) + ' · ' + t;
           if (inspected.estimate) {
             const level = inspected.lock
               ? gameLevel(island.shapes[3 * inspected.ti + 2]) + ' 层 · '

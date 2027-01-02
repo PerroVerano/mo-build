@@ -1,4 +1,6 @@
+import { drawStructure } from '../map/structures.js';
 import { drawHabitat } from './habitat-plan.js';
+import { FLOOR_OFFSET } from '../../core/grid.js';
 import { palette } from '../../core/island.js';
 import { dimensions, surfaces } from '../../core/construction.js';
 import { exposedRidge, exposedRoad, isExposed, notchGeometry } from '../../core/corners.js';
@@ -113,6 +115,7 @@ export function partThumbnail(canvas, part, padding = 6) {
           : 0,
       );
     }
+  for (const s of part.structures) drawStructure(c, s, s.x + FLOOR_OFFSET, s.y + FLOOR_OFFSET, 1);
   for (const item of part.items) {
     const [a, b] = dimensions(item);
     const x = item.x + 0.5 + a / 2,

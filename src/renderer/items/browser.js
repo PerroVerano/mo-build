@@ -1,6 +1,8 @@
 import { canDecorate, tableSurface } from '../../core/habitats/surface.js';
 import { attachItemSetup } from './setup.js';
-import { itemSources, wikiRevision } from '../../core/item-data.js';
+import { planObjects } from '../../core/loads.js';
+import { isStructure } from '../../core/structures.js';
+import { facilityKind, itemSources, wikiRevision } from '../../core/item-data.js';
 import { gameItems, searchItems } from '../../core/items.js';
 import { definitions, dimensions } from '../../core/construction.js';
 import { itemIcon } from '../item-model.js';
@@ -8,8 +10,8 @@ import { footprintDiagram, surfaceDiagram } from './diagram.js';
 
 const pageSize = 30;
 const filters = {
-  plan: (r) => !r.restriction,
-  reference: (r) => !!r.restriction,
+  plan: (r) => !r.restriction || !!facilityKind(r),
+  reference: (r) => !!r.restriction && !facilityKind(r),
   half: (r) => !!(r.w % 1 || r.d % 1),
   table: tableSurface,
   decoration: canDecorate,
@@ -27,6 +29,7 @@ function caption(r) {
 }
 
 function note(r) {
+  if (facilityKind(r)) return '使用通用木制模型，按此型号计负荷。' + r.restriction;
   if (r.restriction) return r.restriction;
   if (r.type === 35) return '仅预留建筑本体，入口、广场和周边留空需另计。';
   if (r.wikiMatch === false) return '两处尺寸不同，蓝图按配置宽深预留。请在游戏中复核。';
@@ -107,15 +110,19 @@ export function attachItemBrowser(editor, available) {
     }
     $('dbDetail').hidden = !row;
     $('dbBlank').hidden = !!row;
-    $('dbPlace').disabled = !row || !!row.restriction;
+    $('dbPlace').disabled = !row || (!!row.restriction && (!facilityKind(row) || !!replacing));
     if (!row) return;
     $('dbName').textContent = row.name;
     $('dbId').textContent = '#' + row.entityId;
     $('dbMeta').textContent = caption(row);
     $('dbLoad').textContent = '负荷 ' + (row.loadValue ?? '未收录');
     $('dbIcon').innerHTML = itemIcon(row);
-    $('dbStatus').textContent = row.restriction ? '仅查询' : '可规划';
-    $('dbStatus').classList.toggle('reference', !!row.restriction);
+    $('dbStatus').textContent = facilityKind(row)
+      ? '木制示意'
+      : row.restriction
+        ? '仅查询'
+        : '可规划';
+    $('dbStatus').classList.toggle('reference', !!row.restriction && !facilityKind(row));
     const compare = $('dbComparison');
     compare.classList.toggle('different', row.wikiMatch === false);
     compare.textContent =
@@ -146,7 +153,13 @@ export function attachItemBrowser(editor, available) {
       button.innerHTML = itemIcon(r);
       const name = make('span');
       name.append(make('b', r.name), make('small', caption(r)));
-      const label = r.restriction ? '仅查询' : r.wikiMatch === false ? '差异' : '';
+      const label = facilityKind(r)
+        ? '木制示意'
+        : r.restriction
+          ? '仅查询'
+          : r.wikiMatch === false
+            ? '差异'
+            : '';
       const badge = make('small', label);
       if (label === '差异') badge.className = 'different';
       button.append(name, badge, make('span', r.w + ' × ' + r.d));
@@ -227,7 +240,7 @@ export function attachItemBrowser(editor, available) {
     preview();
   };
   $('dbPlace').onclick = () => {
-    if (!available() || !selected || selected.restriction) return;
+    if (!available() || !selected || $('dbPlace').disabled) return;
     dialog.close();
     if (replacing) placement.replace(selected.id, turn);
     else placement.choose(selected.id, turn);
@@ -237,14 +250,14 @@ export function attachItemBrowser(editor, available) {
   // of another island's contents or extra fields in project files are needed.
   function render(draft, library) {
     const inspect = $('inspectItem');
-    const source = draft && map.sheet().items[draft.index];
+    const source = draft && !isStructure(draft.item) && map.sheet().items[draft.index];
     $('replaceItem').hidden = !source;
     $('replaceItem').onclick = source ? () => open(null, source) : null;
     inspect.hidden = !definitions.get(draft?.item.id)?.entityId;
     inspect.onclick = inspect.hidden ? null : () => open(draft.item, source);
     if (!library) return;
     const shortcuts = $('dbShortcuts');
-    const items = map.sheet().items;
+    const items = planObjects(map.sheet());
     const seen = new Set();
     shortcuts.replaceChildren();
     for (let i = items.length - 1; i >= 0 && seen.size < 3; i--) {

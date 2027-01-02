@@ -1,6 +1,13 @@
 import { tableSurface } from '../core/habitats/surface.js';
 import { contains, ownerAt } from '../core/components.js';
-import { definitions, dimensions, itemKey } from '../core/construction.js';
+import { hasMarker } from '../core/structure-markers.js';
+import {
+  isStructure,
+  structureName,
+  structureBounds,
+  structureCenter,
+} from '../core/structures.js';
+import { covers, definitions, dimensions, itemKey } from '../core/construction.js';
 import { cellAt, FLOOR_OFFSET, gridNames, gridShift, positioned, usesFloor } from '../core/grid.js';
 import { idx } from '../core/island.js';
 import { lockAt, stepAt } from '../core/layers.js';
@@ -150,8 +157,65 @@ export function attachCanvasMenu(editor) {
     action('trash', '移除并恢复原布局', select('removePart'), { disabled: lock, tone: 'danger' });
   }
 
+  // Loose crossings can come from a detached part or an AI proposal.
+  // Removing the model never fills the river or changes the cliff beneath it.
+  function structureMenu(s, p) {
+    const { plan, stack } = state.board;
+    const id = itemKey(s),
+      lock = lockAt(stack, 'structures', id),
+      name = structureName(s);
+    title('build', name, dimensions(s).join(' × '), lock);
+    const activate = () => {
+      if (state.selectedPart) partUI.clear();
+      construction.chooseMode('items');
+    };
+    const adjust = (rotate) => () => {
+      activate();
+      if (placement.pick(plan.structures.indexOf(s), structureCenter(s), true, true) && rotate)
+        placement.rotate();
+    };
+    action('move', '移动或调整尺寸', adjust(false), { id: 'moveStructure', disabled: lock });
+    action('rotate', '旋转 90°', adjust(true), { id: 'turnStructure', disabled: lock });
+    action(
+      'copy',
+      '再摆一件',
+      () => {
+        activate();
+        placement.copy(s);
+      },
+      { id: 'copyStructure', disabled: lockAt(stack) },
+    );
+    separator();
+    reveal(stepAt(stack, 'structures', id));
+    sample(p);
+    if (state.in3D) locate2D(p);
+    else editLabel(p);
+    separator();
+    action(
+      'trash',
+      '收回' + name,
+      () => {
+        if (editor.projects.blocked() || state.board.plan !== plan || !plan.structures.includes(s))
+          return;
+        const before = editor.snapshot();
+        plan.structures = plan.structures.filter((other) => other !== s);
+        if (!editor.commit(before, 'structure', '收回' + name)) return;
+        state.history.recent = structureBounds(s);
+        editor.tools();
+        if (state.in3D) state.preview.sync(false);
+        editor.flash('已收回' + name + '，保留下方地形');
+      },
+      { id: 'collectStructure', disabled: lock, tone: 'danger' },
+    );
+  }
+
   function itemTitle(item, issue) {
-    title('cube', item.name || definitions.get(item.id).name, dimensions(item).join(' × '), issue);
+    title(
+      'cube',
+      isStructure(item) ? structureName(item) : item.name || definitions.get(item.id).name,
+      dimensions(item).join(' × '),
+      issue,
+    );
   }
   function placementMenu(d, p) {
     if (p) placement.hover(p);
@@ -171,7 +235,7 @@ export function attachCanvasMenu(editor) {
     });
     action('rotate', '旋转 90°', 'turnItem', { key: 'E' });
     if (tableSurface(definitions.get(d.item.id))) action('grid', '布置台面…', 'editTable');
-    if (d.index >= 0) action('search', '从物品库替换…', 'replaceItem');
+    if (d.index >= 0 && !isStructure(d.item)) action('search', '从物品库替换…', 'replaceItem');
     if (!$('collectItem').disabled)
       action('trash', '收回物品', 'collectItem', { key: 'R', tone: 'danger' });
     separator();
@@ -268,6 +332,25 @@ export function attachCanvasMenu(editor) {
   }
   function groundMenu(p) {
     title('grid', gridNames[+usesFloor(state)], note(p));
+    const floor = cellAt(...p.world, FLOOR_OFFSET);
+    if (hasMarker(state.board.plan, floor.x, floor.z)) {
+      const lock = lockAt(state.board.stack, 'zone', idx(floor.x, floor.z));
+      for (const [kind, label] of [
+        ['bridge', '木桥'],
+        ['ramp', '木坡道'],
+      ])
+        action(
+          'build',
+          '预览转为' + label,
+          () => {
+            if (state.selectedPart) partUI.clear();
+            construction.chooseMode('items');
+            placement.convert(kind, floor);
+          },
+          { id: 'convert' + kind, disabled: lock },
+        );
+      separator();
+    }
     sample(p);
     if (!state.in3D) editLabel(p);
     action('cube', '打开物品库…', () => {
@@ -314,6 +397,8 @@ export function attachCanvasMenu(editor) {
     const terrain = p && cellAt(...p.world);
     const box = terrain && ownerAt(plan, terrain.x, terrain.z);
     if (box) return instanceMenu(box, p);
+    const structure = p && (state.in3D ? p.structure : plan.structures.find((s) => covers(s, p)));
+    if (structure) return structureMenu(structure, p);
     if (item?.groupId) {
       editor.multi.select(index);
       if (state.batch?.selection.has(index)) return batchMenu(index);

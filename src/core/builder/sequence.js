@@ -2,13 +2,16 @@ import { W, idx } from '../island.js';
 import { isPlant } from '../rules.js';
 import { areaSchedule, districts } from './areas.js';
 import { boundsOf, cellsIn, itemRect, runs } from './geometry.js';
-import { cellStep, fallStep, objectStep } from './instructions.js';
+import { cellStep, fallStep, objectStep, structureStep } from './instructions.js';
 import { cost, itemRoute, shortRoute } from './route.js';
 import { canSweep, sweeps } from './sweeps.js';
 
 export const strategies = {
   learn: { name: '易学', hint: '逐层建造，按相同轮廓对照，挖完一处就核对瀑布。' },
-  efficient: { name: '高效', hint: '按编号操作，减少折返和换料。可按可用工具调整最大笔宽。' },
+  efficient: {
+    name: '高效',
+    hint: '按编号操作，减少折返和换料。使用游戏中的 1×1、2×2、3×3 方形笔刷。',
+  },
   area: { name: '分区', hint: '按区域编号施工，跨区的水池和地板等邻区地基就绪再做。' },
 };
 const checks = ['wet', 'estimate', 'underlay'];
@@ -238,6 +241,7 @@ export function sequence(guide, mode, brush) {
       }
     }
   }
+  for (const s of plan.structures) add(structureStep(s), schedule?.item(s), [ordinal++]);
   const ordered = [...plan.items].sort((a, b) => b.z - a.z || a.x - b.x);
   const ids = new Map(ordered.map((item) => [item, ordinal++]));
   for (const plant of [false, true]) {

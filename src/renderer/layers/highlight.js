@@ -14,14 +14,17 @@ export function traceSteps({ plan, stack }, steps) {
   const items =
     steps.some((s) => !s.delta.instances && s.delta.items) &&
     stepObjects(plan, stack.steps, 'items');
+  const structures =
+    steps.some((s) => !s.delta.instances && s.delta.structures) &&
+    stepObjects(plan, stack.steps, 'structures');
   for (const step of steps) {
     if (step.delta.instances) {
       for (const { x, z, w, d } of boxes.get(step))
         for (let v = 0; v < d; v++) for (let u = 0; u < w; u++) terrain.add(idx(x + u, z - v));
       continue;
     }
-    if (step.delta.items)
-      for (const obj of items.get(step)) {
+    for (const sites of [items, structures])
+      for (const obj of (sites && sites.get(step)) || []) {
         const [w, d] = dimensions(obj);
         if (w % 1 || d % 1) {
           (trace.footprints ??= []).push({ x: obj.x, z: obj.z, w, d });
@@ -31,7 +34,7 @@ export function traceSteps({ plan, stack }, steps) {
           for (let v = 0; v < d; v++) floor.add(itemKey({ x: obj.x + u, z: obj.z + v }));
       }
     eachChange(step.delta, (key, i) => {
-      if (key === 'items') return;
+      if (key === 'items' || key === 'structures') return;
       (key === 'road' || key === 'zone' || key === 'print' ? floor : terrain).add(i);
     });
   }

@@ -3,7 +3,8 @@ import { W, H, N, idx, initialLots, inlandCells, heightSource } from './island.j
 import { supportBounds } from './grid.js';
 import { referenceRoads } from './construction.js';
 import { validLots } from './project.js';
-import { columns } from './cache/schema.js';
+import { crossings, inclines } from './cache/survey.js';
+import { columns, layers } from './cache/schema.js';
 import { resolveSupports } from './cache/supports.js';
 
 export const terrainLimit = 4 * 1024 * 1024;
@@ -222,7 +223,45 @@ async function matches(bytes, hex) {
   );
 }
 
+// Keep optional placement evidence out of the saved terrain. Cache imports
+// already have a survey. A V2 table can independently supply river bank
+// marks and unrounded navigation heights, including on an exact V2 match.
+export async function importSnapshot({ csv, survey }, reference) {
+  const { terrain, rows } = await decodeTerrain(csv, reference, survey);
+  if (!survey) {
+    const cells = new Array(N);
+    const bank = 1 << layers.indexOf('RiverBank');
+    for (const row of rows ?? readRows(normalizeTerrain(csv))) {
+      if (!/^-?\d+(?:\.\d+)?$/.test(row.nav_Y) || !Number.isFinite(+row.nav_Y)) continue;
+      const x = +row.X,
+        z = +row.Z;
+      cells[idx(x, z)] = { x, z, y: +row.nav_Y, marks: row.RiverBank === '1' ? bank : 0 };
+    }
+    const bridges = crossings(cells),
+      ramps = inclines(cells);
+    if (bridges.length || ramps.length)
+      survey = {
+        bridges,
+        ramps,
+        plants: [],
+        trims: [],
+        obstacles: [],
+        open: [],
+        bankKnown: cells.some((p) => p?.marks),
+        fromCsv: true,
+      };
+  }
+  return { terrain, survey };
+}
+
 export async function importTerrain(text, reference, survey) {
+  const { terrain } = await decodeTerrain(text, reference, survey);
+  return terrain;
+}
+
+// Parsed rows are shared with the optional layout review only. Callers
+// importing just the base map can skip parsing an exact V2 match.
+async function decodeTerrain(text, reference, survey) {
   if (
     typeof text !== 'string' ||
     text.length > terrainLimit ||
@@ -235,16 +274,19 @@ export async function importTerrain(text, reference, survey) {
   // island. Lack of Web Crypto falls back to the independent CSV conversion.
   if (await matches(new TextEncoder().encode(normalized), reference?.csvDigest)) {
     return {
-      shapes: reference.shapes.slice(),
-      sources: reference.sources.slice(),
-      calibrated: true,
-      ignoredRoads: 0,
+      terrain: {
+        shapes: reference.shapes.slice(),
+        sources: reference.sources.slice(),
+        calibrated: true,
+        ignoredRoads: 0,
+      },
     };
   }
-  const { shapes, sources, ignoredRoads, inland } = terrainFromRows(readRows(normalized));
+  const rows = readRows(normalized);
+  const { shapes, sources, ignoredRoads, inland } = terrainFromRows(rows);
   for (const i of inland) if (sources[i] === heightSource.fill) sources[i] = heightSource.uncovered;
   const inlandMatch =
     !ignoredRoads && (await matches(interiorBytes(shapes, sources), reference?.inlandDigest));
   if (survey?.supports) resolveSupports({ shapes, sources, inland }, survey.supports);
-  return { shapes, sources, ignoredRoads, calibrated: false, inlandMatch };
+  return { rows, terrain: { shapes, sources, ignoredRoads, calibrated: false, inlandMatch } };
 }

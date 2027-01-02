@@ -9,6 +9,8 @@ import {
   referenceFloor,
   referenceRoads,
 } from '../../core/construction.js';
+import { isStructure, structureCenter } from '../../core/structures.js';
+import { addStructureMesh, structureScene } from '../structure-model.js';
 import { addItemMesh } from '../item-model.js';
 import { markColors, markZoom } from '../height-marks.js';
 import { circlePen } from '../circle/tool.js';
@@ -323,7 +325,7 @@ export function initGL({
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const parts = Array.from({ length: blocks + 2 }, () => {
+  const parts = Array.from({ length: blocks + 3 }, () => {
     const vao = gl.createVertexArray(),
       buf = gl.createBuffer();
     gl.bindVertexArray(vao);
@@ -387,18 +389,27 @@ export function initGL({
     gl.activeTexture(gl.TEXTURE0);
     currentEdges = edges;
   }
+  const crossingHints = [];
   function updateFloor() {
+    crossingHints.length = 0;
     const page = sheet(),
       ref = $('original').checked;
     for (let i = 0; i < W * H; i++) {
       const off = i * 4;
       // The high nibble stores 0 for none, 1 for farm, 1 + finish for an old road.
-      const original = ref ? referenceFloor(page, island.shapes, i) : 0;
+      let original = ref ? referenceFloor(page, island.shapes, i) : 0;
+      const kind = floorKind(page, i);
+      if (kind === 10) crossingHints.push({ x: 321 + (i % W), z: 310 - Math.floor(i / W) });
+      if (original) {
+        const h = island.shapes[3 * i + 2];
+        if ([1, W, W + 1].some((j) => island.shapes[3 * (i + j) + 2] !== h)) original = 0;
+      }
       const base = original > 1 ? 1 + referenceRoads[original].finish : original;
-      floorPixels[off] = floorKind(page, i) | (base << 4);
+      floorPixels[off] = (kind === 10 ? 0 : kind) | (base << 4);
       floorPixels[off + 1] = page.paving[i];
       floorPixels[off + 2] = page.stamp[i];
-      floorPixels[off + 3] = roadCorner(page, island.shapes, ref, i) | (page.under[i] << 4);
+      floorPixels[off + 3] =
+        roadCorner(page, island.shapes, ref, i) | ((page.under[i] === 10 ? 0 : page.under[i]) << 4);
     }
     gl.activeTexture(gl.TEXTURE1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, floorPixels);
@@ -422,6 +433,24 @@ export function initGL({
       addItemMesh(selection ? items.filter((_, i) => !selection.has(i)) : items, mesh.height),
     );
   }
+  let hiddenStructure;
+  function updateStructures(omit) {
+    hiddenStructure = omit;
+    const { models, invalid } = view.crossings;
+    if (!models.length && !invalid.length && !crossingHints.length && !parts[blocks + 2].count)
+      return;
+    const warnings = invalid
+      .filter((s) => s !== omit)
+      .map((s) => ({ ...structureCenter(s), invalid: true }));
+    upload(
+      blocks + 2,
+      addStructureMesh(
+        omit ? models.filter((s) => s !== omit) : models,
+        mesh.height,
+        crossingHints.concat(warnings),
+      ),
+    );
+  }
   function render(lens) {
     const draft = view.exporting ? null : state.placement;
     const ghost = draft?.table === undefined ? draft?.item : null;
@@ -430,12 +459,20 @@ export function initGL({
     // still show all originals. Rebuild once per selection, not per frame.
     const selection = batch?.operation === 'move' ? state.batch.selection : undefined;
     if (selection !== omitted) updateItems(selection);
-    const nextGhost = batch || (positioned(ghost) ? JSON.stringify(ghost) : '');
+    const crossing = isStructure(ghost);
+    const omit = crossing ? sheet().structures[draft.index] : undefined;
+    if (omit !== hiddenStructure) updateStructures(omit);
+    const nextGhost =
+      batch || (positioned(ghost) && !(crossing && draft.problem) ? JSON.stringify(ghost) : '');
     if (ghostKey !== nextGhost) {
       ghostKey = nextGhost;
       upload(
         blocks + 1,
-        nextGhost ? addItemMesh(batch?.items || [ghost], mesh.height) : new Float32Array(),
+        nextGhost && crossing
+          ? addStructureMesh([ghost], mesh.height)
+          : nextGhost
+            ? addItemMesh(batch?.items || [ghost], mesh.height)
+            : new Float32Array(),
       );
     }
     updateBoundary();
@@ -498,6 +535,8 @@ export function initGL({
     else for (let id = 0; id < blocks; id++) upload(id, meshBlock(id));
     // A component preview can remove the last visible mesh on an otherwise empty island.
     if (!dirty || sheet().items.length || parts[blocks].count) updateItems();
+    view.crossings = structureScene(island, sheet(), $('original').checked);
+    updateStructures();
     ghostKey = '';
     parts[blocks + 1].count = 0;
     if (coast) {

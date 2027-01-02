@@ -38,12 +38,20 @@ function blocks(pillar,notch){
   data.writeUInt32LE(data.length-40,36);
   return data;
 }
-function garden(side,pillar,notch) {
+function garden(side,pillar,notch,incline) {
   const tiles=[];
   function quad(points,level=2,area=3) {
     tiles.push(tileBytes(points.map(([x,z])=>[(x-415.5)*0.6,level*0.6,(z-207.5)*0.6]),area));
   }
   const rect=(x,z,w,d,h,area)=>quad([[x,z],[x+w,z],[x+w,z+d],[x,z+d]],h,area);
+  if(incline) {
+    // A northbound slope to the plateau. Unlike a stepped test height
+    // array, this passes through the binary reader and triangle sampler.
+    rect(404.5,218.5,1,1,2);
+    rect(404.5,221.5,1,1,3);
+    const ramp=[[404.5,219.5,2],[405.5,219.5,2],[405.5,221.5,3],[404.5,221.5,3]];
+    tiles.push(tileBytes(ramp.map(([x,z,h])=>[(x-415.5)*0.6,h*0.6,(z-207.5)*0.6]),3));
+  }
   if(pillar) {
     // A one-cell summit and the surrounding lower walkable ring on each mesh.
     const local=points=>points.map(([u,v])=>[408.5+u/12,218.5+v/12]);
@@ -77,10 +85,10 @@ function garden(side,pillar,notch) {
   }
   return navSurface(side,tiles);
 }
-export function gardenFiles({pillar,notch}={}) {
+export function gardenFiles({pillar,notch,incline}={}) {
   const files=gameFiles();
   const path=ext=>Object.keys(files).find(key=>key.endsWith(ext));
-  files[path('.nav')]=Buffer.concat([navFile().subarray(0,20),garden(0,pillar,notch),garden(1,pillar,notch)]);
+  files[path('.nav')]=Buffer.concat([navFile().subarray(0,20),garden(0,pillar,notch,incline),garden(1,pillar,notch,incline)]);
   files[path('.cache')]=blocks(pillar,notch);
   files[path('Beach.bin')]=gridFile(1,[[421,200]]);
   files[path('Farmland.bin')]=gridFile(5,[[404,219],[405,219],[406,219]]);

@@ -1,12 +1,21 @@
 import { corners, ridgeCuts } from './corners.js';
+import {
+  structureBounds,
+  validStructure,
+  structureLevel,
+  structureName,
+  structurePoint,
+} from './structures.js';
 import { topProblem } from './habitats/surface.js';
-import { areaLoads, confirmedLoad, loadProblem } from './loads.js';
+import { areaLoads, planObjects, confirmedLoad, loadProblem } from './loads.js';
 import { idx, N, W } from './island.js';
-import { positioned, supportBounds } from './grid.js';
+import { FLOOR_OFFSET, positioned, supportBounds } from './grid.js';
 import {
   dimensions,
+  intersects,
   itemKey,
   itemPosition,
+  referenceTerrain,
   floorKind,
   heightAt,
   visibleCorner,
@@ -76,17 +85,115 @@ function supportProblem(island, page, ref, x, z, w, d, allowed, covered, plant =
       const level = heightAt(page, shapes, ref, i);
       h ??= level;
       if (level !== h) return '先把地板格下方的地形调到同一高度';
-      // A half-grid footprint only loses support in the trimmed quadrant.
-      const overlapsCorner = (cut) => {
-        const [dx, dz] = corners[cut];
-        return (dx < 0 ? x < a : x + w > a) && (dz < 0 ? z < b + 1 : z + d > b + 1);
-      };
-      if (ridgeCuts(visibleCorner(page, shapes, ref, i, true)).some(overlapsCorner))
-        return '地板格下方缺角。先用「修边」还原山体直角';
-      if (ridgeCuts(notchRelief(page, shapes, ref, i).fill).some(overlapsCorner))
-        return '山体内角占用了这格。先用「修边」还原内角';
+      const trim = trimProblem(page, shapes, ref, i, a, b, x, z, w, d);
+      if (trim) return trim;
       if (plant && shapes[3 * i] !== 3) return '只能种在内陆草地或带嫩芽的土路上';
     }
+  return '';
+}
+
+function trimProblem(page, shapes, ref, i, a, b, x, z, w, d) {
+  // A half-grid footprint only loses support in the trimmed quadrant.
+  const overlapsCorner = (cut) => {
+    const [dx, dz] = corners[cut];
+    return (dx < 0 ? x < a : x + w > a) && (dz < 0 ? z < b + 1 : z + d > b + 1);
+  };
+  if (ridgeCuts(visibleCorner(page, shapes, ref, i, true)).some(overlapsCorner))
+    return '地板格下方缺角。先用「修边」还原山体直角';
+  if (ridgeCuts(notchRelief(page, shapes, ref, i).fill).some(overlapsCorner))
+    return '山体内角占用了这格。先用「修边」还原内角';
+
+  return '';
+}
+
+// A quarter-cell sample covers every half-grid strip, including the outer
+// edges of a two-tile deck. The ramp reaches full height at the cliff face.
+function inspectStructure(island, page, ref, s, report) {
+  const { shapes } = island;
+  const read = (x, z) => heightAt(page, shapes, ref, idx(x, z));
+  const base = structureLevel(s, read);
+  const group = 'structure/' + s.kind + '/' + itemKey(s);
+  // Show a single location per structure, but compare individual supports
+  // when editing a plan that already contains a damaged crossing.
+  const reported = new Set();
+  function problem(i, message, severity = 1) {
+    reported.add(i);
+    const issue = report('structure', i, structureName(s) + ' · ' + message, group, severity);
+    issue.group = group;
+  }
+  for (let t = 0.25; t < s.d; t += 0.5)
+    for (let u = 0.25 - s.w / 2; u < s.w / 2; u += 0.5) {
+      const [wx, wz] = structurePoint(s, u, t);
+      const x = Math.floor(wx),
+        z = Math.floor(wz),
+        i = idx(x, z);
+      if (reported.has(i)) continue;
+      if (!onLand(island, x, z)) {
+        problem(i, '占地超出陆地或进入固定用地');
+        continue;
+      }
+      const h = read(x, z),
+        water = page.ground[i] === 3 || (ref && referenceTerrain(page, shapes, i) === 3);
+      if (s.kind === 'bridge' && t > 0.5 && t < s.d - 0.5) {
+        if (h > base || (h === base && !water)) {
+          problem(i, '桥下需要保留水面或更低的地形', 1 + h - base);
+          continue;
+        }
+        if (h === base && visibleCorner(page, shapes, ref, i, false)) {
+          problem(i, '桥下水面不能切角');
+          continue;
+        }
+      } else {
+        const target = base + Number(s.kind === 'ramp' && t > s.d - 1);
+        if (water || h !== target) {
+          problem(
+            i,
+            s.kind === 'bridge'
+              ? '两端各半格需要等高的干燥河岸或悬崖'
+              : '坡脚需要两格平地，坡顶一格应嵌入高一层的崖壁',
+            Math.abs(h - target) + Number(water),
+          );
+          continue;
+        }
+      }
+      const trim = trimProblem(
+        page,
+        shapes,
+        ref,
+        i,
+        x,
+        z,
+        wx - FLOOR_OFFSET - 0.25,
+        wz + FLOOR_OFFSET - 0.25,
+        0.5,
+        0.5,
+      );
+      if (trim) problem(i, trim);
+    }
+}
+
+export function structureSupport(island, page, ref, s) {
+  if (!validStructure(s)) return '桥坡设施型号、尺寸或朝向无效';
+  let issue = '';
+  inspectStructure(island, page, ref, s, (_, i, message) => {
+    if (!issue) issue = message;
+    return {};
+  });
+  return issue;
+}
+
+export function structureProblem(island, page, ref, s, allowed, ignore = -1) {
+  const problem = structureSupport(island, page, ref, s);
+  if (problem) return problem;
+  if (allowed) {
+    const [a, b, l, u] = structureBounds(s);
+    for (let x = a; x <= b; x++)
+      for (let z = l; z <= u; z++) if (!allowed(x, z)) return '桥坡设施超出绘制范围';
+  }
+  const [w, d] = dimensions(s);
+  const overlaps = (o) => intersects(o, s.x, s.z, w, d);
+  if (page.items.some(overlaps)) return '与已有物品重叠';
+  if (page.structures.some((o, i) => i !== ignore && overlaps(o))) return '与其他桥坡设施重叠';
   return '';
 }
 
@@ -97,6 +204,8 @@ export function itemProblem(island, page, ref, item, allowed) {
   const surface = topProblem(item, definitions);
   if (surface) return surface;
   const [w, d] = dimensions(item);
+  const crossing = page.structures.find((s) => intersects(s, item.x, item.z, w, d));
+  if (crossing) return '与' + structureName(crossing) + '重叠';
   const plant = isPlant(item);
   const problem = supportProblem(island, page, ref, item.x, item.z, w, d, allowed, false, plant);
   if (problem || !plant) return problem;
@@ -335,6 +444,7 @@ export function inspectPlan(island, page, ref, { onFall, formatLocation = locati
     onFall,
     formatLocation,
   });
+  for (const s of page.structures) inspectStructure(island, page, ref, s, report);
   for (const item of page.items) {
     const why = itemProblem(island, page, ref, item);
     if (why)
@@ -347,7 +457,7 @@ export function inspectPlan(island, page, ref, { onFall, formatLocation = locati
   }
   // Key by region, not the first item in it. Removing or reordering that
   // item must not prevent a partial repair of an already overloaded plan.
-  for (const area of (loads ?? areaLoads(page.items)).values()) {
+  for (const area of (loads ?? areaLoads(planObjects(page))).values()) {
     const message = loadProblem(area);
     if (message)
       issues.push({

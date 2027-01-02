@@ -8,7 +8,8 @@ import { supportBounds } from './grid.js';
 // Record the parts of the cell that actually changed, not its packed bytes.
 // Corners stay with their own surface. 0 = absent, even for a plain road.
 const channels = ['height', 'water', 'zone', 'road', 'print'];
-const objects = ['items', 'labels', 'instances'];
+const objects = ['items', 'structures', 'labels', 'instances'];
+const footprint = (key) => key === 'items' || key === 'structures';
 export const stepKinds = [
   'road',
   'stamp',
@@ -16,6 +17,7 @@ export const stepKinds = [
   'mountain',
   'river',
   'item',
+  'structure',
   'label',
   'part',
   'detach',
@@ -90,7 +92,7 @@ export function unionBounds(bounds) {
   return [left, right, bottom, top];
 }
 const objectKey = (key, obj) =>
-  key === 'instances' ? obj.id : key === 'items' ? itemKey(obj) : idx(obj.x, obj.z);
+  key === 'instances' ? obj.id : footprint(key) ? itemKey(obj) : idx(obj.x, obj.z);
 function sameObject(a, b, key) {
   if (!a || !b) return false;
   if (key === 'labels') return a.t === b.t;
@@ -104,6 +106,7 @@ function sameObject(a, b, key) {
     a.id !== b.id
   )
     return false;
+  if (key === 'structures') return a.kind === b.kind && a.style === b.style;
   if (key === 'items')
     return a.groupId === b.groupId && JSON.stringify(a.top) === JSON.stringify(b.top);
   // Instances with the same origin and orientation keep their underlay.
@@ -117,7 +120,7 @@ function sameObject(a, b, key) {
 }
 function objectBounds(key, obj) {
   if (key === 'instances') return boxOf(obj);
-  if (key === 'items') return supportBounds(obj.x, obj.z, ...dimensions(obj));
+  if (footprint(key)) return supportBounds(obj.x, obj.z, ...dimensions(obj));
   return [obj.x, obj.x, obj.z, obj.z];
 }
 // Delta from the acknowledged plan back to the pre-edit plan. Consecutive
@@ -227,7 +230,11 @@ export function eachClaim(delta, boxes, fn) {
         // Each quarter of this terrain cell can be the south-west corner
         // of an item, even on the outer row and column of a 1 × 1 part.
         for (const a of [x + u - 0.5, x + u])
-          for (const b of [z - v + 0.5, z - v + 1]) fn('items', itemKey({ x: a, z: b }));
+          for (const b of [z - v + 0.5, z - v + 1]) {
+            const anchor = itemKey({ x: a, z: b });
+            fn('items', anchor);
+            fn('structures', anchor);
+          }
         if (u < w - 1 && v < d - 1) {
           fn('zone', i);
           fn('road', i);
@@ -321,7 +328,7 @@ export function decodeDelta(data, readObject) {
         if (
           !Number.isSafeInteger(id) ||
           seen.has(id) ||
-          (key === 'instances' ? id < 1 : id < 0 || id >= (key === 'items' ? itemKeyLimit : N)) ||
+          (key === 'instances' ? id < 1 : id < 0 || id >= (footprint(key) ? itemKeyLimit : N)) ||
           !Number.isInteger(j) ||
           j < -1 ||
           j >= capacity ||

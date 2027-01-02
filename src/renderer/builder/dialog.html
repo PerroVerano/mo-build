@@ -11,6 +11,7 @@
         <button data-mode="area">分区</button>
       </div>
     </div>
+    <button id="buildCheck" data-icon="locate" aria-haspopup="dialog" disabled>核对实景</button>
     <button id="buildRead" data-icon="file" title="只读打开项目或组件（.mobuild / .mopart）">
       <span>读取文件</span>
     </button>
@@ -41,8 +42,8 @@
         </div>
         <select
           id="buildBrush"
-          aria-label="最大笔宽"
-          title="按可用的方形笔宽重新编排，保留已完成的工作"
+          aria-label="最大笔刷"
+          title="按所选尺寸和更小的方形笔刷安排施工，保留已完成的进度"
           hidden
         ></select>
         <span class="build-space"></span>
@@ -81,11 +82,135 @@
       </div>
       <div class="build-foot">
         <button id="buildBack" title="上一步 (←)">上一步</button>
-        <button id="buildNext" title="下一步 (→)">下一步</button>
+        <button id="buildNext" title="只看下一步，不记录本步进度 (→)">下一步</button>
         <span id="buildBaseline"></span>
         <button id="buildPiece" hidden></button>
         <button id="buildDone" class="primary"></button>
       </div>
     </div>
+  </div>
+</dialog>
+<dialog id="checkDialog" aria-labelledby="checkHeading">
+  <div class="check-head">
+    <h2 id="checkHeading" data-icon="locate">核对实景</h2>
+    <span id="checkTarget"></span>
+    <button id="checkClose" data-dismiss data-icon="close" title="返回分步建设 (Esc)"></button>
+  </div>
+  <div id="checkTools">
+    <button id="checkRead" data-icon="import" class="primary"><span>读取游戏地形</span></button>
+    <button
+      id="checkPick"
+      data-icon="file"
+      title="选择同一次导出的缓存文件或 ZIP，也可选择一份逐格层高 CSV"
+    >
+      缓存文件或 ZIP
+    </button>
+    <input id="checkFolder" type="file" webkitdirectory multiple hidden />
+    <input id="checkFiles" type="file" accept=".cache,.bin,.nav,.zip,.csv" multiple hidden />
+    <small id="checkTime"></small>
+  </div>
+  <div id="checkNotice" role="status" hidden></div>
+  <div id="checkBody">
+    <div class="check-pane">
+      <div class="check-bar">
+        <div class="seg" role="group" aria-label="地图底图">
+          <button id="checkGoal">目标蓝图</button>
+          <button id="checkActual" disabled>最新实景</button>
+        </div>
+        <button
+          id="checkSelect"
+          data-icon="marquee"
+          aria-pressed="false"
+          title="在图上拖动，框选要核对的地形格"
+        >
+          框选
+        </button>
+        <button id="checkClear" hidden>取消选区</button>
+        <span class="build-space"></span>
+        <button id="checkIsland" data-icon="map" title="查看整座岛"></button>
+        <button id="checkFit" data-icon="fit" title="适应核对范围"></button>
+        <button id="checkOut" data-icon="minus" title="缩小"></button>
+        <button id="checkIn" data-icon="plus" title="放大"></button>
+      </div>
+      <div class="check-canvas">
+        <canvas
+          id="checkMap"
+          aria-label="实景核对图，上北下南。点击格子看详情，拖动平移，滚轮缩放。"
+        ></canvas>
+      </div>
+      <div class="check-caption">
+        <span id="checkScope"></span>
+        <span id="checkCursor"></span>
+      </div>
+      <div class="check-detail">
+        <div id="checkPoint" aria-live="polite"></div>
+        <div id="checkWalk" hidden>
+          <button id="checkPrev" data-icon="right" title="上一格"></button>
+          <small id="checkPosition"></small>
+          <button id="checkNext" data-icon="right" title="下一格"></button>
+        </div>
+      </div>
+    </div>
+    <div class="check-side">
+      <div id="checkManual"></div>
+      <div id="checkIntro">
+        <strong>读取一份最新地形</strong>
+        <p>先在游戏中保存并退出建设模式，等缓存更新后再读取。也可以选择地形 ZIP 或逐格层高 CSV。</p>
+        <p id="checkHint"></p>
+        <p>只核对蓝图中指定的高度和水陆。未画的地方、固定区和组件外的地基不计入结果。</p>
+      </div>
+      <div id="checkConfirm" hidden>
+        <strong>确认是同一座岛吗？</strong>
+        <p id="checkCoverage"></p>
+        <p>
+          轮廓相近的岛也可能属于不同玩家。请切换「目标蓝图」和「最新实景」，核实岛屿和存档时间。
+        </p>
+        <div class="tools">
+          <button id="checkCancel">取消</button>
+          <button id="checkAccept" class="primary">确认并核对</button>
+        </div>
+      </div>
+      <div id="checkResults" hidden>
+        <div id="checkCounts" role="group" aria-label="按实景结果筛选">
+          <button data-filter="different">
+            有差异
+            <strong id="checkDifferent"></strong>
+          </button>
+          <button data-filter="pending">
+            待核
+            <strong id="checkPending"></strong>
+          </button>
+          <button data-filter="matched">
+            吻合
+            <strong id="checkMatched"></strong>
+          </button>
+        </div>
+        <div id="checkChanges" hidden>
+          <button data-filter="aligned">
+            刚达标
+            <b></b>
+          </button>
+          <button data-filter="rework">
+            需返工
+            <b></b>
+          </button>
+        </div>
+        <div class="check-filter">
+          <select id="checkKind" aria-label="差异类型"></select>
+          <small id="checkTotal"></small>
+        </div>
+        <div id="checkGroups" aria-label="按相邻区域和层高查看"></div>
+        <div id="checkPages" hidden>
+          <button id="checkPrevPage">上一页</button>
+          <span id="checkPage"></span>
+          <button id="checkNextPage">下一页</button>
+        </div>
+        <small id="checkOther"></small>
+      </div>
+    </div>
+  </div>
+  <div class="check-foot">
+    <small>仅本次查看 · 不改蓝图、游戏存档和手动进度</small>
+    <button data-dismiss>返回分步建设</button>
   </div>
 </dialog>

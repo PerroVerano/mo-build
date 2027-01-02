@@ -1,3 +1,5 @@
+import { isStructure } from '../../core/structures.js';
+import { drawStructure } from './structures.js';
 import { positioned } from '../../core/grid.js';
 import { idx, levels, palette } from '../../core/island.js';
 import { gameLevel } from '../../core/rules.js';
@@ -140,7 +142,15 @@ export function drawFloor(c, page, shapes, ref, s, X, Y, bounds, baseColors) {
       const color = finish ? surfaces[finish][1] : palette[kind][1];
       const a = X(x),
         b = Y(z);
-      if (!corner && kind) square(c, color, a, b, s);
+      if (kind === 10) {
+        c.save();
+        c.translate(a + s / 2, b + s / 2);
+        c.rotate(Math.PI / 4);
+        c.strokeStyle = '#a2661b';
+        c.lineWidth = Math.max(1, s * 0.1);
+        c.strokeRect(-s * 0.19, -s * 0.19, s * 0.38, s * 0.38);
+        c.restore();
+      } else if (!corner && kind) square(c, color, a, b, s);
       if (!corner && !stamp && (!finish || s < 10)) continue;
       c.save();
       if (corner) {
@@ -150,7 +160,7 @@ export function drawFloor(c, page, shapes, ref, s, X, Y, bounds, baseColors) {
           top = Math.round(b);
         c.translate(left, top);
         c.scale(Math.round(a + s) - left, Math.round(b + s) - top);
-        if (page.under[i]) {
+        if (page.under[i] && page.under[i] !== 10) {
           c.fillStyle = palette[page.under[i]][1];
           c.fillRect(0, 0, 1, 1);
         }
@@ -278,6 +288,11 @@ export function drawObjects(c, page, draft, s, X, Y, bounds, batch) {
     if (!plant || ghost || selected) c.strokeRect(a, b, w * s, d * s);
     if (selected) c.globalAlpha = 0.3;
     if (ghost) c.globalAlpha = 0.78;
+    if (isStructure(item)) {
+      drawStructure(c, item, a, b, s);
+      c.restore();
+      return;
+    }
     const faces = itemFaces(item).filter(
       (f) => f.points.length === 3 || f.points[0][2] === f.points[2][2],
     );
@@ -316,9 +331,17 @@ export function drawObjects(c, page, draft, s, X, Y, bounds, batch) {
     }
     c.restore();
   }
+  const crossing = isStructure(draft?.item);
+  for (const [i, structure] of page.structures.entries()) {
+    if (crossing && draft.index === i) continue;
+    const [w, d] = dimensions(structure);
+    const { x, z } = structure;
+    if (x > xmax || z > zmax || x + w <= xmin || z + d <= zmin) continue;
+    drawStructure(c, structure, X(x), Y(z + d - 1), s);
+  }
   const moving = batch?.preview?.operation === 'move';
   page.items.forEach((item, i) =>
-    draw(item, false, draft?.index === i || (moving && batch.selection.has(i))),
+    draw(item, false, (!crossing && draft?.index === i) || (moving && batch.selection.has(i))),
   );
   for (const item of batch?.preview?.items ?? []) draw(item, true);
   if (draft?.table !== undefined)

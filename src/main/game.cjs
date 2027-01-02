@@ -40,7 +40,7 @@ async function findFiles(root, gamePath) {
         const stat = await lstat(full);
         if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1)
           throw Error('地形文件不支持链接或特殊文件');
-        entries.push({ path, full, size: stat.size, stat });
+        entries.push({ path, full, size: stat.size, stat, modified: Math.trunc(stat.mtimeMs) });
         if (entries.length > 32) throw Error('发现多组游戏缓存，请只选择同一座岛的地形文件');
       }
     }

@@ -2,12 +2,32 @@ import { address, axes } from '../../core/builder/geometry.js';
 import { rangeUnits } from '../../core/builder/sequence.js';
 import { control } from '../controls.js';
 
+export const brushSize = (width) => width + '×' + width;
+
+// All three use the same checklist. Reading a planning note doesn't mean
+// the player placed anything in the game.
+export function stepLabels(step) {
+  if (step.kind === 'zone')
+    return { status: '已读', advance: '跳过提示', mark: '跳过此处', undo: '取消已读', unit: '处' };
+  if (['estimate', 'wet', 'underlay', 'fall'].includes(step.kind))
+    return {
+      status: '已核对',
+      advance: '已核对，继续',
+      mark: '核对此处',
+      undo: '取消核对',
+      unit: '处',
+    };
+  const unit = step.items ? '处' : step.rects[0].sweep ? '笔' : '段';
+  return { status: '已完成', mark: '完成此' + unit, undo: '取消此' + unit, unit };
+}
+
 function brushRange(guide, { width, from, to }) {
-  if (from.x === to.x && from.z === to.z) return width + ' 格笔 · 点 ' + address(guide, from);
+  const label = brushSize(width) + ' 笔刷 · ';
+  if (from.x === to.x && from.z === to.z) return label + '点 ' + address(guide, from);
   const [x1, z1] = axes(guide, from);
   const [x2, z2] = axes(guide, to);
   const axis = (p, q) => (p === q ? p : p + ' → ' + q);
-  return width + ' 格笔 · ' + axis(x1, x2) + '　' + axis(z1, z2);
+  return label + axis(x1, x2) + '　' + axis(z1, z2);
 }
 
 export function rangeLabel(guide, step, n) {
@@ -64,7 +84,7 @@ export function attachRanges({ document, $, window }, chart, go, togglePiece) {
     numbered = numberedStep(guide, step);
     left.hidden = right.hidden = true;
     const pieces = rangeUnits(step);
-    const unit = step?.items ? '处' : step?.rects[0].sweep ? '笔' : '段';
+    const labels = step && stepLabels(step);
     const legend = $('buildLegend'),
       caption = legend.textContent;
     piece.hidden = true;
@@ -73,18 +93,26 @@ export function attachRanges({ document, $, window }, chart, go, togglePiece) {
       if (!pieces[selected]) return;
       const checked = progress.covered(pieces[selected]);
       piece.hidden = false;
-      piece.textContent = (checked ? '取消此' : '完成此') + unit;
-      piece.title = (checked ? '取消标记' : '仅标记') + '第 ' + (selected + 1) + ' ' + unit;
+      piece.textContent = checked ? labels.undo : labels.mark;
+      piece.title =
+        '第 ' +
+        (selected + 1) +
+        ' ' +
+        labels.unit +
+        ' · ' +
+        (checked
+          ? '撤销' + labels.status + '状态'
+          : '仅将此' + labels.unit + '标为' + labels.status);
       piece.setAttribute('aria-pressed', String(checked));
       piece.onclick = () => togglePiece(pieces[selected]);
-      if (!progress.done.has(index)) $('buildDone').textContent = '完成整步';
+      if (!progress.done.has(index)) $('buildDone').textContent = labels.advance || '完成整步';
     }
     function locate(label, r, reason) {
       const n = list.children.length;
       const button = control(
         document,
         null,
-        reason || '定位 ' + (numbered ? '第 ' + (n + 1) + ' ' + unit + '，' : '') + label,
+        reason || '定位 ' + (numbered ? '第 ' + (n + 1) + ' ' + labels.unit + '，' : '') + label,
         () => {
           list.children[selected]?.setAttribute('aria-pressed', 'false');
           selected = n;
@@ -129,12 +157,12 @@ export function attachRanges({ document, $, window }, chart, go, togglePiece) {
         const checked = progress.covered(units);
         const b = list.children[n];
         b.classList.toggle('built', checked);
-        b.setAttribute('aria-label', b.title + (checked ? '，已完成' : ''));
+        b.setAttribute('aria-label', b.title + (checked ? '，' + labels.status : ''));
         if (checked) completed.push(n);
       }
       legend.classList.toggle('metric', !!completed.length);
       legend.textContent = completed.length
-        ? '绿色已完成 ' + completed.length + ' / ' + pieces.length + ' ' + unit
+        ? labels.status + ' ' + completed.length + ' / ' + pieces.length + ' ' + labels.unit
         : caption;
       chart.completed(completed);
       showAction();

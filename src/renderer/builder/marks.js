@@ -1,3 +1,5 @@
+import { brushSize } from './ranges.js';
+
 const ink = '#112a43';
 
 // Dark type plates remain readable on roads, grass and water. Keep
@@ -104,12 +106,17 @@ export function routeMarks(c, step, gx, gy, s, focus, viewport, completed) {
       const endX = gx(sweep.to.x + 0.5),
         endY = gy(sweep.to.z - 0.5);
       line(c, x, y, endX, endY, true);
-      if (
-        sweep.width > 1 &&
-        ((sweep.width * s > 52 && Math.abs(x - endX) > 100) ||
-          (sweep.width * s > 76 && Math.abs(y - endY) > 80))
-      )
-        badge(c, (x + endX) / 2, (y + endY) / 2, sweep.width + ' 格笔', 54, 20);
+      // Keep the label inside the strip even when the 2×2 stroke follows
+      // its lower or left edge. The actual start and end stay on the grid.
+      const strip = sweep.width * s;
+      const r = step.rects[n];
+      if (strip > 26 && Math.abs(x - endX) > 84) {
+        const cy = Math.min(y, gy(r.z - r.d) - 13);
+        badge(c, (x + endX) / 2, cy, brushSize(sweep.width), 38, 20);
+      } else if (strip > 44 && Math.abs(y - endY) > 68) {
+        const cx = Math.max(x, gx(r.x) + 22);
+        badge(c, cx, (y + endY) / 2, brushSize(sweep.width), 38, 20);
+      }
     }
     if (x < viewport.left || x > viewport.width || y < viewport.top || y > viewport.height)
       continue;

@@ -1,10 +1,10 @@
 import { createIsland, fresh, heightMarker, N } from '../core/island.js';
-import { calibrateInterior, importTerrain, terrainLimit } from '../core/terrain.js';
+import { calibrateInterior, importSnapshot } from '../core/terrain.js';
 import { residentialLayout, uniqueName } from '../core/project.js';
 import { randomTerrain } from '../core/random-terrain.js';
 import { attachHousePreview } from './house-preview.js';
 import { attachLayoutReview } from './import/review.js';
-import { readCacheFiles } from './terrain-files.js';
+import { readTerrainFiles } from './terrain-files.js';
 import { attachCacheGuide } from './cache-guide.js';
 import { fileMessage } from './files.js';
 import { drawOverview } from './map/navigator.js';
@@ -123,6 +123,8 @@ export function attachNewProject(editor, accept) {
     if (survey && !survey.farmKnown && survey.plants.some((p) => p.kind === 'low'))
       notes.push('缺少农田数据，选择植物前请核对地块');
     if (survey && !survey.bankKnown) notes.push('缺少河岸标记，未推算桥位');
+    if (survey?.bridges.length || survey?.ramps?.length)
+      notes.push('请在「核对布局与变化」中确认桥坡方向和宽度');
     layout.show(island, sourceTable, pending);
     redraw();
     message(notes.join('。'));
@@ -137,10 +139,10 @@ export function attachNewProject(editor, accept) {
       const table = await load();
       if (!current()) return;
       if (!table) return reset();
-      const terrain = await importTerrain(table.csv, reference, table.survey);
+      const { terrain, survey } = await importSnapshot(table, reference);
       if (!current()) return;
       original = terrain;
-      sourceTable = { houses: table.houses, survey: table.survey };
+      sourceTable = { houses: table.houses, survey };
       warnings = table.warnings;
       render();
     } catch (err) {
@@ -154,17 +156,13 @@ export function attachNewProject(editor, accept) {
     if (!files.length) return;
     const [first] = files;
     if (!folder && files.some((f) => /\.csv$/i.test(f.name)))
-      return stage('pickTerrain', first.name, async () => {
-        if (files.length !== 1) throw Error('请单独选择一份逐格层高 CSV 文件。');
-        if (first.size > terrainLimit) throw Error('地形 CSV 超过 4 MiB，请选择单座岛的导出文件');
-        return { csv: await first.text(), warnings: [] };
-      });
+      return stage('pickTerrain', first.name, () => readTerrainFiles(files));
     const name = folder
       ? '所选游戏目录'
       : files.length === 1 && /\.zip$/i.test(first.name)
         ? first.name
         : files.length + ' 份缓存文件';
-    return stage(folder ? 'readGame' : 'pickCache', name, () => readCacheFiles(files, folder));
+    return stage(folder ? 'readGame' : 'pickCache', name, () => readTerrainFiles(files, folder));
   }
   function reroll() {
     generated = randomTerrain(reference);

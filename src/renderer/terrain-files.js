@@ -7,6 +7,17 @@ import {
 } from '../core/cache/schema.js';
 import { cacheArchive } from '../core/cache/archive.js';
 import { cacheTable } from '../core/cache/read.js';
+import { terrainLimit } from '../core/terrain.js';
+
+export async function readTerrainFiles(files, directory = false) {
+  if (!directory && files.some((file) => /\.csv$/i.test(file.name))) {
+    if (files.length !== 1) throw Error('请单独选择一份逐格层高 CSV 文件。');
+    const [file] = files;
+    if (file.size > terrainLimit) throw Error('地形 CSV 超过 4 MiB，请选择单座岛的导出文件');
+    return { csv: await file.text(), warnings: [] };
+  }
+  return readCacheFiles(files, directory);
+}
 
 async function bytes(file) {
   const data = new Uint8Array(await file.arrayBuffer());
@@ -26,7 +37,7 @@ export async function readCacheFiles(files, directory = false) {
     const path = directory ? file.webkitRelativePath.split('/').slice(1).join('/') : file.name;
     if (directory && !gamePath(path)) continue;
     if (!isCacheName(file.name)) throw Error('请选择地形缓存文件、ZIP 或逐格层高 CSV');
-    entries.push({ path, size: file.size, file });
+    entries.push({ path, size: file.size, file, modified: file.lastModified });
   }
   checkSelection(entries);
   const buffers = await Promise.all(

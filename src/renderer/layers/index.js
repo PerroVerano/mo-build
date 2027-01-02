@@ -339,11 +339,14 @@ export function attachLayers(editor) {
     const terrain = p.world ? cellAt(...p.world) : p;
     const floor = p.world ? cellAt(...p.world, 0.5) : p;
     const box = ownerAt(plan, terrain.x, terrain.z);
+    const crossing = plan.structures.find((s) => covers(s, p));
     const obj = plan.items.find((o) => covers(o, p));
     const at = (key, q) => stepAt(data, key, idx(q.x, q.z));
     const candidates = {
       part: box && stepAt(data, 'instances', box.id),
-      item: obj && stepAt(data, 'items', itemKey(obj)),
+      item: crossing
+        ? stepAt(data, 'structures', itemKey(crossing))
+        : obj && stepAt(data, 'items', itemKey(obj)),
       label: at('labels', terrain),
       mountain: at('height', terrain),
       river: at('water', terrain),

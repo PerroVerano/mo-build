@@ -44,6 +44,7 @@ app
     const { residentialGameFiles } = await import('./fixtures/game.js');
     installGameFixture(profile, 'darwin', residentialGameFiles());
     let cancel = true;
+    let cancelTerrain = true;
     let pickedFile;
     installWorkbench(
       {
@@ -55,6 +56,13 @@ app
           if (defaultPath === '莫建-主题.json') {
             assert.equal(title, '保存外观主题');
             assert.deepEqual(filters, [{ name: '外观主题', extensions: ['json'] }]);
+          } else if (defaultPath.startsWith('莫建-PetitMaker-禾夏-')) {
+            assert.equal(title, '导出谷地工坊地形');
+            assert.deepEqual(filters, [{ name: '谷地工坊地形', extensions: ['json'] }]);
+            if (cancelTerrain) {
+              cancelTerrain = false;
+              return { canceled: true };
+            }
           } else if (cancel) {
             cancel = false;
             return { canceled: true };
@@ -105,11 +113,14 @@ app
         shot.resize({ width: 1360 }).toPNG(),
       );
     }
+    await require('./builder-compare-electron.cjs')(win, openStandalone, projectImage);
+    await require('./petitmaker-electron.cjs')(win, openStandalone, projectImage, files);
     const info = await run(`({
     isolation:typeof require==='undefined' && typeof process==='undefined',
     bridge: Object.keys(window.moDesktop||{}),
-    desktopExport: document.getElementById('exportButton').hidden &&
-      !document.getElementById('png').hidden && document.getElementById('saveAs').textContent.includes('另存为'),
+    desktopExport: !document.getElementById('exportButton').hidden &&
+      document.getElementById('png').hidden && document.getElementById('exportProject').hidden &&
+      document.getElementById('saveAs').textContent.includes('另存为'),
     count:window.MoBuild?.task().state.editableCount,
     overflow:document.documentElement.scrollWidth>innerWidth,
     dimensions:document.querySelector('#dims').textContent,
@@ -1195,7 +1206,7 @@ app
     assert.equal(await text('instanceCount'), '3');
     assert.equal(await count('#boards button'), 2);
     assert.equal(await count('#localParts .part-tile'), 2);
-    assert.equal(await text('checkCount'), '桥/坡道 15 处　负荷 1 处');
+    assert.equal(await text('checkCount'), '桥/坡道 20 处　负荷 1 处');
     const checkSummaryFits = () =>
       run(`(()=>{
       const drawer=document.getElementById('drawer');
@@ -1227,7 +1238,7 @@ app
     await frame();
     assert.equal(await count('#issueGroups button'), 2);
     await choose('issueGroups', 1);
-    assert.equal(await text('issueIndex'), '16 / 16');
+    assert.equal(await text('issueIndex'), '21 / 21');
     assert.match(await text('issueText'), /13 件物品.*显示区域负荷/);
     assert.equal(
       await run("document.querySelector('#issueGroups button[aria-pressed=true]').value"),
@@ -1236,8 +1247,8 @@ app
     assert.equal(await base(), sampleBase);
     await projectImage('施工提醒');
     await button('nextIssue');
-    assert.match(await text('issueText'), /桥或坡道/);
-    assert.equal(await text('issueIndex'), '1 / 16');
+    assert.match(await text('issueText'), /木桥.*两岸落点/);
+    assert.equal(await text('issueIndex'), '1 / 21');
     await run("document.getElementById('checks').open=false");
     await button('fit');
     await choose('instances', 0);
@@ -1251,7 +1262,7 @@ app
     await choose('issueGroups', 1);
     assert.match(await text('issueText'), /显示区域负荷/);
     await choose('issueGroups', 0);
-    assert.match(await text('issueText'), /桥或坡道/);
+    assert.match(await text('issueText'), /木桥.*两岸落点/);
     assert.equal(await base(), eastBase);
     await run("document.getElementById('checks').open=false");
     await choose('modes', 0);
@@ -1317,6 +1328,7 @@ app
       }
     };
     const projections = require('./projection-electron.cjs');
+    await testPage(require('./structures-electron.cjs'));
     await testPage(require('./part-placement-electron.cjs'));
     await testPage(require('./navigation-electron.cjs'));
     await testPage(projections);

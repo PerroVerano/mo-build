@@ -1,3 +1,4 @@
+import { drawStructure } from './structures.js';
 import { FLOOR_OFFSET } from '../../core/grid.js';
 import { W, H, palette, levels } from '../../core/island.js';
 import {
@@ -59,6 +60,10 @@ export function drawOverview(bg, island, page, layer = 0, original = false) {
     bg.fillStyle = palette[3][1];
     for (let i = 0; i < W * H; i++)
       if (page.ground[i] === 3) bg.fillRect(i % W, Math.floor(i / W), 1, 1);
+  }
+  for (const s of page.structures) {
+    const [, d] = dimensions(s);
+    drawStructure(bg, s, s.x - 321 + FLOOR_OFFSET, 311 - s.z - d + FLOOR_OFFSET, 1);
   }
   bg.fillStyle = '#a8684b';
   for (const item of page.items) {

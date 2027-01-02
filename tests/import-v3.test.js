@@ -607,3 +607,205 @@ test('角点覆盖不对称时不报告山角增减，恢复完整覆盖后可�
     ],
   );
 });
+
+test('V2 原始 CSV 三个等高段按实际河宽跨河，保留水面与高度，固定地块入口不生成坡体', async () => {
+  const { terrainSnapshot } = await import('../scripts/terrain.js');
+  const { readFileSync } = await import('node:fs');
+  const { importSnapshot } = await import('../src/core/terrain.js');
+  const csv = readFileSync(new URL('../data/岛屿层高-V2.csv', import.meta.url), 'utf8');
+  const { terrain, survey } = await importSnapshot({ csv }, terrainSnapshot());
+  const island = createIsland(terrain.shapes, terrain.sources);
+  const { entries } = importFeatures(island, survey);
+  assert.equal(survey.bridges.length, 3);
+  assert.equal(survey.ramps.length, 1);
+  const preview = assessImport(island, fresh(), entries, defaultChoices(entries));
+  const { plan } = preview;
+  assert.deepEqual(
+    plan.structures.map((s) => [s.x, s.z, s.w, s.d, s.turn]),
+    [
+      [450, 230, 1, 4, 1],
+      [458, 230, 1, 4, 1],
+      [449, 216, 1, 6, 1],
+    ],
+  );
+  assert.equal(plan.ground.filter((k) => k === 3).length, 0);
+  assert.equal(plan.h.some(Boolean), false);
+  assert.equal(terrain.shapes[3 * idx(451, 230) + 1], 3);
+  assert.deepEqual(inspectPlan(island, plan, true), []);
+  assert.equal(
+    new Set(
+      inspectPlan(island, plan, false)
+        .filter((p) => p.code === 'structure')
+        .map((p) => p.group),
+    ).size,
+    3,
+  );
+  const project = createProject(terrain, '导入', 'import', [], preview.accepted);
+  const [board] = readProject(writeProject(project)).boards;
+  assert.deepEqual(board.plan, plan);
+  assert.equal(board.stack.steps[0].title, '导入桥位');
+  const off = planWithout(island, board, new Set([board.stack.steps[0].id]), true);
+  assert.equal(off.structures.length, 0);
+});
+
+test('桥头、桥宽和来源逐一复核，不可信只留标记，指定模型不能在重验时降级', async () => {
+  const { island, base, rows } = await layout(),
+    p = rows[2];
+  for (const x of [405, 406, 407]) for (const z of [210, 211]) cell(island, x, z, 3);
+  const check = (s) => assessImport(island, base, [p], new Map([[p.key, s]]));
+  assert.equal(check('auto').accepted[0].symbol, 'wood');
+  base.items.push({ id: 'custom', name: '岸边摆件', w: 1, d: 0.5, x: 404, z: 210.5, turn: 0 });
+  assert.equal(check('wood2').accepted.length, 0);
+  assert.equal(check('mark').plan.ground[idx(405, 211)], 10);
+  assert(!check('wood').plan.ground.includes(10));
+  base.items.pop();
+  assert.equal(check('wood2').plan.structures[0].w, 2);
+  island.sources[idx(405, 210)] = heightSource.uncovered;
+  assert.equal(check('auto').accepted[0].symbol, 'mark');
+  assert.match(check('wood').problems.get(p.key), /待定/);
+  const { importedBoard } = await import('../src/core/import/layout.js');
+  assert.throws(() => importedBoard(island, base, [{ ...p, symbol: 'wood' }]), /重新核对/);
+  assert.equal(check('fake').accepted.length, 0);
+  cell(island, 405, 210, 3);
+  cell(island, 404, 210, 0, 3);
+  assert.equal(check('auto').accepted[0].symbol, 'mark');
+  assert.equal(check('wood').plan.structures.length, 0);
+});
+
+test('四向坡道须有连续上升的寻路样本和完整的两低一高支撑，普通断崖不推算', async () => {
+  const { inclines } = await import('../src/core/cache/survey.js');
+  const { island } = await layout();
+  for (const [turn, [dx, dz]] of [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ].entries()) {
+    const cells = [];
+    for (const [i, h] of [0, 0.25, 0.75, 1].entries()) {
+      const x = 405 + i * dx,
+        z = 213 + i * dz;
+      cells[idx(x, z)] = { x, z, y: (2 + h) * 0.6, marks: 0 };
+    }
+    const [p] = inclines(cells);
+    assert.equal(p.turn, turn);
+    for (let x = 400; x <= 410; x++)
+      for (let z = 208; z <= 218; z++) {
+        const t = dx * (x + 0.5 - 406) + dz * (z + 0.5 - 213);
+        cell(island, x, z, 0, t >= 3 ? 3 : 2);
+      }
+    p.key = featureKey(p);
+    const check = () => assessImport(island, fresh(), [p], defaultChoices([p]));
+    const s = check().plan.structures[0];
+    assert.equal(s.kind, 'ramp');
+    assert.equal(s.turn, turn);
+    assert.deepEqual(inspectPlan(island, check().plan, true), []);
+    cells[idx(405 + dx, 213 + dz)].y = 1.2;
+    assert.deepEqual(inclines(cells), []);
+  }
+});
+
+test('模拟缓存的桥位中心可能偏半格，依据两侧支撑确定实际桥长，不占岸上砖路', async () => {
+  const table = cacheTable(Object.values(gardenFiles()));
+  const terrain = await importTerrain(table.csv, null, table.survey);
+  const island = createIsland(terrain.shapes, terrain.sources);
+  const { entries } = importFeatures(island, table.survey);
+  const preview = assessImport(island, fresh(), entries, defaultChoices(entries));
+  assert.deepEqual(preview.plan.structures, [
+    { kind: 'bridge', style: 'wood', x: 437, z: 211, w: 1, d: 5, turn: 1 },
+  ]);
+  assert.equal(preview.plan.ground.includes(10), false);
+  assert.deepEqual(inspectPlan(island, preview.plan, true), []);
+  assert.equal(island.shapes[3 * idx(442, 211) + 1], 4);
+});
+
+test('导入桥坡可指定物品库型号，保留通用外观和实际桥宽并按型号核算负荷', async () => {
+  const { testItems } = await import('./fixtures/items.js');
+  const { prepareItems, itemReport } = await import('../src/core/items.js');
+  const { importedBoard } = await import('../src/core/import/layout.js');
+  const { island, base, rows, terrain, houses } = await layout();
+  const p = rows[2],
+    id = 'game:9:140013',
+    symbol = 'wood2|' + id;
+  const attempt = (choice) => assessImport(island, base, [p], new Map([[p.key, choice]]));
+  for (const x of [405, 406, 407]) for (const z of [210, 211]) cell(island, x, z, 3);
+  assert.equal(attempt(symbol).accepted.length, 0);
+  const data = testItems();
+  data.records.find((r) => r.entityId === 2284).loadValue = 10000;
+  const rampId = 'game:9:2257';
+  Object.assign(
+    data.records.find((r) => r.entityId === 2257),
+    { name: '测试木坡道', group: '户外布设 · 建筑设施' },
+  );
+  prepareItems(data)();
+  const preview = attempt(symbol);
+  assert.deepEqual(preview.accepted, [{ ...p, symbol }]);
+  const [bridge] = preview.plan.structures;
+  assert.equal(bridge.id, id);
+  assert.equal(bridge.w, 2);
+  assert.equal(bridge.style, 'wood');
+  assert.equal(preview.choices.get(p.key).wood2.model.id, undefined);
+  assert.equal(itemReport(id).items[0].facilityKind, 'bridge');
+  assert.equal(itemReport(rampId).items[0].facilityKind, 'ramp');
+  assert.equal(attempt('wood|' + rampId).accepted.length, 0);
+  const slope = feature('ramp', 403, 212.5, { turn: 0, axis: 'z', span: 2 });
+  const pick = (id) => assessImport(island, fresh(), [slope], new Map([[slope.key, 'wood|' + id]]));
+  assert.equal(pick(rampId).plan.structures[0]?.id, rampId);
+  assert.equal(pick(id).accepted.length, 0);
+  assert.equal(
+    [...areaLoads([bridge]).values()].reduce((total, a) => total + a.value, 0),
+    100,
+  );
+  const project = createProject(terrain, '设施型号', 'import', houses, preview.accepted);
+  assert.deepEqual(readProject(writeProject(project)).boards[0].plan.structures, [bridge]);
+  for (const bad of [
+    'wood|game:9:1767',
+    'mark|' + id,
+    'wood|',
+    'wood|' + id + '|',
+    'wood|unknown',
+    'constructor',
+    'auto',
+  ]) {
+    assert.throws(() => importedBoard(island, base, [{ ...p, symbol: bad }]), /重新核对/);
+  }
+  base.items.push({ id: 'game:9:2284', x: 401, z: 209, w: 1, d: 1, turn: 0 });
+  assert.match(attempt(symbol).problems.get(p.key), /负荷/);
+  assert.equal(attempt('wood2').accepted.length, 1);
+});
+
+test('解析模拟寻路网格与地块缓存后，北向坡道单独分层，不改底图或相邻桥位', async () => {
+  const { importSnapshot } = await import('../src/core/terrain.js');
+  async function read(incline) {
+    const table = cacheTable(Object.values(gardenFiles({ incline })));
+    const { terrain, survey } = await importSnapshot(table);
+    const island = createIsland(terrain.shapes, terrain.sources);
+    const features = importFeatures(island, survey, table.houses);
+    return { island, terrain, survey, features, houses: table.houses };
+  }
+  const before = await read(false),
+    next = await read(true);
+  assert.deepEqual(next.terrain.shapes, before.terrain.shapes);
+  const diff = compareSurveys(before, next);
+  assert.deepEqual(
+    diff.changes.map((p) => [p.x, p.z, p.type, p.change]),
+    [[405, 220.5, '坡道', 'added']],
+  );
+  const { entries } = next.features;
+  const { plan, accepted } = assessImport(next.island, fresh(), entries, defaultChoices(entries));
+  assert.deepEqual(
+    plan.structures.map((s) => [s.kind, s.x, s.z, s.turn]),
+    [
+      ['bridge', 437, 211, 1],
+      ['ramp', 405, 220.5, 0],
+    ],
+  );
+  const project = createProject(next.terrain, '桥坡缓存', 'import', [], accepted);
+  const [board] = readProject(writeProject(project)).boards;
+  const step = board.stack.steps.find((s) => s.title === '导入坡道');
+  const off = planWithout(next.island, board, new Set([step.id]), true);
+  assert.deepEqual(off.structures, [plan.structures[0]]);
+  assert.deepEqual(off.h, plan.h);
+  assert.deepEqual(off.ground, plan.ground);
+  assert.deepEqual(inspectPlan(next.island, off, true), []);
+});

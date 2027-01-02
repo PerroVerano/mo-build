@@ -1,3 +1,4 @@
+import { validStructure, validStructures } from './structures.js';
 import { isArc } from './corners.js';
 import { creditsOf, partIdentity } from './credits.js';
 import { habitats } from './habitats/catalog.js';
@@ -111,6 +112,8 @@ export function reservationConflict(plan, lots) {
   for (const [x, b, w, d] of lots) {
     if (plan.instances.some((part) => overlaps(part, { x, z: b + d - 1, w, d })))
       return '固定用地与已放置组件重叠';
+    if (plan.structures.some((s) => intersectsTerrain(s, x, b, w, d)))
+      return '固定用地与桥坡设施重叠';
     if (plan.items.some((item) => intersectsTerrain(item, x, b, w, d)))
       return '固定用地与已摆放物品重叠';
   }
@@ -283,17 +286,13 @@ function partDetails(v) {
 }
 // Require the same ID and footprint checks for plans, components and undo data.
 // The database may be absent or predate a newly added item.
+function requireItem(o) {
+  if (typeof o?.id === 'string' && /^game:\d{1,4}:\d{1,10}$/.test(o.id) && !definitions.has(o.id))
+    throw new ItemDatabaseRequired(o.id);
+}
 function fileItems(items, ground) {
   if (validItems(items, ground)) return true;
   if (Array.isArray(items) && items.length <= 4 * N) {
-    function requireItem(o) {
-      if (
-        typeof o?.id === 'string' &&
-        /^game:\d{1,4}:\d{1,10}$/.test(o.id) &&
-        !definitions.has(o.id)
-      )
-        throw new ItemDatabaseRequired(o.id);
-    }
     for (const item of items) {
       requireItem(item);
       if (Array.isArray(item?.top)) item.top.forEach(requireItem);
@@ -302,7 +301,8 @@ function fileItems(items, ground) {
   return false;
 }
 function unpackPart(raw) {
-  const { name, w, d, items, labels } = raw ?? {};
+  const { name, w, d, items, structures = [], labels } = raw ?? {};
+  if (Array.isArray(structures) && structures.length <= N) structures.forEach(requireItem);
   if (!validSize(w, d) || !validName(name)) throw Error('组件名称或尺寸无效');
   const terrain = decode(raw.terrain, 3 * w * d),
     notch = raw.notch === undefined ? new Uint8Array(w * d) : decode(raw.notch, w * d),
@@ -340,12 +340,36 @@ function unpackPart(raw) {
     )
   )
     throw Error('组件物品无效');
-  const part = { name, w, d, terrain, notch, floor, items, labels, ...partDetails(raw) };
+  if (
+    !Array.isArray(structures) ||
+    structures.length > w * d ||
+    structures.some((s) => !validStructure(s, true)) ||
+    (raw.habitat !== undefined && structures.length)
+  )
+    throw Error('组件桥坡设施无效');
+  const part = {
+    name,
+    w,
+    d,
+    terrain,
+    notch,
+    floor,
+    items,
+    structures,
+    labels,
+    ...partDetails(raw),
+  };
   if (raw.turn !== undefined && !int(raw.turn, 4)) throw Error('组件朝向无效');
   if (raw.turn) part.turn = raw.turn;
   const placed = globalItems(part, 321, 310);
   if (!fileItems(placed, []) || placed.some((item) => !insideItem({ x: 321, z: 310, w, d }, item)))
     throw Error('组件物品占地无效');
+  const crossings = globalItems(part, 321, 310, 'structures');
+  if (
+    !validStructures(crossings, placed) ||
+    crossings.some((s) => !insideItem({ x: 321, z: 310, w, d }, s))
+  )
+    throw Error('组件桥坡设施占地无效或重叠');
   checkGroups(placed);
   if (part.habitat) requireHabitat(part);
   return part;
@@ -370,18 +394,19 @@ export function readPart(text) {
 
 const limits = { ground: palette.length - 1, h: 8, ...detailLimits };
 function packPlan(plan) {
-  const { items, labels, instances } = plan;
+  const { items, structures, labels, instances } = plan;
   const layers = {};
   for (const k of cellFields) if (plan[k].some(Boolean)) layers[k] = encode(plan[k]);
   return {
     layers,
     items,
+    structures,
     labels,
     instances: instances.map((box) => ({ ...box, under: packPart(box.under) })),
   };
 }
 function unpackPlan(raw, island) {
-  const { layers, items, labels, instances } = raw ?? {};
+  const { layers, items, structures = [], labels, instances } = raw ?? {};
   if (
     !layers ||
     Array.isArray(layers) ||
@@ -423,6 +448,8 @@ function unpackPlan(raw, island) {
   )
     throw Error('蓝图标注无效');
   if (!fileItems(items, page.ground)) throw Error('物品类型、位置或占地无效');
+  if (Array.isArray(structures) && structures.length <= N) structures.forEach(requireItem);
+  if (!validStructures(structures, items)) throw Error('桥坡设施占地无效或重叠');
   if (!Array.isArray(instances) || instances.length > N) throw Error('组件清单无效');
   const ids = new Set();
   const owner = new Int32Array(N);
@@ -447,12 +474,15 @@ function unpackPlan(raw, island) {
     if (under.w !== w || under.d !== d) throw Error('组件底稿尺寸不符');
     page.instances.push({ id, name, x, z, w, d, turn, ...partDetails(b), under });
   }
-  for (const item of items) {
+  for (const item of [...items, ...structures]) {
     const [left, right, bottom, top] = supportBounds(item.x, item.z, ...dimensions(item));
     const group = owner[idx(left, top)];
+    if (item.kind && group && page.instances[group - 1].habitat)
+      throw Error('小栖地不能包含桥坡设施');
     for (let a = left; a <= right; a++)
       for (let b = bottom; b <= top; b++)
-        if (group !== owner[idx(a, b)]) throw Error('物品跨越组件边界');
+        if (group !== owner[idx(a, b)])
+          throw Error((item.kind ? '桥坡设施' : '物品') + '跨越组件边界');
   }
   const groupIds = new Set();
   for (const box of page.instances) checkGroups(box.under.items, undefined, groupIds);
@@ -466,6 +496,7 @@ function unpackPlan(raw, island) {
   );
   page.labels = labels;
   page.items = items;
+  page.structures = structures;
   for (const box of page.instances)
     if (box.habitat) requireHabitat(partOf(page, box), { island, ...box });
   if (reservationConflict(page, island.lots)) throw Error('项目内存在占用固定用地的物品或组件');
@@ -475,6 +506,11 @@ function unpackPlan(raw, island) {
 // on open, and validate their combined result again against today's lots.
 function readStepObject(key, obj) {
   if (!obj || typeof obj !== 'object') throw Error('步骤内容无效');
+  if (key === 'structures') {
+    requireItem(obj);
+    if (!validStructures([obj])) throw Error('步骤中的桥坡设施无效');
+    return obj;
+  }
   if (key === 'items') {
     if (!fileItems([obj], [])) throw Error('步骤中的物品无效');
     return obj;
@@ -507,7 +543,7 @@ export function planWithout(island, board, ids, ref = false) {
   if (!diff) return candidate;
   const free = (x, z) => !island.fixedAt(x, z);
   eachChange(diff.delta, (key, i) => {
-    if (key === 'items' || key === 'instances') return;
+    if (key === 'items' || key === 'structures' || key === 'instances') return;
     const x = 321 + (i % W),
       z = 310 - Math.floor(i / W);
     // The town includes zone colours immediately beside the plaza. Removing

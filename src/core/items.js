@@ -1,5 +1,5 @@
 import { definitions } from './construction.js';
-import { itemSources, restriction, checkItemUpdate } from './item-data.js';
+import { itemSources, facilityKind, restriction, checkItemUpdate } from './item-data.js';
 
 export let gameItems = [];
 let index = [];
@@ -9,12 +9,14 @@ const normalize = (s) => s.normalize('NFKC').toLowerCase();
 export function prepareItems(data) {
   const rows = data.records.map((r) => {
     const [w, d] = r.raw.map((v) => v / 2);
+    const kind = facilityKind(r);
     return {
       ...r,
       id: 'game:' + r.type + ':' + r.entityId,
       w,
       d,
       restriction: restriction(r),
+      ...(kind && { facilityKind: kind }),
       wikiMatch: r.wiki ? r.wiki === w + '×' + d : undefined,
       surfaces: data.planes[r.planeId],
     };
@@ -53,7 +55,8 @@ export function itemReport(query) {
     sources: itemSources,
     units:
       'w × d 为配置宽深，单位为地板格。附属平面单独用小格表示。loadValue 为单件区域负荷，空值表示未收录。',
-    scope: '仅用于静态规划。restriction 非空的条目只供查询。实际摆放、通行和净空请在游戏中确认。',
+    scope:
+      '仅用于静态规划。restriction 非空时不能按平地矩形放置。带 facilityKind 的型号可用于相应木桥或木坡道。实际摆放、通行和净空请在游戏中确认。',
     items: searchItems(query),
   };
 }

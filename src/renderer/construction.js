@@ -1,4 +1,6 @@
 import { usesFloor, gridNames, shiftedBounds, FLOOR_OFFSET } from '../core/grid.js';
+import { isStructure, structureName } from '../core/structures.js';
+import { gameItems } from '../core/items.js';
 import {
   catalogue,
   definitions,
@@ -167,16 +169,66 @@ export function attachConstruction(editor) {
       grid.append(b);
     }
   }
+  const woodTools = [
+    ['woodBridge', 'bridge'],
+    ['woodRamp', 'ramp'],
+  ];
+  for (const [id, kind] of woodTools)
+    $(id).onclick = () => {
+      if (available()) placement.chooseWood(kind);
+    };
+  let modelSource, modelKind;
+  function renderModel(kind, id) {
+    const menu = $('structureModel');
+    if (modelSource !== gameItems || modelKind !== kind) {
+      modelSource = gameItems;
+      modelKind = kind;
+      menu.replaceChildren();
+      function choice(value, label) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        menu.append(option);
+      }
+      choice('', kind === 'bridge' ? '通用木桥' : '通用木坡道');
+      const models = gameItems.filter((row) => row.facilityKind === kind);
+      for (const row of models) choice(row.id, row.name);
+      $('structureModelRow').hidden = !models.length;
+    }
+    menu.value = id ?? '';
+  }
   let libraryReady = false;
   function renderItems() {
     const draft = state.placement,
       library = state.mode === 'items';
     $('itemLibrary').hidden = !library;
     $('itemTitle').textContent = library ? '物品库' : '移动物品';
-    const count = editor.map.sheet().items.reduce((n, o) => n + 1 + (o.top?.length ?? 0), 0);
+    const count = editor.map
+      .sheet()
+      .items.reduce((n, o) => n + 1 + (o.top?.length ?? 0), editor.map.sheet().structures.length);
     $('itemCount').textContent = '已放置 ' + count + ' 件';
     database.render(draft, library);
     $('itemSelection').hidden = !draft;
+    const crossing = isStructure(draft?.item);
+    $('structureSize').hidden = !crossing;
+    for (const [id, kind] of woodTools) {
+      const on = draft?.item.kind === kind;
+      $(id).classList.toggle('on', on);
+      $(id).setAttribute('aria-pressed', String(on));
+    }
+    if (crossing) {
+      const { kind, w, d, turn, id } = draft.item;
+      renderModel(kind, id);
+      $('structureWidth').value = String(w);
+      $('structureLength').value = String(d);
+      $('structureSpan').hidden = kind !== 'bridge';
+      $('structureGuide').textContent =
+        (draft.marker ? '确认后替换此段标记 · ' : '') +
+        (id ? '通用木制模型 · ' : '') +
+        (kind === 'bridge'
+          ? (turn % 2 ? '东西向' : '南北向') + ' · 净跨 ' + (d - 1) + ' 格，两端各搭岸半格'
+          : '向' + ['北', '东', '南', '西'][turn] + '上坡 · 坡脚两格，坡顶一格');
+    }
     $('itemMessage').classList.toggle('error', !!draft?.problem);
     $('itemMessage').textContent = draft?.problem || '';
     const issues = draft ? [] : placement.reviewItems();
@@ -198,7 +250,9 @@ export function attachConstruction(editor) {
           if (state.tool === 3) editor.changeTool(0);
           editor.center(item, true);
         }
-        const name = item.name || definitions.get(item.id).name;
+        const name = isStructure(item)
+          ? structureName(item)
+          : item.name || definitions.get(item.id).name;
         $('itemMessage').textContent =
           next +
           1 +
@@ -221,14 +275,20 @@ export function attachConstruction(editor) {
     }
     if (draft) {
       const { item, index } = draft;
-      $('editTable').hidden = !tableSurface(definitions.get(item.id));
+      $('editTable').hidden = crossing || !tableSurface(definitions.get(item.id));
       $('editTableLabel').textContent =
         '布置台面' + (item.top ? ' · ' + item.top.length + ' 件' : '');
-      $('itemLabel').textContent = item.name || definitions.get(item.id).name;
+      $('itemLabel').textContent = crossing
+        ? structureName(item)
+        : item.name || definitions.get(item.id).name;
       $('itemLoad').textContent = selectionLoad([item]);
       $('itemSize').textContent = dimensions(item).join(' × ') + ' 格 · ' + item.turn * 90 + '°';
       $('collectItem').disabled = index < 0 || !!draft.replacing;
-      $('placeItem').textContent = draft.replacing ? '确认 F' : '放置 F';
+      $('placeItem').textContent = draft.marker
+        ? '转换 F'
+        : draft.replacing || (crossing && index >= 0)
+          ? '确认 F'
+          : '放置 F';
     }
     if (library && !libraryReady) {
       renderLibrary();
@@ -344,7 +404,7 @@ export function attachConstruction(editor) {
           : '平地上可直接建到第 4 层。';
     }
     if (zone && action === 'draw' && selected === 10)
-      note = '这里只标位置。桥和坡道要在游戏里试放。';
+      note = '右击标记可预览转为木桥或木坡道，也可直接从物品库放置。';
     if (mountain && operation.eraser) {
       previewTip(
         $('original').checked ? '擦除手绘层高，恢复底图高度。' : '擦除手绘层高，恢复第 1 层平地。',

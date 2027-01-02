@@ -124,6 +124,7 @@ export function fresh() {
     notch: new Uint8Array(N),
     under: new Uint8Array(N),
     items: [],
+    structures: [],
     instances: [],
   };
 }

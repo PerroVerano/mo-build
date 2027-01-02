@@ -9,14 +9,15 @@ const original = cacheTable(Object.values(source));
 const zip = (data = source, options = {}) => new File([zipSync(data, options)], '地形.zip');
 const asFiles = (directory = false) =>
   Object.entries(source).map(([key, value]) => {
-    const f = new File([value], key.split('/').at(-1));
+    const f = new File([value], key.split('/').at(-1), { lastModified: 1700000000000 });
     if (directory) Object.defineProperty(f, 'webkitRelativePath', { value: 'Documents/' + key });
     return f;
   });
 
 test('多选、目录、嵌套压缩包和未压缩 ZIP 与原文件生成同一张表，目录忽略非地形文件', async () => {
   const { readCacheFiles } = await import('../src/renderer/terrain-files.js');
-  assert.deepEqual(await readCacheFiles(asFiles()), original);
+  const timed = { ...original, timing: { terrain: 1700000000000, nav: 1700000000000 } };
+  assert.deepEqual(await readCacheFiles(asFiles()), timed);
   const folder = asFiles(true);
   for (const path of [
     'Account/token.bin',
@@ -34,7 +35,7 @@ test('多选、目录、嵌套压缩包和未压缩 ZIP 与原文件生成同一
       },
     });
   }
-  assert.deepEqual(await readCacheFiles(folder, true), original);
+  assert.deepEqual(await readCacheFiles(folder, true), timed);
   assert.deepEqual(await readCacheFiles([zip()]), original);
   const nested = Object.fromEntries(Object.entries(source).map(([p, b]) => ['个人岛屿/' + p, b]));
   nested['__MACOSX/._data.cache'] = Buffer.from('ignored');
@@ -47,7 +48,7 @@ test('多选、目录、嵌套压缩包和未压缩 ZIP 与原文件生成同一
       ...asFiles(),
       new File(['MISC unrelated data'], '0011223344556677.cache'),
     ]),
-    original,
+    timed,
   );
   assert.deepEqual(
     await readCacheFiles([

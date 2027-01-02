@@ -149,3 +149,29 @@ test('桌面项目关联只来自系统对话框，保存、另存、最近记�
     assert.equal(JSON.parse(reopened.text).n, 2);
   });
 });
+
+test('谷地工坊地形只新建 JSON，取消和重名时原文件不变', async () => {
+  await withTempDir(async (dir) => {
+    const name = '莫建-PetitMaker-禾夏-庭院-蓝图.json';
+    const filePath = join(dir, '已有存档.json');
+    let canceled = true;
+    const dialog = {
+      async showSaveDialog(_parent, options) {
+        assert.deepEqual(options, {
+          title: '导出谷地工坊地形',
+          defaultPath: name,
+          filters: [{ name: '谷地工坊地形', extensions: ['json'] }],
+        });
+        return { canceled, filePath };
+      },
+    };
+    const save = (text) =>
+      fileOperation(() => saveFile(dialog, null, name, new TextEncoder().encode(text).buffer));
+    assert.equal(await save('取消'), false);
+    assert.ok(!existsSync(filePath));
+    canceled = false;
+    assert.equal(await save('原存档'), true);
+    await assert.rejects(save('另一个岛'), { message: '同名文件已存在，请另选新文件名。' });
+    assert.equal(readFileSync(filePath, 'utf8'), '原存档');
+  });
+});

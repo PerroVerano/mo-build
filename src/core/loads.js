@@ -1,3 +1,4 @@
+import { isStructure, structureName } from './structures.js';
 import { definitions, dimensions } from './construction.js';
 import { positioned } from './grid.js';
 
@@ -51,6 +52,9 @@ export function shares(item) {
   return parts;
 }
 
+export const planObjects = (plan) =>
+  plan.structures?.length ? plan.items.concat(plan.structures) : plan.items;
+
 export function itemLoad(item) {
   const base = definitions.get(item.id)?.loadValue;
   let onTop = 0,
@@ -90,7 +94,9 @@ export function regionContents(items, id) {
     if (!share) continue;
     const add = (piece, onTop) => {
       const spec = definitions.get(piece.id);
-      const name = piece.name ?? spec?.name ?? piece.id;
+      const name = isStructure(piece)
+        ? structureName(piece)
+        : (piece.name ?? spec?.name ?? piece.id);
       const split = share.fraction < 1;
       const key = [piece.id, onTop, split, name].join('/');
       let row = rows.get(key);

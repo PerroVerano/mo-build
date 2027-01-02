@@ -4,37 +4,73 @@ import { arrange, boardGuide, partGuide, buildFrame } from '../../core/builder/g
 import { strategies } from '../../core/builder/sequence.js';
 import { maxBrush } from '../../core/builder/sweeps.js';
 import { address, startOf } from '../../core/builder/geometry.js';
-import { attachRanges } from './ranges.js';
+import { attachRanges, brushSize, stepLabels } from './ranges.js';
 import { filename, readPart, readProject, partLimit, projectLimit } from '../../core/project.js';
 import { gridNames } from '../../core/grid.js';
 import { fileMessage, readWithItems, saveCanvas } from '../files.js';
 import { icon } from '../icons.js';
 import { control } from '../controls.js';
 import { attachChart } from './chart.js';
+import { attachTerrainCheck } from './check.js';
 import { progressFor } from './progress.js';
 
 function amount(step) {
+  if (step.kind === 'structure') return step.items[0].kind === 'bridge' ? '1 座' : '1 条';
   if (step.items) return step.items.length + (step.kind === 'plant' ? ' 处' : ' 件');
   if (step.fall) return step.fall.sides.length + ' 排落点';
   return step.cells.length + ' 格';
 }
 
+function overviewAmount({ steps, strokes }, { done, partial }) {
+  const notes = steps.filter((s) => s.kind === 'zone').length;
+  const total = steps.length;
+  if (notes === total) return '已读 ' + done.size + ' / ' + total + ' 条用地提示';
+  if (done.size === total) {
+    if (!notes) return '已完成全部 ' + total + ' 步';
+    return '已完成 ' + (total - notes) + ' 步 · 已读 ' + notes + ' 条用地提示';
+  }
+  return [
+    '共 ' + total + ' 步',
+    notes && '含 ' + notes + ' 条可跳过的用地提示',
+    partial.size && partial.size + ' 步部分完成',
+    strokes && '直线笔 ' + strokes + ' 笔',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function stepLegend(guide, step) {
+  if (!step) return '';
+  if (step.fall) return '<span>▣ 瀑布口</span>　<span>▣ 河岸</span>　<span>▣ 落点</span>';
+  if (step.kind === 'zone') return '跳过会记为已读，不会改动蓝图';
+  if (step.rects[0].sweep) return '从编号处起笔 · 红框是整笔覆盖的范围';
+  if (step.kind === 'structure')
+    return step.items[0].kind === 'ramp' ? '箭头指向坡顶' : '两端接等高干岸';
+  if (guide.mode !== 'learn' && step.items)
+    return step.kind === 'plant' ? '按编号顺序种植' : '按编号顺序摆放';
+  return '红框为本步范围';
+}
+
 function instruction(guide, step, partial) {
   const { repeat, rects } = step;
   const parts = [];
-  if (partial) parts.push('仅标出本步剩余范围。');
+  if (partial)
+    parts.push(step.kind === 'zone' ? '只显示还没看过的范围。' : '只显示本步剩余的位置。');
   if (repeat) {
     const rotate = repeat.mirror
       ? '，' + repeat.mirror + '翻转'
       : ['', '，顺时针转 90°', '，转 180°', '，逆时针转 90°'][repeat.turn];
-    parts.push('轮廓同第 ' + repeat.number + ' 步' + rotate + '。');
+    parts.push('参照第 ' + repeat.number + ' 步的形状' + rotate + '。');
   }
   if (rects[0].sweep) {
-    const widths = [...new Set(rects.map((r) => r.sweep.width))];
-    if (widths.length === 1) parts.push('笔宽 ' + widths[0] + ' 格，按编号操作。');
-    else if (rects.length <= 8)
-      parts.push('笔宽依次为 ' + rects.map((r) => r.sweep.width).join('、') + ' 格。');
-    else parts.push('按编号操作，每笔先核对下方标出的笔宽。');
+    const sizes = rects.map((r) => brushSize(r.sweep.width));
+    const changes = [];
+    for (let i = 1; i < sizes.length; i++)
+      if (sizes[i] !== sizes[i - 1]) changes.push('第 ' + (i + 1) + ' 笔换 ' + sizes[i]);
+    if (!changes.length) parts.push('使用 ' + sizes[0] + ' 笔刷，按编号操作。');
+    else if (changes.length <= 2) parts.push('先用 ' + sizes[0] + '，' + changes.join('，') + '。');
+    else if (sizes.length <= 8) parts.push('笔刷依次为 ' + sizes.join('、') + '。');
+    else parts.push('按编号操作，每笔先核对下方标出的笔刷尺寸。');
   }
   if (guide.mode !== 'learn' && step.items?.length > 1) parts.push('按图中编号依次操作。');
   return parts.join('') + step.detail;
@@ -53,8 +89,14 @@ function summary(guide) {
       '暂无施工步骤',
       '',
       c.matched
-        ? '已核对的 ' + c.matched + ' 格与底图同高。'
+        ? '蓝图中这 ' + c.matched + ' 格和底图一样高，不用调整地形。'
         : '选择有布局的蓝图或组件，也可直接读取 .mobuild 或 .mopart 文件。',
+    ];
+  if (steps.every((s) => s.kind === 'zone'))
+    return [
+      '只有用地参考，无需施工',
+      '',
+      '这些色块只表示蓝图为不同用途留出的位置。可以逐条查看，也可以直接关闭建设器。游戏里不用做标记或铺地。',
     ];
   const stats = [
     c.changed && c.changed + ' 格整地',
@@ -62,6 +104,8 @@ function summary(guide) {
     falls.length && falls.length + ' 段瀑布',
     c.roads && c.roads + ' 格路面',
     c.prints && c.prints + ' 枚印花',
+    c.bridges && c.bridges + ' 座木桥',
+    c.ramps && c.ramps + ' 条木坡道',
     c.objects && c.objects + ' 件物品',
     c.plants && c.plants + ' 个种植位',
   ].filter(Boolean);
@@ -70,14 +114,15 @@ function summary(guide) {
   const note = guide.instance
     ? '左上角 X ' + box.x + '、Z ' + box.z + '。可切换行列，从这里开始数格。'
     : local
-      ? '从左上角数列、行，外围暂按第 1 层。选址后请核对周边高差。'
+      ? '从左上角第 1 列、第 1 行开始数。图外暂按第 1 层平地计算，选好位置后再检查周围的高差。'
       : ref
-        ? '已跳过 ' + c.matched + ' 个原始角点同高格，需先核对 ' + c.uncertain + ' 格。'
-        : '按第 1 层平地起建。已有的部分可直接勾选。';
+        ? (c.matched ? '有 ' + c.matched + ' 格和底图一样高，不用调整。' : '') +
+          (c.uncertain ? '请在游戏里确认 ' + c.uncertain + ' 格的高度或水面。' : '')
+        : '从第 1 层平地开始。已经建好的部分可以直接勾选。';
   return [
     box.w + ' × ' + box.d + ' 格施工范围',
     '共 ' + steps.length + ' 步',
-    [stats.join(' · '), note].filter(Boolean).join('。') + strategies[guide.mode].hint,
+    (stats.length ? stats.join(' · ') + '。' : '') + note + strategies[guide.mode].hint,
   ];
 }
 
@@ -88,11 +133,13 @@ export function attachBuilder(editor) {
     source = $('buildSource'),
     file = $('buildFile');
   const chart = attachChart(editor, openGroup);
+  const check = attachTerrainCheck(editor);
+  $('buildCheck').onclick = () => check.open(guide, progress);
   const ranges = attachRanges(editor, chart, openGroup, (units) => toggle(index, units));
   const modes = [...$('buildModes').children];
   const modeButtons = [...$('buildStrategies').children];
   const brush = $('buildBrush');
-  for (let i = 1; i <= maxBrush; i++) option(brush, '最大笔宽 ' + i + ' 格', i);
+  for (let i = 1; i <= maxBrush; i++) option(brush, '最大笔刷 ' + brushSize(i), i);
   let sources,
     choices,
     guide,
@@ -195,6 +242,7 @@ export function attachBuilder(editor) {
   }
   async function generate() {
     const request = ++serial;
+    check.reset();
     dialog.querySelector('.build-body').inert = true;
     for (const button of modeButtons) button.disabled = true;
     message();
@@ -230,6 +278,9 @@ export function attachBuilder(editor) {
         guide.box = { x: a, z: u, w: b - a + 1, d: u - l + 1 };
       }
       present(saved.mode, saved.brush);
+      $('buildCheck').disabled = kind === 'part';
+      $('buildCheck').title =
+        kind === 'part' ? '独立组件没有岛上坐标，请先放到蓝图中' : '读取最新地形，核对本次施工范围';
     } catch (error) {
       if (request !== serial) return;
       guide = null;
@@ -291,6 +342,7 @@ export function attachBuilder(editor) {
   };
   dialog.onclose = () => {
     if (dialog.open) return;
+    check.reset();
     ++serial;
     chart.clear();
     sources = choices = guide = progress = entries = groups = shown = refreshPieces = null;
@@ -320,7 +372,12 @@ export function attachBuilder(editor) {
       section.indices.push(i);
       const row = document.createElement('div');
       row.className = 'build-entry';
-      const check = control(document, null, '勾选第 ' + (i + 1) + ' 步', () => toggle(i));
+      const check = control(
+        document,
+        null,
+        '将第 ' + (i + 1) + ' 步标为' + stepLabels(step).status,
+        () => toggle(i),
+      );
       const label = control(document, null, step.title, () => go(i));
       const name = document.createElement('b');
       name.textContent = step.title;
@@ -346,7 +403,7 @@ export function attachBuilder(editor) {
     const label = entries[i].label,
       step = display(i);
     const { x, z } = startOf(step);
-    const where = address(guide, { x, z }) + ' 起';
+    const where = address(guide, { x, z }) + (step.kind === 'zone' ? '' : ' 起');
     entries[i].start.textContent = where;
     entries[i].count.textContent = (done === 'mixed' ? '余 ' : '') + amount(step);
     label.title = '第 ' + (i + 1) + ' 步 · ' + step.title + ' · ' + where;
@@ -376,30 +433,21 @@ export function attachBuilder(editor) {
       chart.completed(groups.filter((s) => s.finished).map((s) => s.indices[0]));
     const button = $('buildDone');
     button.disabled = false;
-    button.textContent =
-      index < 0
-        ? !total || total === done.size
-          ? '返回编辑器'
-          : started
-            ? '继续建设'
-            : '开始建设'
-        : done.has(index)
-          ? total === done.size
-            ? '返回总览'
-            : '继续建设'
-          : done.size + 1 === total
-            ? '完成建设'
-            : '完成并继续';
-    if (index < 0 && total)
-      $('buildAmount').textContent =
-        total === done.size
-          ? '已完成全部 ' + total + ' 步'
-          : '共 ' +
-            total +
-            ' 步' +
-            (progress.partial.size ? ' · ' + progress.partial.size + ' 步部分完成' : '');
-    if (index < 0 && guide.strokes && total !== done.size)
-      $('buildAmount').textContent += ' · 直线笔 ' + guide.strokes + ' 笔';
+    button.title =
+      shown?.kind === 'zone' && !done.has(index)
+        ? '这条提示会记为已读。继续建设时会略过它，蓝图和后面的步骤保持不变。'
+        : '';
+    if (index < 0) {
+      if (total) $('buildAmount').textContent = overviewAmount(guide, progress);
+      if (total === done.size) button.textContent = '返回编辑器';
+      else if (guide.steps.every((s) => s.kind === 'zone')) button.textContent = '查看提示';
+      else button.textContent = started ? '继续建设' : '开始建设';
+    } else if (done.has(index)) {
+      button.textContent = total === done.size ? '返回总览' : '继续建设';
+    } else {
+      button.textContent =
+        stepLabels(shown).advance || (done.size + 1 === total ? '完成建设' : '完成并继续');
+    }
     refreshPieces();
   }
   function toggle(i, units) {
@@ -427,6 +475,7 @@ export function attachBuilder(editor) {
     }
     index = i;
     const step = display(i);
+    const note = step?.kind === 'zone';
     shown = step;
     dialog.classList.remove('directory');
     $('buildReset').textContent = '重置';
@@ -442,7 +491,9 @@ export function attachBuilder(editor) {
     $('buildNext').disabled = i + 1 >= guide.steps.length;
     $('buildLocate').disabled = !step;
     $('buildExport').disabled = !guide.steps.length;
-    const exportLabel = step ? '导出本步完成图 PNG' : '导出总览 PNG';
+    modes[0].textContent = note ? '此前布局' : '施工前';
+    modes[1].textContent = note ? '用地示意' : '本步完成';
+    const exportLabel = note ? '导出用地示意图 PNG' : step ? '导出本步完成图 PNG' : '导出总览 PNG';
     $('buildExport').title = exportLabel;
     $('buildExport').setAttribute('aria-label', exportLabel);
     $('buildExport').querySelector('span').textContent = step ? '导出本步' : '导出总览';
@@ -456,7 +507,7 @@ export function attachBuilder(editor) {
     if (step && guide.mode === 'area' && step.area >= 0)
       $('buildNumber').textContent += '　' + step.phase;
     $('buildInstruction').textContent = title;
-    $('buildAmount').textContent = count;
+    $('buildAmount').textContent = note && !partial ? '预留面积 ' + count : count;
     if (step?.rects[0].sweep) $('buildAmount').textContent += ' · ' + step.rects.length + ' 笔';
     $('buildDetail').textContent = detail;
     $('buildBaseline').textContent = '起点 · ' + guide.baseline;
@@ -465,15 +516,7 @@ export function attachBuilder(editor) {
     const legend = $('buildLegend');
     legend.classList.toggle('metric', !step);
     legend.title = '';
-    legend.innerHTML = step?.fall
-      ? '<span>▣ 瀑布口</span>　<span>▣ 河岸</span>　<span>▣ 落点</span>'
-      : step
-        ? step.rects[0].sweep
-          ? '编号为起笔点 · 红框为笔宽范围'
-          : guide.mode !== 'learn' && step.items
-            ? '按编号顺序摆放'
-            : '红框为本步范围'
-        : '';
+    legend.innerHTML = stepLegend(guide, step);
     if (!step && guide.steps.length && guide.count.plants > 1) {
       legend.textContent = '种植点间 ' + guide.travel + ' 格 · 换种 ' + guide.changes + ' 次';
       legend.title = '按顺序累加相邻种植位的横向和纵向格差，不含起点路程、障碍或其他工序。';
@@ -515,7 +558,8 @@ export function attachBuilder(editor) {
     const step = shown;
     const number = step ? '第 ' + (index + 1) + ' 步' : '总览';
     const strategy =
-      strategies[guide.mode].name + (guide.strokes ? '（最大 ' + guide.brush + ' 格）' : '');
+      strategies[guide.mode].name +
+      (guide.strokes ? '（最大 ' + brushSize(guide.brush) + '）' : '');
     const name =
       guide.name +
       '    /    ' +

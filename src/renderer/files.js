@@ -1,4 +1,5 @@
 import { ItemDatabaseRequired } from '../core/items.js';
+import { attachPetitMaker } from './petitmaker/index.js';
 import {
   readProject,
   writeProject,
@@ -144,18 +145,21 @@ export function attachFiles(editor) {
   };
   const imageBlocked = () =>
     state.draft || state.selecting || state.drag || state.preview?.busy() || $('png').disabled;
+  attachPetitMaker(editor);
+  $('exportProject').hidden = !!window.moDesktop?.projects;
+  $('exportMenu').onbeforetoggle = (event) => {
+    $('exportPetit').disabled = event.newState === 'open' && projects.blocked();
+    if (event.newState !== 'open') return;
+    $('exportProject').disabled = projects.blocked();
+    $('imageLabel').textContent =
+      (state.in3D ? '3D 当前视角' : state.layer ? '层高图' : '地面图') + ' (PNG)';
+    $('exportImage').disabled = !!imageBlocked();
+    $('exportSelected').hidden = !editor.partUI.chosen();
+    $('exportSelected').disabled = projects.blocked();
+  };
+  $('exportSelected').onclick = () => $('exportInstance').click();
+  $('exportImage').onclick = exportImage;
   if (!window.moDesktop?.projects) {
-    $('exportMenu').onbeforetoggle = (event) => {
-      if (event.newState !== 'open') return;
-      $('exportProject').disabled = projects.blocked();
-      $('imageLabel').textContent =
-        (state.in3D ? '3D 当前视角' : state.layer ? '层高图' : '地面图') + ' (PNG)';
-      $('exportImage').disabled = !!imageBlocked();
-      $('exportSelected').hidden = !editor.partUI.chosen();
-      $('exportSelected').disabled = projects.blocked();
-    };
-    $('exportSelected').onclick = () => $('exportInstance').click();
-    $('exportImage').onclick = exportImage;
     $('exportProject').onclick = async () => {
       if (projects.blocked()) return false;
       try {

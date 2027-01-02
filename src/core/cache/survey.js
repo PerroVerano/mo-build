@@ -43,6 +43,40 @@ export function crossings(cells) {
   return bridges;
 }
 
+// Four consecutive navigation centres across a one-storey rise. A
+// vertical cliff alone, one averaged height or a gap is not evidence of
+// a ramp. A second, independent test uses the actual terrain supports.
+export function inclines(cells) {
+  const ramps = [];
+  const directions = [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ];
+  for (const p of cells) {
+    const h = height(p);
+    if (h === null || h < 0 || h >= 7 || Math.abs(p.y / navGrid.step - h) > 0.12) continue;
+    for (const [turn, [dx, dz]] of directions.entries()) {
+      const atStep = (n) => at(cells, p.x + n * dx, p.z + n * dz)?.y / navGrid.step - h;
+      const a = atStep(1);
+      if (!(a >= 0.14 && a <= 0.4)) continue;
+      const b = atStep(2);
+      if (!(b >= 0.6 && b <= 0.86 && Math.abs(atStep(3) - 1) <= 0.12)) continue;
+      ramps.push({
+        kind: 'ramp',
+        x: p.x + 1.5 * dx,
+        z: p.z + 1.5 * dz,
+        turn,
+        axis: dx ? 'x' : 'z',
+        span: 2,
+        level: h + 1,
+      });
+    }
+  }
+  return ramps;
+}
+
 export function startSurvey(cells, seen, warnings) {
   const result = {
     farmKnown: seen.has(5),
@@ -69,6 +103,8 @@ export function startSurvey(cells, seen, warnings) {
       result.supports = sampleSupports(vertices, triangles);
       if (!result.supports) warnings.push('寻路网格过于复杂，已沿用格心估算');
       result.bridges = crossings(cells);
+      const ramps = inclines(cells);
+      if (ramps.length) result.ramps = ramps;
     }
     limited(() => {
       if (!faces || vertices.length > 200000 || triangles.length > 100000) throw new SurveyLimit();

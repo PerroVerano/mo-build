@@ -17,7 +17,15 @@ import {
 } from '../core/habitats/surface.js';
 import { destinationIssue, pickupIssue } from '../core/furniture.js';
 import { lockAt } from '../core/layers.js';
-import { itemProblem } from '../core/rules.js';
+import { markerModel, markerConversion, clearMarkers } from '../core/structure-markers.js';
+import { facilityKind } from '../core/item-data.js';
+import {
+  isStructure,
+  structureName,
+  structureCenter,
+  structureAnchor,
+} from '../core/structures.js';
+import { itemProblem, structureSupport } from '../core/rules.js';
 import { changeProblem, projectLoads } from '../core/loads.js';
 import { placementHint } from './ui/tools.js';
 
@@ -46,6 +54,8 @@ export function itemTool({ batch, placement, action }) {
     ];
   }
   if (batch) return ['框选家具', '拖动框选　Shift 增减选择'];
+  if (isStructure(placement?.item))
+    return [(placement.index < 0 ? '放置' : '调整') + structureName(placement.item), placementHint];
   if (placement)
     return [
       placement.replacing ? '替换物品' : placement.index < 0 ? '放置物品' : '移动物品',
@@ -61,6 +71,12 @@ export function attachPlacement(editor) {
   const tabletop = attachTabletop(editor);
   const active = () => handlingItems(state);
   const at = (p) => (p ? map.sheet().items.findIndex((item) => covers(item, p)) : -1);
+  const listFor = (item, plan = map.sheet()) => (isStructure(item) ? plan.structures : plan.items);
+  function structureAt(p) {
+    if (!p) return -1;
+    const structures = map.sheet().structures;
+    return state.in3D ? structures.indexOf(p.structure) : structures.findIndex((s) => covers(s, p));
+  }
   function paint() {
     refresh();
     if (state.in3D) state.preview?.redraw();
@@ -82,6 +98,8 @@ export function attachPlacement(editor) {
   function choose(id, turn = 0) {
     const spec = definitions.get(id);
     if (!spec) return;
+    const kind = facilityKind(spec);
+    if (kind) return chooseWood(kind, turn, spec);
     if (spec.restriction) return flash(spec.restriction);
     const item = { id, w: spec.w, d: spec.d, turn };
     if (id === 'custom') {
@@ -95,9 +113,38 @@ export function attachPlacement(editor) {
     }
     start(item);
   }
-  function start({ id, name, w, d, turn, top }) {
+  function convert(kind, p) {
+    if (!active()) return;
+    const item = markerModel(editor.island, map.sheet(), $('original').checked, p, kind);
+    if (!item) return flash('未找到可转换的桥坡标记');
     editor.multi?.reset();
-    const item = { id, w, d, turn };
+    const draft = (state.placement = {
+      index: -1,
+      item,
+      dx: 0,
+      dz: 0,
+      pinned: true,
+      pressed: false,
+      marker: { x: p.x, z: p.z },
+      point: structureCenter(item),
+    });
+    draft.problem = reason(item, -1);
+    showSelection();
+  }
+  function chooseWood(kind, turn = 0, spec) {
+    const bridge = kind === 'bridge';
+    const w = spec && Math.min(spec.w, spec.d) <= 1 ? 1 : 2;
+    const d = bridge
+      ? Math.max(2, Math.min(32, Math.round(spec ? Math.max(spec.w, spec.d) : 4)))
+      : 3;
+    start({ kind, style: 'wood', w, d, turn, ...(spec && { id: spec.id }) });
+  }
+  function start(source) {
+    const { id, name, w, d, turn, top } = source;
+    editor.multi?.reset();
+    const item = isStructure(source)
+      ? { kind: source.kind, style: source.style, w, d, turn, ...(id && { id }) }
+      : { id, w, d, turn };
     if (name) item.name = name;
     if (top) item.top = structuredClone(top);
     state.placement = { index: -1, item, dx: 0, dz: 0, pressed: false };
@@ -115,6 +162,10 @@ export function attachPlacement(editor) {
       const problem = supportProblem(item);
       if (problem) issues.push({ item, problem });
     }
+    for (const item of map.sheet().structures) {
+      const problem = structureSupport(editor.island, map.sheet(), $('original').checked, item);
+      if (problem) issues.push({ item, problem });
+    }
     return issues;
   }
   function reason(item, ignore) {
@@ -126,13 +177,20 @@ export function attachPlacement(editor) {
       item,
       $('original').checked,
       map.writable,
+      ignore,
     );
     if (problem) return problem;
     if (
+      !isStructure(item) &&
       map.sheet().items.some((other, i) => i !== ignore && intersects(other, item.x, item.z, w, d))
     )
       return '这里与其他物品重叠';
-    const source = map.sheet().items[ignore];
+    const draft = state.placement;
+    if (draft?.marker && item === draft.item) {
+      const conversion = markerConversion(state.board, draft.marker, item, map.writable);
+      if (conversion.problem) return conversion.problem;
+    }
+    const source = listFor(item)[ignore];
     return changeProblem(projectLoads(editor.loads.current(), source ? [source] : [], [item]));
   }
   // Edit a committed host in place. Never adopt the temporary position of
@@ -201,7 +259,7 @@ export function attachPlacement(editor) {
   }
   function editDraft() {
     const draft = state.placement;
-    if (!active() || !draft || draft.pressed) return;
+    if (!active() || !draft || draft.pressed || isStructure(draft.item)) return;
     if (draft.index >= 0 && !draft.replacing) return editTable(draft.index);
     const board = state.board;
     const lock = lockAt(board.stack);
@@ -222,7 +280,11 @@ export function attachPlacement(editor) {
   function holdingDecoration() {
     const draft = state.placement;
     return (
-      !!draft && !draft.replacing && !draft.item.top && canDecorate(definitions.get(draft.item.id))
+      !!draft &&
+      !isStructure(draft.item) &&
+      !draft.replacing &&
+      !draft.item.top &&
+      canDecorate(definitions.get(draft.item.id))
     );
   }
   function tableAt(p) {
@@ -234,6 +296,7 @@ export function attachPlacement(editor) {
   // Opening a picker can move the pointer far from a picked object. Start
   // from its committed centre and keep the replacement stationary until a click.
   function replace(id, turn, contents) {
+    if (isStructure(state.placement?.item)) return;
     const index = state.placement?.index;
     const previous = map.sheet().items[index];
     const spec = definitions.get(id);
@@ -263,6 +326,10 @@ export function attachPlacement(editor) {
     showSelection();
   }
   function snap(draft, p) {
+    if (isStructure(draft.item)) {
+      Object.assign(draft.item, structureAnchor(draft.item, p, draft.dx, draft.dz));
+      return;
+    }
     const anchor = itemAnchor(p, draft.dx, draft.dz);
     if (draft.index < 0 && p.world) {
       const [w, d] = dimensions(draft.item);
@@ -297,8 +364,8 @@ export function attachPlacement(editor) {
   function pickupProblem(item) {
     return pickupIssue(editor.island, state.board, item);
   }
-  function pick(index, p, pinned = false) {
-    const source = map.sheet().items[index];
+  function pick(index, p, pinned = false, crossing = false) {
+    const source = (crossing ? map.sheet().structures : map.sheet().items)[index];
     if (!active() || state.placement || !source) return;
     if (source.groupId) {
       editor.multi.select(index);
@@ -309,16 +376,22 @@ export function attachPlacement(editor) {
     if (problem) return flash(problem);
     const item = { ...source };
     const { x, z } = itemPointer(p);
-    state.placement = { index, item, dx: x - item.x, dz: z - item.z, pinned, pressed: false };
+    const center = crossing ? structureCenter(item) : item;
+    state.placement = { index, item, dx: x - center.x, dz: z - center.z, pinned, pressed: false };
+    if (crossing) {
+      state.placement.point = p;
+      state.placement.problem = reason(item, index);
+    }
     showSelection();
     return state.placement;
   }
   function begin(p) {
     if (!active() || !p) return;
     let draft = state.placement;
-    const index = p.itemIndex ?? at(p);
+    const crossing = !draft && p.itemIndex === undefined ? structureAt(p) : -1;
+    const index = crossing >= 0 ? crossing : (p.itemIndex ?? at(p));
     if (index >= 0 && !draft) {
-      draft = pick(index, p);
+      draft = pick(index, p, false, crossing >= 0);
       if (!draft) return;
       draft.picked = true;
     }
@@ -347,14 +420,26 @@ export function attachPlacement(editor) {
         return;
       }
     }
-    const list = map.sheet().items;
+    const list = listFor(item);
+    const crossing = isStructure(item);
+    if (index >= 0) {
+      const msg = pickupProblem(list[index]);
+      if (msg) return flash(msg);
+    }
     const before = snapshot();
+    if (draft.marker) {
+      const conversion = markerConversion(state.board, draft.marker, item, map.writable);
+      if (conversion.problem) return flash(conversion.problem);
+      clearMarkers(map.sheet(), conversion.indices);
+    }
     if (remove) list.splice(index, 1);
     else if (index < 0) list.push({ ...item });
     else {
       const old = list[index];
       if (
         old.id === item.id &&
+        old.w === item.w &&
+        old.d === item.d &&
         old.x === item.x &&
         old.z === item.z &&
         old.turn === item.turn &&
@@ -365,24 +450,30 @@ export function attachPlacement(editor) {
       }
       list[index] = { ...item };
     }
-    const at = remove ? before.items[index] : item;
+    const at = remove ? listFor(item, before)[index] : item;
     const [w, d] = dimensions(at);
     state.history.recent = shiftedBounds([at.x, at.x + w - 1, at.z, at.z + d - 1], FLOOR_OFFSET);
     reset();
-    const label = item.name || definitions.get(item.id).name;
-    const old = before.items[index];
-    const operation = remove
-      ? '收回'
-      : !old
-        ? '放置'
-        : old.id !== item.id
-          ? '替换为'
-          : old.x === item.x && old.z === item.z
-            ? old.turn === item.turn
-              ? '布置台面 · '
-              : '旋转'
-            : '移动';
-    if (!commit(before, 'item', operation + label)) return;
+    const label = crossing ? structureName(item) : item.name || definitions.get(item.id).name;
+    const old = listFor(item, before)[index];
+    const operation = draft.marker
+      ? '转换为'
+      : remove
+        ? '收回'
+        : !old
+          ? '放置'
+          : old.id !== item.id
+            ? '替换为'
+            : crossing && (old.w !== item.w || old.d !== item.d)
+              ? '调整'
+              : crossing && old.turn !== item.turn
+                ? '旋转'
+                : old.x === item.x && old.z === item.z
+                  ? old.turn === item.turn
+                    ? '布置台面 · '
+                    : '旋转'
+                  : '移动';
+    if (!commit(before, crossing ? 'structure' : 'item', operation + label)) return;
     editor.tools();
     if (state.in3D) state.preview.sync(false);
     flash('已' + operation + '「' + label + '」');
@@ -395,19 +486,36 @@ export function attachPlacement(editor) {
     if (!p) return;
     if (
       draft.picked &&
-      draft.item.x === map.sheet().items[draft.index].x &&
-      draft.item.z === map.sheet().items[draft.index].z
+      draft.item.x === listFor(draft.item)[draft.index].x &&
+      draft.item.z === listFor(draft.item)[draft.index].z
     ) {
       draft.picked = false;
+      if (isStructure(draft.item)) draft.pinned = true;
       return;
     }
     draft.picked = false;
     finish();
   }
+  function resizeStructure(patch) {
+    const draft = state.placement;
+    if (!draft || !isStructure(draft.item)) return;
+    const { item } = draft;
+    // Always snap from the original pointer, including pinned context-menu
+    // adjustments. A rounded half-tile on one turn must not affect the next.
+    Object.assign(item, patch);
+    if (!item.id) delete item.id;
+    if (draft.point) {
+      snap(draft, draft.point);
+      draft.problem = reason(item, draft.index);
+    }
+    editor.tools();
+    paint();
+  }
   function rotate() {
     const draft = state.placement;
     if (!draft) return;
     const { item } = draft;
+    if (isStructure(item)) return resizeStructure({ turn: (item.turn + 1) % 4 });
     if (draft.replacing && !draft.pressed) return replace(item.id, (item.turn + 1) % 4, item);
     item.turn = (item.turn + 1) % 4;
     if (draft.index < 0 && draft.point) snap(draft, draft.point);
@@ -434,6 +542,16 @@ export function attachPlacement(editor) {
     if (!e.repeat) fn();
     return true;
   }
+  $('structureModel').onchange = () => resizeStructure({ id: $('structureModel').value });
+  $('structureWidth').onchange = () =>
+    resizeStructure({ w: +$('structureWidth').value === 1 ? 1 : 2 });
+  $('structureLength').onchange = () => {
+    const item = state.placement?.item;
+    if (item?.kind !== 'bridge') return;
+    const value = $('structureLength').valueAsNumber;
+    const d = Number.isFinite(value) ? Math.max(2, Math.min(32, Math.round(value))) : item.d;
+    resizeStructure({ d });
+  };
   $('editTable').onclick = editDraft;
   $('turnItem').onclick = rotate;
   $('placeItem').onclick = () => finish();
@@ -445,6 +563,9 @@ export function attachPlacement(editor) {
     reset,
     cancel,
     choose,
+    chooseWood,
+    structureAt,
+    convert,
     copy: start,
     pick,
     pickupProblem,

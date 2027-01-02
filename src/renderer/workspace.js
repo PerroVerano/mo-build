@@ -49,8 +49,7 @@ export function attachWorkspace(editor) {
     $('menuSave').title = '保存到此浏览器';
     $('saveAs').dataset.icon = 'export';
     $('saveAs').querySelector('span').textContent = '导出…';
-    $('png').hidden = true;
-    $('exportButton').hidden = false;
+    $('exportButton').title = '导出 (⇧⌘S)';
   }
   for (const el of document.querySelectorAll('[data-icon]')) {
     el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));

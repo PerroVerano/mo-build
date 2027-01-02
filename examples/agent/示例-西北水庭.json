@@ -17,15 +17,32 @@
         40,
         32
       ],
-      "ground": "lawn",
+      "ground": "blank"
+    },
+    {
+      "rect": [
+        363,
+        239,
+        40,
+        32
+      ],
       "height": 1
     },
     {
-      "ellipse": [
-        364,
+      "rect": [
+        363,
         240,
-        38,
-        30
+        39,
+        31
+      ],
+      "ground": "lawn"
+    },
+    {
+      "ellipse": [
+        363,
+        240,
+        39,
+        31
       ],
       "ground": "road"
     },
@@ -85,153 +102,261 @@
     },
     {
       "rect": [
+        375,
+        250,
+        15,
+        11
+      ],
+      "ground": "blank"
+    },
+    {
+      "rect": [
         376,
         250,
         14,
         10
       ],
-      "ground": "plaza",
       "height": 2
     },
     {
-      "path": [
-        [
-          382,
-          237
-        ],
-        [
-          382,
-          271
-        ]
-      ],
-      "ground": "road",
-      "width": 2
-    },
-    {
-      "path": [
-        [
-          361,
-          254
-        ],
-        [
-          403,
-          254
-        ]
-      ],
-      "ground": "road",
-      "width": 2
-    },
-    {
       "rect": [
-        382,
-        242,
-        2,
-        5
+        376,
+        251,
+        13,
+        9
       ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        382,
-        264,
-        2,
-        5
-      ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        365,
-        254,
-        6,
-        2
-      ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        394,
-        254,
-        6,
-        2
-      ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        382,
-        249,
-        2,
-        2
-      ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        382,
-        259,
-        2,
-        2
-      ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        375,
-        254,
-        2,
-        2
-      ],
-      "ground": "bridge"
-    },
-    {
-      "rect": [
-        389,
-        254,
-        2,
-        2
-      ],
-      "ground": "bridge"
+      "ground": "plaza"
     },
     {
       "rect": [
         382,
         237,
-        2,
-        3
+        3,
+        2
       ],
-      "ground": "bridge",
-      "height": 1
+      "height": 0
     },
     {
       "rect": [
         382,
         271,
-        2,
+        3,
         2
       ],
-      "ground": "bridge",
-      "height": 1
+      "height": 0
     },
     {
       "rect": [
         361,
+        253,
+        2,
+        3
+      ],
+      "height": 0
+    },
+    {
+      "rect": [
+        403,
+        253,
+        2,
+        3
+      ],
+      "height": 0
+    },
+    {
+      "rect": [
+        382,
+        247,
+        2,
+        2
+      ],
+      "ground": "road"
+    },
+    {
+      "rect": [
+        382,
+        251,
+        2,
+        1
+      ],
+      "ground": "road"
+    },
+    {
+      "rect": [
+        382,
+        261,
+        2,
+        3
+      ],
+      "ground": "road"
+    },
+    {
+      "rect": [
+        371,
+        254,
+        4,
+        2
+      ],
+      "ground": "road"
+    },
+    {
+      "rect": [
+        377,
         254,
         2,
         2
       ],
-      "ground": "bridge",
-      "height": 1
+      "ground": "road"
     },
     {
       "rect": [
-        402,
+        386,
         254,
         3,
         2
       ],
-      "ground": "bridge",
-      "height": 1
+      "ground": "road"
+    },
+    {
+      "rect": [
+        391,
+        254,
+        3,
+        2
+      ],
+      "ground": "road"
+    },
+    {
+      "structure": {
+        "kind": "bridge",
+        "style": "wood",
+        "x": 382,
+        "z": 242,
+        "w": 2,
+        "d": 5,
+        "turn": 0
+      }
+    },
+    {
+      "structure": {
+        "kind": "bridge",
+        "style": "wood",
+        "x": 382,
+        "z": 264,
+        "w": 2,
+        "d": 5,
+        "turn": 0
+      }
+    },
+    {
+      "structure": {
+        "kind": "bridge",
+        "style": "wood",
+        "x": 365,
+        "z": 254,
+        "w": 2,
+        "d": 6,
+        "turn": 1
+      }
+    },
+    {
+      "structure": {
+        "kind": "bridge",
+        "style": "wood",
+        "x": 394,
+        "z": 254,
+        "w": 2,
+        "d": 6,
+        "turn": 1
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 382,
+        "z": 237.5,
+        "w": 2,
+        "d": 3,
+        "turn": 0
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 382,
+        "z": 248.5,
+        "w": 2,
+        "d": 3,
+        "turn": 0
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 382,
+        "z": 270.5,
+        "w": 2,
+        "d": 3,
+        "turn": 2
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 382,
+        "z": 259.5,
+        "w": 2,
+        "d": 3,
+        "turn": 2
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 360.5,
+        "z": 254,
+        "w": 2,
+        "d": 3,
+        "turn": 1
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 373.5,
+        "z": 254,
+        "w": 2,
+        "d": 3,
+        "turn": 1
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 401.5,
+        "z": 254,
+        "w": 2,
+        "d": 3,
+        "turn": 3
+      }
+    },
+    {
+      "structure": {
+        "kind": "ramp",
+        "style": "wood",
+        "x": 388.5,
+        "z": 254,
+        "w": 2,
+        "d": 3,
+        "turn": 3
+      }
     },
     {
       "rect": [
@@ -253,12 +378,47 @@
     },
     {
       "rect": [
-        364,
+        363,
+        239,
+        5,
+        6
+      ],
+      "ground": "blank"
+    },
+    {
+      "rect": [
+        363,
+        239,
+        5,
+        5
+      ],
+      "height": 2
+    },
+    {
+      "rect": [
+        363,
         240,
         4,
         4
       ],
-      "ground": "forest",
+      "ground": "forest"
+    },
+    {
+      "rect": [
+        397,
+        239,
+        6,
+        6
+      ],
+      "ground": "blank"
+    },
+    {
+      "rect": [
+        398,
+        239,
+        5,
+        5
+      ],
       "height": 2
     },
     {
@@ -268,28 +428,61 @@
         4,
         4
       ],
-      "ground": "forest",
+      "ground": "forest"
+    },
+    {
+      "rect": [
+        363,
+        266,
+        5,
+        5
+      ],
+      "ground": "blank"
+    },
+    {
+      "rect": [
+        363,
+        266,
+        5,
+        5
+      ],
       "height": 2
     },
     {
       "rect": [
-        364,
-        266,
+        363,
+        267,
         4,
         4
       ],
-      "ground": "forest",
-      "height": 2
+      "ground": "forest"
+    },
+    {
+      "rect": [
+        397,
+        266,
+        6,
+        5
+      ],
+      "ground": "blank"
     },
     {
       "rect": [
         398,
         266,
+        5,
+        5
+      ],
+      "height": 2
+    },
+    {
+      "rect": [
+        398,
+        267,
         4,
         4
       ],
-      "ground": "forest",
-      "height": 2
+      "ground": "forest"
     },
     {
       "label": [

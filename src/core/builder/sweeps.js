@@ -4,7 +4,9 @@ import { distance, shortRoute } from './route.js';
 
 // One square brush dragged horizontally or vertically, with the exact
 // even-width anchor used by stroke.footprint. No two passes overlap.
-export const maxBrush = 9;
+// The game only offers 1×1, 2×2 and 3×3, even for plans drawn with wider tools.
+export const maxBrush = 3;
+export const validBrush = (width) => Number.isInteger(width) && width >= 1 && width <= maxBrush;
 const changeWidth = 6;
 const newStroke = 8;
 const travel = (a, b) => distance(a, b) + (a.width === b.width ? 0 : changeWidth);
@@ -106,8 +108,7 @@ function blocks(cells, box) {
 export const canSweep = (kind) => ['raise', 'lower', 'water', 'road', 'stamp'].includes(kind);
 
 export function sweeps(cells, brush = maxBrush) {
-  if (!Number.isInteger(brush) || brush < 1 || brush > maxBrush)
-    throw Error('笔宽需在 1 至 9 格之间。');
+  if (!validBrush(brush)) throw Error('施工笔宽只能选 1、2 或 3 格。');
   const rows = runs(cells);
   if (!rows.length) return [];
   const candidates = [rows];

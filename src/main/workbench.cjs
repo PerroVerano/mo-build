@@ -4,10 +4,10 @@ const { resolve } = require('node:path');
 const { saveFile, fileOperation } = require('./save.cjs');
 const { projectFiles } = require('./projects.cjs');
 const { readGameTerrain } = require('./game.cjs');
+const { links } = require('./welcome.cjs');
 
 const entry = 'mobuild://app/index.html';
-const repository = 'https://github.com/PerroVerano/mo-build';
-const welcomeLinks = new Set([repository, repository + '/blob/main/LICENSE']);
+const welcomeLinks = new Set(Object.values(links));
 protocol.registerSchemesAsPrivileged([
   { scheme: 'mobuild', privileges: { standard: true, secure: true } },
 ]);

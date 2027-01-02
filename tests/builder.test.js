@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { boardGuide, partGuide, buildFrame } from '../src/core/builder/guide.js';
+import { cellStep } from '../src/core/builder/instructions.js';
 import { address, runs } from '../src/core/builder/geometry.js';
 import { capturePart, transformPart, placePart } from '../src/core/components.js';
 import { cellFields, itemKey, heightAt } from '../src/core/construction.js';
-import { createIsland, fresh, idx, W, heightSource } from '../src/core/island.js';
+import { createIsland, fresh, idx, W, heightSource, palette } from '../src/core/island.js';
 import {
   createProject,
   readPart,
@@ -32,7 +33,41 @@ function checkAll(guide) {
   for (const key of cellFields) assert.deepEqual(complete[key], guide.plan[key], key);
   const sort = (items) => [...items].sort((a, b) => itemKey(a) - itemKey(b));
   assert.deepEqual(sort(complete.items), sort(guide.plan.items));
+  assert.deepEqual(sort(complete.structures), sort(guide.plan.structures));
 }
+
+test('用地只作参考，逐类解释预留用途，施工和现场检查不混进提示', () => {
+  const cells = [idx(360, 278)];
+  for (const [value, purpose] of [
+    [2, /空地/],
+    [4, /草地/],
+    [5, /种花/],
+    [6, /作物/],
+    [7, /种树/],
+    [8, /房屋/],
+    [9, /设施/],
+    [10, /试放.*方向.*跨度.*两端/],
+  ]) {
+    const step = cellStep('zone', value, cells);
+    assert.equal(step.phase, '用地参考');
+    assert.ok(step.title.includes(palette[value][0]));
+    assert.match(step.title, /可跳过/);
+    assert.match(step.detail, purpose);
+    assert.match(step.detail, /不用.*标记/);
+    assert.match(step.detail, /红框/);
+  }
+  for (const mode of ['learn', 'efficient', 'area']) {
+    const guide = partGuide(garden, mode);
+    const forest = guide.steps.filter((s) => s.kind === 'zone' && s.value === 7);
+    assert.equal(forest.flatMap((s) => s.cells).length, 64);
+    assert.ok(forest.every((s) => s.title.includes('可跳过') && s.detail.includes('留空')));
+    assert.ok(guide.steps.every((s) => s.title.includes('可跳过') === (s.kind === 'zone')));
+  }
+  for (const kind of ['estimate', 'wet', 'underlay', 'road', 'stamp', 'raise', 'water']) {
+    const step = cellStep(kind, 1, cells);
+    assert.doesNotMatch(step.title + step.detail, /可跳过|不用.*标记/);
+  }
+});
 
 test('项目和蓝图选同一目标，忽略设计历史，隔离另一张蓝图和实例底稿', () => {
   const saved = writeProject(project);
@@ -42,7 +77,7 @@ test('项目和蓝图选同一目标，忽略设计历史，隔离另一张蓝�
   const selected = boardGuide(reopened, west, reference);
   const direct = boardGuide(project, project.boards[0], reference);
   assert.deepEqual(selected.steps, direct.steps);
-  assert.equal(selected.count.water, 732);
+  assert.equal(selected.count.water, 804);
   assert.equal(west.plan.ground[idx(367, 266)], 3);
   assert.equal(east.plan.ground[idx(446, 266)], 3);
   assert.notDeepEqual(boardGuide(reopened, east, reference).steps, selected.steps);
@@ -53,7 +88,7 @@ test('项目和蓝图选同一目标，忽略设计历史，隔离另一张蓝�
   assert.deepEqual(boardGuide(reopened, west, reference).steps, direct.steps);
   for (const board of [west, east]) {
     const g = boardGuide(reopened, board, reference, false, board.plan.instances[0]);
-    assert.equal(g.count.water, 356);
+    assert.equal(g.count.water, 392);
     assert.deepEqual(g.count, partGuide(garden).count);
     checkAll(g);
   }

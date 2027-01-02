@@ -1,5 +1,7 @@
 import { FLOOR_OFFSET } from '../../core/grid.js';
 import { dimensions } from '../../core/construction.js';
+import { structureLevel } from '../../core/structures.js';
+import { structureTemplate } from '../structure-model.js';
 import { itemFaces } from '../item-model.js';
 import { clipPolygon } from '../overlay.js';
 import { rayRange } from './projection.js';
@@ -62,6 +64,39 @@ export function firstItem(items, level, ray, gain) {
         const t = triangle(origin, direction, points[0], points[i - 1], points[i]);
         if (t >= ray.near && t < (hit?.t ?? Infinity)) hit = { t, itemIndex, base, x, z };
       }
+  }
+  return hit;
+}
+
+// Reject the whole footprint before testing the same packed triangles sent
+// to WebGL. The hit may be on a handrail above an entirely different tile.
+export function firstStructure(structures, height, ray, gain) {
+  const direction = [ray.dx, ray.dz, ray.dh * gain];
+  let hit = null;
+  for (const structure of structures) {
+    const { x, z } = structure,
+      [w, d] = dimensions(structure);
+    const left = x + FLOOR_OFFSET,
+      bottom = z - FLOOR_OFFSET;
+    const base = structureLevel(structure, height);
+    const range = rayRange(
+      ray,
+      left,
+      left + w,
+      bottom,
+      bottom + d,
+      base - 0.2 / gain,
+      base + 1 + 1.2 / gain,
+    );
+    if (!range || (hit && range[0] >= hit.t)) continue;
+    const origin = [ray.x - x, ray.z - z, (ray.h - base) * gain];
+    const data = structureTemplate(structure);
+    const point = (j) => [data[j], data[j + 2], data[j + 1] * gain + data[j + 3]];
+    for (let j = 0; j < data.length; j += 24) {
+      const t = triangle(origin, direction, point(j), point(j + 8), point(j + 16));
+      if (t >= ray.near && t < (hit?.t ?? Infinity))
+        hit = { structure, t, base, x: ray.x + ray.dx * t, z: ray.z + ray.dz * t };
+    }
   }
   return hit;
 }

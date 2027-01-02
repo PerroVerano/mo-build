@@ -1,5 +1,7 @@
+import { isStructure } from '../core/structures.js';
 import {
   areaLoads,
+  planObjects,
   areaSize,
   byLoad,
   confirmedLoad,
@@ -74,14 +76,18 @@ export function attachLoads(editor) {
     if (
       previous?.revision === state.revision &&
       previous.items === page.items &&
+      previous.structures === page.structures &&
+      previous.crossings === page.structures.length &&
       previous.size === page.items.length
     )
       return previous.loads;
-    const loads = areaLoads(page.items);
+    const loads = areaLoads(planObjects(page));
     cache.set(page, {
       loads,
       revision: state.revision,
       items: page.items,
+      structures: page.structures,
+      crossings: page.structures.length,
       size: page.items.length,
     });
     return loads;
@@ -103,7 +109,8 @@ export function attachLoads(editor) {
     }
     const draft = state.placement;
     if (!positioned(draft?.item)) return { changes: [] };
-    const removed = draft.index < 0 ? [] : [items[draft.index]];
+    const source = isStructure(draft.item) ? state.board.plan.structures : items;
+    const removed = draft.index < 0 ? [] : [source[draft.index]];
     const host = items[draft.table];
     if (host) removed.push(host);
     const added = host ? [{ ...host, top: [...(host.top ?? []), draft.item] }] : [draft.item];
@@ -126,7 +133,7 @@ export function attachLoads(editor) {
     if (!focus?.count) return;
     button.textContent = focus.count + ' 件 · 明细';
     if (!expanded) return;
-    let items = map.sheet().items;
+    let items = planObjects(map.sheet());
     if (removed) {
       const exclude = new Set(removed);
       items = items.filter((item) => !exclude.has(item)).concat(added);

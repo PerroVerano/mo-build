@@ -2,11 +2,13 @@ import { heightSource, idx, W, H } from '../island.js';
 import { corners } from '../corners.js';
 import { flowerBeds } from '../cache/patterns.js';
 import { inBounds } from '../cache/lattice.js';
+import { isStructure } from '../structures.js';
 
 export const isTree = ({ kind }) => kind === 'tree' || kind === 'arc';
 export const isTrim = ({ kind }) => kind === 'ridge' || kind === 'notch' || kind === 'bank';
 export const isPlantSite = (p) => isTree(p) || p.kind === 'low';
-export const featureKey = (p) => [p.kind, p.x, p.z, isTrim(p) ? p.turn : p.axis].join('/');
+export const featureKey = (p) =>
+  [p.kind, p.x, p.z, isTrim(p) || p.kind === 'ramp' ? p.turn : p.axis].join('/');
 const inland = (island, p) => {
   const x = Math.round(p.x),
     z = Math.round(p.z);
@@ -84,7 +86,7 @@ export function importFeatures(island, survey, houses = [], ignoredRoads = 0) {
     if (seen.has(i)) shared.add(i);
     seen.add(i);
   }
-  const entries = [...trims, ...survey.bridges, ...plants, ...obstacles]
+  const entries = [...trims, ...survey.bridges, ...(survey.ramps ?? []), ...plants, ...obstacles]
     .filter((p) => inland(island, p))
     .map((p) => ({
       ...p,
@@ -97,7 +99,8 @@ export function importFeatures(island, survey, houses = [], ignoredRoads = 0) {
 export function defaultChoices(entries) {
   const result = new Map();
   for (const p of entries)
-    if ((isTrim(p) && p.corner) || p.kind === 'bridge') result.set(p.key, 'mark');
+    if (isTrim(p) && p.corner) result.set(p.key, 'mark');
+    else if (isStructure(p)) result.set(p.key, 'auto');
   return result;
 }
 

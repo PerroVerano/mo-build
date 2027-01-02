@@ -20,16 +20,25 @@ async function saveFile(dialog, parent, name, bytes) {
     throw Error('文件名、格式或大小无效');
   }
   const extension = extname(name).slice(1);
-  const format = name === '莫建-主题.json' ? '外观主题' : formats[extension];
+  const terrain = extension === 'json' && name.startsWith('莫建-PetitMaker-禾夏-');
+  const format = terrain
+    ? '谷地工坊地形'
+    : name === '莫建-主题.json'
+      ? '外观主题'
+      : formats[extension];
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-    title: name.startsWith('莫建-物品库-') ? '导出物品库备份' : '保存' + format,
+    title: terrain
+      ? '导出' + format
+      : name.startsWith('莫建-物品库-')
+        ? '导出物品库备份'
+        : '保存' + format,
     defaultPath: name,
     filters: [{ name: format, extensions: [extension] }],
   });
   if (canceled || !filePath) return false;
   if (extname(filePath).toLowerCase() !== '.' + extension)
     throw Error('请保留 .' + extension + ' 扩展名');
-  await writeFile(filePath, new Uint8Array(bytes));
+  await writeFile(filePath, new Uint8Array(bytes), { flag: terrain ? 'wx' : 'w' });
   return true;
 }
 
@@ -41,6 +50,8 @@ async function fileOperation(action) {
   } catch (error) {
     if (!error.code && !error.path && !error.dest && /^\p{Script=Han}/u.test(error.message))
       throw error;
+    // eslint-disable-next-line preserve-caught-error
+    if (error.code === 'EEXIST') throw Error('同名文件已存在，请另选新文件名。');
     const known = ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'ENOENT', 'EBUSY', 'ENAMETOOLONG'];
     // eslint-disable-next-line preserve-caught-error
     throw Error(known.includes(error.code) ? error.code : '请检查文件和所在文件夹后重试。');

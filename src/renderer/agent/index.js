@@ -1,9 +1,12 @@
 import { createAgent } from '../../core/agent.js';
+import { dimensions } from '../../core/construction.js';
+import { FLOOR_OFFSET } from '../../core/grid.js';
 import { itemReport } from '../../core/items.js';
-
 import { gardenProposal } from '../../core/garden.js';
 import { idx, palette } from '../../core/island.js';
 import { clamp } from '../map/index.js';
+import { drawStructure } from '../map/structures.js';
+
 export function attachAgent(editor) {
   const {
     document,
@@ -94,6 +97,10 @@ export function attachAgent(editor) {
           c.fillRect(X(x), Y(z), 2, 2);
         }
       }
+    for (const s of sheet().structures) {
+      const [, d] = dimensions(s);
+      drawStructure(c, s, X(s.x + FLOOR_OFFSET), Y(s.z + d - 1 - FLOOR_OFFSET), 2);
+    }
     if (box) {
       const [x, z, w, d] = box;
       c.strokeStyle = '#63e7c3';
@@ -265,7 +272,14 @@ export function attachAgent(editor) {
       '修改 ' + t.cells + ' 格' + (t.reviewCount ? '　游戏内确认 ' + t.reviewCount + ' 处' : '');
     $('reviewStats').title = [
       areaText(t.bounds),
-      '地面 ' + t.ground + ' 格　层高 ' + t.height + ' 格　标注 ' + t.labels + ' 处',
+      '地面 ' +
+        t.ground +
+        ' 格　层高 ' +
+        t.height +
+        ' 格　标注 ' +
+        t.labels +
+        ' 处' +
+        (t.structures ? '　桥坡 ' + t.structures + ' 处' : ''),
       ...(t.review || []).map((item) => 'X ' + item.x + ' Z ' + item.z + '　' + item.message),
     ].join('\n');
     document.body.classList.toggle('reviewing', true);

@@ -1,4 +1,5 @@
-import { areaLoads, byLoad, loadProblem, loadSummary } from './loads.js';
+import { structureName } from './structures.js';
+import { areaLoads, planObjects, byLoad, loadProblem, loadSummary } from './loads.js';
 import { supportBounds } from './grid.js';
 import { idx, W, N } from './island.js';
 import { dimensions, floorKind, itemKey, itemPosition } from './construction.js';
@@ -31,7 +32,7 @@ function clusters(indices, code, message) {
   return sites;
 }
 
-export function reviewSites(page, shapes, ref = true, loads = areaLoads(page.items)) {
+export function reviewSites(page, shapes, ref = true, loads = areaLoads(planObjects(page))) {
   const reference = ref && shapes;
   const bridges = new Set(),
     wetFloors = new Set(),
@@ -68,6 +69,18 @@ export function reviewSites(page, shapes, ref = true, loads = areaLoads(page.ite
         }
     }
   const sites = [
+    ...page.structures.map((s) => {
+      const [w, d] = dimensions(s);
+      return {
+        code: 'crossing',
+        x: s.x + (w - 1) / 2,
+        z: s.z + (d - 1) / 2,
+        message:
+          structureName(s) +
+          ' · 请在游戏中试放，核对' +
+          (s.kind === 'bridge' ? '两岸落点、跨度与通行净空。' : '上坡朝向、坡顶嵌入和高差。'),
+      };
+    }),
     ...clusters(
       bridges,
       'crossing',

@@ -100,7 +100,7 @@ test('提案范围、原子校验、底稿冲突与固定用地', () => {
   assert.equal(mass.plan.h[idx(375, 251)], 8);
   assert.equal(mass.plan.h[idx(334, 133)], 0);
 
-  assert.equal(api.check(state, demo, local).stats.cells, 1296);
+  assert.equal(api.check(state, demo, local).stats.cells, 1304);
   assert.throws(() => api.check(state, demo, 'island'), /范围/);
   assert.throws(() => api.check({ ...state, page: 'town' }, demo), /目标蓝图/);
   assert.throws(() => api.check({ ...state, ref: true }, demo), /蓝图与导出任务时不一致/);
@@ -138,9 +138,11 @@ test('CLI 生成任务、校验、另存、重开、隔离不同蓝图与拒绝�
   assert.deepEqual(run(true, 'task', '--scope', local.join(',')), ctx());
   assert.match(run(false, 'task', '--board', 'missing').error, /蓝图/);
   const stats = run(true, 'check', file);
-  assert.equal(stats.cells, 1296);
-  assert.ok(stats.reviewCount > 0);
-  assert.ok(stats.review.every((v) => v.code === 'crossing'));
+  assert.equal(stats.cells, 1304);
+  assert.equal(stats.reviewCount, 13);
+  assert.equal(stats.structures, 12);
+  assert.equal(stats.review.filter((v) => v.code === 'crossing').length, 12);
+  assert.match(stats.review.find((v) => v.code === 'load').message, /件未计/);
   const unsafe = path.join(tmp, 'unsafe.json');
   fs.writeFileSync(
     unsafe,

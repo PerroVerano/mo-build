@@ -11,7 +11,7 @@ import {
 import { gameLevel } from '../../core/rules.js';
 import { address, boundsOf, runs, startOf } from '../../core/builder/geometry.js';
 import { areaMarks, routeMarks } from './marks.js';
-import { numberedStep, rangeLabel } from './ranges.js';
+import { numberedStep, rangeLabel, stepLabels } from './ranges.js';
 import { drawFloor, drawObjects, drawRelief, drawTerrain, reliefPath } from '../map/decorations.js';
 import { renderFixed } from '../map/fixed.js';
 import { clamp } from '../map/index.js';
@@ -26,12 +26,19 @@ export function stepBounds(step) {
   return boundsOf(step.fall ? runs(step.cells) : step.rects, step.floor);
 }
 
-function camera(box, width, height, maximum = 46) {
+export function camera(box, width, height, maximum = 46) {
   const s = Math.min(maximum, (width - left) / (box.w + 4), (height - top) / (box.d + 4));
   return { s: Math.max(0.5, s), cx: box.x + box.w / 2, cz: box.z - box.d / 2 };
 }
 
-function chart(c, width, height, view, { guide, page, step, focus, completed }) {
+export function chartOffset(canvas, event) {
+  return [
+    event.offsetX - (canvas.clientWidth + left) / 2,
+    event.offsetY - (canvas.clientHeight + top) / 2,
+  ];
+}
+
+export function chart(c, width, height, view, { guide, page, step, focus, completed, overlay }) {
   const { island, ref, local, box } = guide,
     { shapes } = island;
   const { s, cx, cz } = view;
@@ -160,6 +167,7 @@ function chart(c, width, height, view, { guide, page, step, focus, completed }) 
   if (!step && guide.areas.length) areaMarks(c, guide.areas, X, Y, s, completed);
   if (numberedStep(guide, step))
     routeMarks(c, step, gx, gy, s, focus, { width, height, left, top }, completed);
+  overlay?.(c, X, Y, s);
   c.fillStyle = '#233343';
   c.fillRect(0, 0, width, top);
   c.fillRect(0, 0, left, height);
@@ -297,10 +305,7 @@ export function attachChart({ $, window, document }, go) {
     view.cz -= dy * (1 / old - 1 / view.s);
     limit();
   }
-  const delta = (e) => [
-    e.offsetX - (canvas.clientWidth + left) / 2,
-    e.offsetY - (canvas.clientHeight + top) / 2,
-  ];
+  const delta = (e) => chartOffset(canvas, e);
   canvas.onwheel = (e) => {
     e.preventDefault();
     zoom(Math.exp(clamp(-e.deltaY, -100, 100) * 0.004), ...delta(e));
@@ -382,11 +387,11 @@ export function attachChart({ $, window, document }, go) {
     out.width = width;
     const c = out.getContext('2d');
     const textWidth = width - (step ? 186 : 48);
-    // A furnished tabletop can have many objects. Keep each placement's
-    // name and offsets together, instead of squeezing them onto a single line.
+    // Wrap at sentence boundaries. For tabletop layouts, keep each
+    // placement's name and offsets together on the same line.
     const lines = [''];
     c.font = '17px system-ui';
-    const chunks = step?.items?.[0]?.top ? description.split(/(?<=、)/) : [description];
+    const chunks = description.split(step?.items?.[0]?.top ? /(?<=[。、])/ : /(?<=。)/);
     for (const chunk of chunks) {
       if (lines.at(-1) && c.measureText(lines.at(-1) + chunk).width > textWidth) {
         if (lines.length === 64) {
@@ -408,9 +413,12 @@ export function attachChart({ $, window, document }, go) {
     c.fillStyle = '#ffffff';
     c.font = '600 25px system-ui';
     const first = step && startOf(step);
-    const start = first ? '    ' + address(guide, { x: first.x, z: first.z }) + ' 起' : '';
+    const start =
+      first && step.kind !== 'zone'
+        ? '    ' + address(guide, { x: first.x, z: first.z }) + ' 起'
+        : '';
     const marks = completed?.size
-      ? '    绿色已完成 ' + completed.size + ' / ' + step.rects.length
+      ? '    绿框' + stepLabels(step).status + ' ' + completed.size + ' / ' + step.rects.length
       : '';
     c.fillText(title + '    ' + amount + start + marks, 24, 68, textWidth);
     c.fillStyle = '#d7e2ed';

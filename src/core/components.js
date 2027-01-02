@@ -84,6 +84,7 @@ export function blankPart(name, w, d) {
     notch: new Uint8Array(w * d),
     floor: new Uint8Array(5 * (w - 1) * (d - 1)),
     items: [],
+    structures: [],
     labels: [],
   };
 }
@@ -93,7 +94,7 @@ export function insideItem(box, item) {
   if (!intersectsTerrain(item, ...rectOf(box))) return false;
   const [left, right, bottom, top] = supportBounds(item.x, item.z, ...dimensions(item));
   if (!contains(box, left, top) || !contains(box, right, bottom))
-    throw Error('物品跨界。请选择完整物品和下方所有地形格');
+    throw Error((item.kind ? '桥坡设施' : '物品') + '跨界。请选择完整占地和下方所有地形格');
   return true;
 }
 
@@ -118,15 +119,16 @@ export function capturePart(page, box, name, reference) {
     }
   // A saved copy or a covering component must contain the entire group.
   checkGroups(page.items, (item) => insideItem(box, item));
-  for (const item of page.items)
-    if (insideItem(box, item)) {
-      const { x: a, z: b, ...details } = item;
-      part.items.push({
-        ...structuredClone(details),
-        x: a - x,
-        y: z - b - dimensions(item)[1] + 1,
-      });
-    }
+  for (const key of ['items', 'structures'])
+    for (const item of page[key])
+      if (insideItem(box, item)) {
+        const { x: a, z: b, ...details } = item;
+        part[key].push({
+          ...structuredClone(details),
+          x: a - x,
+          y: z - b - dimensions(item)[1] + 1,
+        });
+      }
   for (const p of page.labels)
     if (contains(box, p.x, p.z)) part.labels.push({ x: p.x - x, y: z - p.z, t: p.t });
   if (box.habitat) part.habitat = box.habitat;
@@ -138,6 +140,7 @@ export const partOf = (page, instance) => capturePart(page, instance, instance.n
 export function hasContent(part) {
   return !!(
     part.items.length ||
+    part.structures.length ||
     part.labels.length ||
     part.floor.some(Boolean) ||
     part.notch.some(Boolean) ||
@@ -167,12 +170,13 @@ function clockwise(part) {
       out.floor.set(floor.subarray(f, f + 5), dest);
       out.floor[dest + 3] = rotateCut(floor[f + 3]);
     }
-  out.items = part.items.map((item) => ({
-    ...structuredClone(item),
-    x: d - 1 - item.y - dimensions(item)[1],
-    y: item.x,
-    turn: (item.turn + 1) % 4,
-  }));
+  for (const key of ['items', 'structures'])
+    out[key] = part[key].map((item) => ({
+      ...structuredClone(item),
+      x: d - 1 - item.y - dimensions(item)[1],
+      y: item.x,
+      turn: (item.turn + 1) % 4,
+    }));
   out.labels = part.labels.map((p) => ({ x: d - 1 - p.y, y: p.x, t: p.t }));
   return out;
 }
@@ -192,8 +196,8 @@ export function transformPart(part, turn = 0, offset = 0) {
   return { ...result, terrain };
 }
 
-export function globalItems(part, x, z) {
-  return part.items.map(({ x: u, y: v, ...item }) => ({
+export function globalItems(part, x, z, key = 'items') {
+  return part[key].map(({ x: u, y: v, ...item }) => ({
     ...structuredClone(item),
     x: x + u,
     z: z - v - dimensions(item)[1] + 1,
@@ -223,7 +227,10 @@ export function stampPart(page, part, x, z) {
       page.coveredRoad[i] = water && k === 1 ? cut + 1 : 0;
       page.under[i] = water && k !== 1 ? k : under;
     }
-  page.items = page.items.filter((item) => !insideItem(box, item)).concat(globalItems(part, x, z));
+  for (const key of ['items', 'structures'])
+    page[key] = page[key]
+      .filter((item) => !insideItem(box, item))
+      .concat(globalItems(part, x, z, key));
   page.labels = page.labels
     .filter((p) => !contains(box, p.x, p.z))
     .concat(part.labels.map((p) => ({ x: x + p.x, z: z - p.y, t: p.t })));
@@ -257,7 +264,7 @@ export function detachPart(page, id) {
 // A habitat on an existing level area can borrow its supports, paving and
 // matching river bank. Clearing an object, road or channel needs explicit cover.
 function onExistingSite(part, under) {
-  if (under.items.length || under.labels.length) return;
+  if (under.items.length || under.structures.length || under.labels.length) return;
   if (under.notch.some((v, i) => v && v !== part.notch[i])) return;
   const terrain = part.terrain.slice();
   for (let i = 0; i < terrain.length; i += 3) {

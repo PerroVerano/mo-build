@@ -2,11 +2,25 @@ import { cornerDirection, isArc } from '../corners.js';
 import { W, palette } from '../island.js';
 import { definitions, dimensions, prints, surfaces } from '../construction.js';
 import { gameLevel, isPlant } from '../rules.js';
+import { structureName } from '../structures.js';
 import { runs, itemRect } from './geometry.js';
 
 const corners = ['', '左上', '右上', '右下', '左下'];
 const floors = new Set(['underlay', 'road', 'roadCut', 'stamp', 'zone']);
 const level = (n) => '第 ' + gameLevel(n) + ' 层';
+
+// A coloured area reserves space in the drawing. It never supplies a
+// material, a planting position or an actual bridge.
+const zoneNotes = {
+  2: '红框是给广场留的空地。想留出活动空间，就先别摆满家具。',
+  4: '红框里计划保留草地。想让草地露出来，铺路时绕开这里就行。',
+  5: '红框是预留的花园。打算种花就先留出空位，现在不用种。',
+  6: '红框是预留的农田。打算种作物就先留出这块地，现在不用开垦。',
+  7: '红框是蓝图预留的林地。打算以后种树，就先把这里留空，现在不用种。',
+  8: '红框是预留的街区。布置房屋时，记得给出入口和道路留出空间。',
+  9: '红框是给设施留的位置。准备放什么、要留多大，可以按实际需要调整。',
+  10: '红框是桥或坡道的预留位置，不用在游戏里做标记。想建的话，等地形做好后再试放，检查方向和跨度，看看两端能否接上。',
+};
 
 export function cellStep(kind, value, cells, rects = runs(cells)) {
   const [phase, title, detail] = instruction(kind, value);
@@ -18,32 +32,44 @@ function instruction(kind, v) {
     case 'estimate':
       return [
         '核对现场',
-        '核对推算层高',
-        '底图估计为' + level(v) + '。先在游戏中查看，若有出入，以实际层高为起点。',
+        '查看实际层高',
+        '底图估计红框内是' +
+          level(v) +
+          '。先在游戏里看一眼，如果高度不同，按实际层高算要升降几层。',
       ];
     case 'wet':
       return [
         '核对现场',
-        '确认旧水面',
-        '底图疑似有水，估计为' + level(v) + '。对照最终布局，需改高度或改成干地时先填河。',
+        '看看这里有没有水',
+        '底图显示红框内可能有水，估计在' +
+          level(v) +
+          '。对照「最终布局」，如果这里确实有水，又要改高度或变成干地，先填河。',
       ];
     case 'underlay':
       return [
         '核对现场',
-        '核对水下铺装',
-        '这些地板与水域相交。先在干地试铺，再试挖河，核实能否保留。',
+        '试试挖河后能否保留铺装',
+        '红框内的路面或印花会和水域重叠。想保留铺装，先在一小块干地上试铺，再挖河看看铺装还在不在。',
       ];
     case 'lower':
       return [
         '整理山体',
         '降到' + level(v),
-        '用「降低一层」，从' + level(v + 1) + '削到' + level(v) + '。已到位的格子跳过。',
+        '用「降低一层」把红框内的地面从' +
+          level(v + 1) +
+          '削到' +
+          level(v) +
+          '。已经降到这一层的格子不用再削。',
       ];
     case 'raise':
       return [
         '整理山体',
         '升到' + level(v),
-        '用「升高一层」，从' + level(v - 1) + '垫到' + level(v) + '。整段同高后再往上建。',
+        '用「升高一层」把红框内的地面从' +
+          level(v - 1) +
+          '垫到' +
+          level(v) +
+          '。已经够高的格子不用再垫。整片同高后再往上建。',
       ];
     case 'ridge':
     case 'notch':
@@ -57,48 +83,76 @@ function instruction(kind, v) {
         tool + (kind === 'notch' ? '内角' : '修边') + ' · ' + corner + shape,
         '用' +
           tool +
-          (kind === 'notch' ? '「修边」在高处标记格上，点朝向凹口的' : '「修边」点每个标记格的') +
+          '「修边」，' +
+          (kind === 'notch' ? '在红框内较高的那格，点朝向凹口的' : '点红框内每一格的') +
           corner +
-          '角。从直角开始，点' +
+          '角。' +
+          '从直角开始，点' +
           (isArc(v) ? '一次' : '两次') +
-          '切换到' +
+          '修成' +
           shape +
-          '。',
+          '。形状对了就停。',
       ];
     }
     case 'road':
       return [
         '铺路与印花',
         '铺' + surfaces[v][0],
-        '检查每块地板下方的四个地形格，确认干燥同高后再铺路。',
+        '在红框内铺路。每块路砖下面的四格地面都要在同一层，而且不能有水。已经铺好同款路面的地方可以略过。',
       ];
     case 'stamp':
       return [
         '铺路与印花',
         '盖「' + prints[v] + '」印花',
-        '按地板格定位，印花中心对准四块地形的交点。',
+        '在红框内盖印花。把图案中心对准地板格的中心，也就是四个地形格相交的地方。',
       ];
     case 'water':
       return [
         '开挖水域',
         '在' + level(v) + '挖河',
-        '沿标出的地形格挖河，保持水面同高。临崖处先核对下方落点，再开瀑布口。',
+        '沿红框挖河，让整片水面保持同高。遇到悬崖，先看下方接水的那一排是否平整，再挖通瀑布口。',
       ];
     case 'cut':
       return [
         '开挖水域',
         '河岸修边 · ' + corners[v],
-        '用河流「修边」切去水格的' + corners[v] + '角，留出干岸。',
+        '用河流「修边」点红框内水格的' +
+          corners[v] +
+          '角，把这一角留作河岸。已经是斜边就不用再点。',
       ];
     case 'zone':
       return [
-        '核对分区',
-        '核对' + palette[v][0],
-        v === 10
-          ? '在游戏里试放桥或坡道，核对跨度、朝向和两端落脚处。'
-          : '这是蓝图中的用地标记。核对边界，按自己的设计布置，无需铺成同色路面。',
+        '用地参考',
+        palette[v][0] + '（可跳过）',
+        zoneNotes[v] + (v === 10 ? '' : '游戏里不用做标记，也不用照着颜色铺地。'),
       ];
   }
+}
+
+export function structureStep(s) {
+  const bridge = s.kind === 'bridge';
+  const direction = ['北', '东', '南', '西'][s.turn];
+  return {
+    kind: 'structure',
+    phase: '桥梁与坡道',
+    title:
+      (bridge ? '架设' : '搭建') +
+      structureName(s) +
+      ' · ' +
+      (bridge ? (s.turn % 2 ? '东西向' : '南北向') : '向' + direction + '上坡'),
+    detail:
+      '宽 ' +
+      s.w +
+      ' 格，长 ' +
+      s.d +
+      ' 格。' +
+      (bridge
+        ? '先在两岸试放，核对桥头落点与跨度。桥下保留水面或低地。'
+        : '从低处向' + direction + '上升一层，坡脚占两格，坡顶嵌进崖壁一格。请在游戏中试放核对。'),
+    floor: true,
+    items: [s],
+    rects: [itemRect(s)],
+  };
 }
 
 export function objectStep(items) {
@@ -107,14 +161,14 @@ export function objectStep(items) {
   const title = (plant ? '种植' : '摆放') + (item.name || definitions.get(item.id).name);
   const [w, d] = dimensions(item);
   const detail = plant
-    ? '按地板格定位，确认是内陆草地或带嫩芽的土路。'
-    : '从左下角定位，占地 ' +
+    ? '每个红框是一个种植位置。先确认脚下是内陆草地或带嫩芽标记的土路，已经种好的地方不用重种。'
+    : '把物品左下角对准红框左下角。占地 ' +
       w +
       ' × ' +
       d +
       ' 格，朝' +
       ['南', '西', '北', '东'][item.turn] +
-      '。已有的只核对位置和方向。';
+      '。位置和朝向都对就不用移动。';
   return {
     kind: plant ? 'plant' : 'item',
     phase: plant ? '种植' : '摆放物品',
@@ -154,11 +208,11 @@ export function fallStep(fall) {
     kind: 'fall',
     title: names.join('、') + '向落水 · ' + lip.length + ' 格宽',
     detail:
-      '瀑布口和两端干岸留在' +
+      '瀑布口两端各留 1 格干岸，和瀑布口同在' +
       level(high) +
-      '。落点连两端每排 ' +
+      '。检查下方接水的位置，算上两端，每排 ' +
       (lip.length + 2) +
-      ' 格，' +
+      ' 格都要同高。' +
       drops +
       '。',
     cells: [...lip, ...banks, ...landings],

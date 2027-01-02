@@ -39,6 +39,7 @@ export function attachLayoutReview(editor, redraw) {
     tabs = $('surveyGroups'),
     previous = $('previousCache');
   const map = attachSurveyMap(editor, (i) => focus(i, false));
+  const facilities = { bridge: [], ramp: [] };
   let current, saved, housePlan, ready, draft, result, group, comparison, plantMenu;
   let rows = [],
     groups = [],
@@ -76,6 +77,7 @@ export function attachLayoutReview(editor, redraw) {
   function show(island, table, terrain) {
     if (!table?.survey) return clear();
     current = snapshot(island, table, terrain);
+    $('compareCache').hidden = !!table.survey.fromCsv;
     if (!saved) {
       saved = defaultChoices(current.features.entries);
       toggle.checked = saved.size > 0;
@@ -89,10 +91,10 @@ export function attachLayoutReview(editor, redraw) {
     toggle.disabled = !ready.accepted.length;
     if (toggle.disabled) toggle.checked = false;
     const n = current.features.entries.filter(isPlantSite).length;
-    const text = layoutSummary(ready.accepted);
+    const text = layoutSummary(ready.accepted, n);
     const extra = saved.size - ready.accepted.length;
     $('surveySummary').textContent =
-      (n ? text + ' / ' + n : ready.accepted.length || extra ? text : '可与旧缓存对比') +
+      (n || ready.accepted.length || extra ? text : '可与旧缓存对比') +
       (extra ? ' · 已跳过 ' + extra : '');
     return toggle.checked ? ready.plan : housePlan;
   }
@@ -136,6 +138,37 @@ export function attachLayoutReview(editor, redraw) {
   function control(p, i) {
     const label = describePoint(p)[0];
     const problem = result.problems.get(p.key);
+    const options = result.choices.get(p.key);
+    if (options) {
+      const select = document.createElement('select');
+      const name = p.kind === 'bridge' ? '木桥' : '木坡道';
+      const choices = [
+        ['', '不导入'],
+        ['mark', '仅标记'],
+        ['wood', name + ' · 宽 1 格'],
+        ['wood2', name + ' · 宽 2 格'],
+      ];
+      for (const row of facilities[p.kind]) {
+        choices.push(
+          ['wood|' + row.id, '1 格 · ' + row.name],
+          ['wood2|' + row.id, '2 格 · ' + row.name],
+        );
+      }
+      for (const [value, text] of choices) {
+        const option = document.createElement('option');
+        const issue = options[value.split('|')[0]]?.problem;
+        option.value = value;
+        option.textContent = text;
+        option.disabled = !!issue;
+        if (issue) option.title = issue;
+        select.append(option);
+      }
+      select.value = draft.get(p.key) || '';
+      select.setAttribute('aria-label', label + ' 导入方式');
+      select.classList.toggle('chosen', !!select.value);
+      select.onchange = () => choose(p, select.value, i);
+      return select;
+    }
     if (isPlantSite(p)) {
       const select = plantMenu.cloneNode(true);
       select.value = draft.get(p.key) || '';
@@ -169,7 +202,20 @@ export function attachLayoutReview(editor, redraw) {
       const note = document.createElement('small');
       note.textContent =
         problem || explanation + (result.tentative.has(p.key) ? ' · 支撑待定' : '');
-      note.classList.toggle('warning', !!problem || result.manual.has(p.key));
+      const options = result.choices.get(p.key);
+      const model = options?.[draft.get(p.key)]?.model;
+      if (model && p.kind === 'bridge')
+        note.textContent += ' · 总长 ' + model.d + ' 格 · 两端各半格';
+      if (model?.id) {
+        const spec = definitions.get(model.id);
+        note.textContent += ' · ' + spec.name + ' · 负荷 ' + (spec.loadValue ?? '未计');
+      }
+      if (options && !problem && options.wood.problem && !model)
+        note.textContent += ' · ' + options.wood.problem;
+      note.classList.toggle(
+        'warning',
+        !!problem || result.manual.has(p.key) || !!(options?.wood.problem && !model),
+      );
       button.className = 'survey-point';
       button.title = '定位到地图 · ' + explanation;
       button.append(label, note);
@@ -195,6 +241,7 @@ export function attachLayoutReview(editor, redraw) {
   }
   function recommended(p) {
     if (!selectable(p) || result.problems.has(p.key) || draft.has(p.key)) return '';
+    if (result.choices.get(p.key)?.wood.model) return 'wood';
     if (!isPlantSite(p)) return 'mark';
     if (result.tentative.has(p.key) || p.kind === 'arc') return '';
     if (result.manual.has(p.key)) {
@@ -235,7 +282,9 @@ export function attachLayoutReview(editor, redraw) {
     $('surveyNone').disabled = !rows.some((p) => draft.has(p.key));
     renderPage(keep);
     const points = rows.map((p) => ({
-      point: p,
+      point: result.choices.has(p.key)
+        ? { ...p, model: result.choices.get(p.key)[draft.get(p.key)]?.model }
+        : p,
       color:
         p.change ||
         (!selectable(p)
@@ -357,7 +406,9 @@ export function attachLayoutReview(editor, redraw) {
     draft = toggle.checked ? selected(ready) : new Map();
     result = assess(draft);
     plantMenu = document.createElement('select');
+    facilities.bridge.length = facilities.ramp.length = 0;
     for (const spec of [null, ...definitions.values()]) {
+      if (spec?.facilityKind) facilities[spec.facilityKind].push(spec);
       if (spec && (!isPlant(spec) || spec.restriction || spec.topOnly)) continue;
       const option = document.createElement('option');
       option.value = spec?.id || '';
