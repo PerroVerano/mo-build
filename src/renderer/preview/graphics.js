@@ -91,10 +91,7 @@ vec3 wave(vec2 p,float d,float aa){
  float t=d+.55*(noise(p*.6)-.5);
  c=mix(c,vec3(.83,1.,.93),.38*(1.-smoothstep(.0,4.,t)));
  c=mix(c,vec3(.97,1.,.96),.88*line(t-.74,.12,aa+.12)+.42*line(t-2.25,.055,aa+.12)+.24*line(t-4.7,.05,aa+.09));
- vec2 uv=p/vec2(6.,3.4);uv.x+=floor(uv.y)*.49;
- vec2 f=fract(uv)-.5;float r=hash(floor(uv));
- float glint=line(f.y-.034*cos(f.x*23.)-.46*(r-.5),.007,.024+aa*.18)*(1.-smoothstep(.02,.16,abs(f.x)))*smoothstep(.47,.84,r);
- return c+vec3(.43,.32,.23)*glint;
+ return c;
 }
 ${waterShader}
 bool cutAway(vec2 p,float corner){
@@ -120,7 +117,7 @@ void main(){
  }
  if(k<0.){
   float d=texture(coast,(world.xz+128.)/256.).r*31.875;
-  vec3 sea=wave(p,d,aa);
+  vec3 sea=shimmer(wave(p,d,aa),p*.4,aa*.4);
   float haze=(1.-smoothstep(.0,.32,gl_FragCoord.w))*smoothstep(8.,26.,d);
   outputColor=vec4(mix(sea,vec3(.73,.91,.96),haze),1.);return;
  }
@@ -556,13 +553,14 @@ export function initGL({
         ),
       );
     gl.uniform2f(pick, view.pin?.x ?? -1, view.pin?.z ?? -1);
+    waterPass.begin();
     for (const [id, part] of parts.entries()) {
       const opaque = view.mode || id >= blocks ? part.count : mesh.waterStart[id];
       if (!opaque) continue;
       gl.bindVertexArray(part.vao);
       gl.drawArrays(gl.TRIANGLES, 0, opaque);
     }
-    waterPass.draw(lens);
+    waterPass.draw();
   }
   render.update = (dirty, coast = true) => {
     waterPass.invalidate();

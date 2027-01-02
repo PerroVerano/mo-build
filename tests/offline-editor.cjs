@@ -26,6 +26,12 @@ module.exports = function offlineEditor(target) {
     await frame();
   };
   const click = (id) => action(`el('${id}').click()`);
+  function load(id, name, content) {
+    return action(`const input=el('${id}'),dt=new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(content)}],'${name}'));
+      input.files=dt.files;
+      return input.onchange();`);
+  }
   const key = (key, mods = {}) =>
     action(
       `(el('tabletop').open?el('tableGrid'):el('stage')).dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},... ${JSON.stringify(mods)},bubbles:true,cancelable:true}))`,
@@ -54,5 +60,5 @@ module.exports = function offlineEditor(target) {
     return bytes;
   };
 
-  return { wc, errors, run, frame, action, click, key, items, base, png };
+  return { wc, errors, run, frame, action, click, load, key, items, base, png };
 };

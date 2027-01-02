@@ -101,9 +101,20 @@
   border: 0;
   background: none;
 }
+#importMenu,
 #exportMenu {
   width: max-content;
   max-width: calc(100vw - 12px);
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#importMenu small {
+  margin-left: auto;
+  padding-left: 16px;
+  font-weight: 400;
+  font-size: var(--text-small);
+  color: var(--dim);
 }
 #partMenuName {
   max-width: 220px;
@@ -167,8 +178,12 @@
   gap: 12px;
   margin: 0 0 16px;
 }
-#rerollTerrain {
-  margin-right: auto;
+#projectForm > .tools {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+#projectForm > .tools > .tools {
+  margin-left: auto;
 }
 @media (max-width: 605px) {
   #projectForm fieldset {
@@ -376,15 +391,60 @@
     display: none;
   }
 }
-#cacheGuide {
-  margin-right: auto;
+#cacheGuide,
+#importFeedback {
   padding-inline: 4px;
   background: transparent;
   color: var(--accent);
   font-size: var(--text-base);
 }
-#cacheGuide:hover {
+#cacheGuide:hover,
+#importFeedback:hover {
   background: var(--tint);
+}
+#importFeedbackDialog {
+  width: min(550px, 96vw);
+}
+#importFeedbackDialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 14px;
+}
+#importFeedbackNotice {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  user-select: text;
+}
+#importFeedbackIntro {
+  margin-top: 0;
+}
+#importFeedbackPrivacy {
+  background: var(--warning-tint);
+  border-radius: var(--radius);
+  padding: 11px 14px;
+  color: var(--warning);
+}
+#importFeedbackPrivacy p {
+  margin: 3px 0 0;
+}
+#importFeedbackDialog ol {
+  padding-left: 1.5em;
+  color: var(--secondary);
+  margin-block: 14px 0;
+}
+#importFeedbackDialog li + li {
+  margin-top: 8px;
+}
+#importFeedbackDialog li strong {
+  color: var(--ink);
+}
+#importFeedbackDialog .tools {
+  flex-wrap: wrap;
+}
+#openImportIssue .icon {
+  width: 15px;
+  height: 15px;
 }
 #cacheGuideDialog {
   width: min(640px, 96vw);
@@ -403,7 +463,8 @@
   line-height: 1.95;
   color: var(--secondary);
 }
-#cacheGuideDialog li::marker {
+#cacheGuideDialog li::marker,
+#importFeedbackDialog li::marker {
   color: var(--accent);
   font-weight: 600;
 }
@@ -577,6 +638,27 @@
   flex-wrap: wrap;
 }
 @media (max-width: 460px) {
+  #projectDialog,
+  #importFeedbackDialog {
+    padding: 14px;
+  }
+  #terrainActions {
+    grid-template-columns: 1fr 1.35fr 0.9fr;
+    gap: 5px;
+  }
+  #terrainActions button {
+    flex-direction: column;
+    height: 48px;
+    padding-inline: 0;
+    gap: 3px;
+    font-size: var(--text-small);
+  }
+  #cacheGuide,
+  #importFeedback {
+    font-size: var(--text-small);
+    gap: 4px;
+    padding-inline: 2px;
+  }
   #recentDialog {
     padding: 15px;
   }
@@ -593,6 +675,12 @@
   }
   #recents .recent-open small {
     white-space: normal;
+  }
+}
+@media (max-width: 355px) {
+  #cacheGuide .icon,
+  #importFeedback .icon {
+    display: none;
   }
 }
 

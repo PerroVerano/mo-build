@@ -12,8 +12,10 @@ module.exports = async function gardenCrossings(target, projectImage) {
       `const r=el('${flat ? 'stage' : 'scene'}').getBoundingClientRect();
       return [Math.round(r.left+r.width/2+${flat ? 15 : 0}),Math.round(r.top+r.height/2+${flat ? 11 : 0})]`,
     );
-    for (const type of ['mouseDown', 'mouseUp'])
-      wc.sendInputEvent({ type, x, y: y + dy, button, clickCount: 1 });
+    if (button === 'hover') wc.sendInputEvent({ type: 'mouseMove', x, y: y + dy });
+    else
+      for (const type of ['mouseDown', 'mouseUp'])
+        wc.sendInputEvent({ type, x, y: y + dy, button, clickCount: 1 });
     await frame();
   };
   await action(`document.querySelector('#builtins [aria-label="放置 蔷薇水庭"]').click();
@@ -348,6 +350,63 @@ module.exports = async function gardenCrossings(target, projectImage) {
       await text('info3'),
       z === 218 ? /庭院柚木桥.*长 6 格.*宽 2 格.*高半格/ : /简木板桥.*长 6 格/,
     );
+    if (z === 218) {
+      // Replace the east river bridge without entering a size. A fixed
+      // four-tile span cannot reach both banks at this exact location.
+      await center('right');
+      await click('collectStructure');
+      const empty = await base();
+      await action("el('layers').children[0].click()");
+      await click('teakBridge');
+      for (let i = 0; i < 3; i++) await click('in3');
+      await center('hover');
+      assert.match(await text('itemMessage'), /桥/);
+      await key('e');
+      assert.equal(await run("return el('structureLength').value"), 'auto');
+      assert.equal(await run("return el('structureWidth').disabled"), true);
+      assert.equal(await text('itemMessage'), '');
+      assert.match(await text('structureGuide'), /总长 6 格，净跨 5 格/);
+      assert.equal(await base(), empty);
+      await action("el('structureLength').value='4';el('structureLength').onchange()");
+      assert.match(await text('itemMessage'), /桥/);
+      await action("el('structureLength').value='auto';el('structureLength').onchange()");
+      assert.equal(await text('itemMessage'), '');
+      await key('f');
+      const bridge = (await task()).structures.find((s) => s.style === 'teak');
+      assert.deepEqual(bridge, {
+        kind: 'bridge',
+        style: 'teak',
+        x: 449,
+        z: 217.5,
+        w: 2,
+        d: 6,
+        turn: 1,
+      });
+      await click('undo');
+      assert.equal(await base(), empty);
+      if (process.env.MOBUILD_BRIDGE_FIT_IMAGES === '1') {
+        // Capture only after the placement check. Showing a hidden window
+        // for a screenshot can cause a new native pointer event on macOS.
+        await click('teakBridge');
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        for (const valid of [false, true]) {
+          await click('flat3');
+          await center('hover');
+          if (valid) await key('e');
+          assert.equal((await text('itemMessage')) === '', valid);
+          for (let i = 0; i < 5; i++) await key('ArrowRight');
+          for (let i = 0; i < 8; i++) await key('ArrowDown');
+          await projectImage(
+            valid ? '自适应桥' : '自适应桥红框',
+            'MOBUILD_BRIDGE_FIT_IMAGES',
+            target,
+          );
+        }
+        await key('Escape');
+      }
+      await click('undo');
+      assert.equal(await base(), eastBase);
+    }
     await key('2');
   }
   assert.equal(await base(), eastBase);

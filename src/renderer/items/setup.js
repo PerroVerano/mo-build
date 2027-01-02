@@ -50,9 +50,11 @@ export function attachItemSetup(editor, sync) {
     $('dbCozy').textContent = '版本 ' + itemSources.revision;
     $('dbWiki').textContent = '修订 ' + wikiRevision;
   }
-  async function manage(missingId) {
+  async function manage(missingId, backup) {
     await ready;
     if (pending) return pending;
+    if (backup && (editor.projects.blocked() || editor.document.querySelector('dialog[open]')))
+      return;
     resetSources();
     $('dbSetupTitle').textContent = current ? '管理本地物品库' : '在本机生成物品库';
     const previous = current;
@@ -65,6 +67,8 @@ export function attachItemSetup(editor, sync) {
         : '生成后可离线查询家具和建筑的占地、负荷，在蓝图中预览摆放。';
     generate.textContent = current ? '重新生成' : '一键生成';
     $('dbExport').hidden = !current;
+    // A file waiting for a missing model cannot reach the toolbar behind this dialog.
+    $('dbChooseBackup').hidden = !!current && !missingId && !backup;
     message(
       warning ||
         '仅生成时联网，读取约 17 MB。' +
@@ -79,12 +83,13 @@ export function attachItemSetup(editor, sync) {
         resolve(current !== previous);
       };
     });
+    if (backup) return install(backup);
     return pending;
   }
   function busy(value) {
     generate.hidden = value;
     cancel.hidden = !value;
-    $('dbImport').disabled = $('dbExport').disabled = value;
+    $('dbChooseBackup').disabled = $('dbExport').disabled = value;
     dialog.setAttribute('aria-busy', String(value));
     if (!value) progress.hidden = true;
   }
@@ -165,11 +170,11 @@ export function attachItemSetup(editor, sync) {
   };
   cancel.onclick = () => job?.abort();
   generate.onclick = () => install();
-  $('dbImport').onclick = () => file.click();
+  $('dbImport').onclick = $('dbChooseBackup').onclick = () => file.click();
   file.onchange = () => {
     const chosen = file.files[0];
     file.value = '';
-    if (chosen) return install(chosen);
+    if (chosen) return dialog.open ? install(chosen) : manage(null, chosen);
   };
   $('dbExport').onclick = async () => {
     if (!current || job) return;

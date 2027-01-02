@@ -24,6 +24,7 @@ import {
   structureName,
   structureStyles,
   bridgeLength,
+  fitBridge,
   measuredWidth,
   plazaLanding,
   styleName,
@@ -153,6 +154,11 @@ export function attachPlacement(editor) {
     if (name) item.name = name;
     if (top) item.top = structuredClone(top);
     state.placement = { index: -1, item, dx: 0, dz: 0, pressed: false };
+    if (item.kind === 'bridge') {
+      state.placement.autoLength = true;
+      // A copy or catalogue selection already has a chosen deck width.
+      state.placement.autoWidth = !id && !positioned(source);
+    }
     state.tool = 0;
     $('drawer').classList.remove('open');
     showSelection();
@@ -334,6 +340,28 @@ export function attachPlacement(editor) {
   }
   function snap(draft, p) {
     if (isStructure(draft.item)) {
+      if (draft.item.kind === 'bridge' && (draft.autoLength || draft.autoWidth)) {
+        const plan = map.sheet(),
+          ref = $('original').checked;
+        // Picking a damaged bridge must not repair it behind the user's back.
+        if (draft.picked) {
+          const source = plan.structures[draft.index];
+          const center = structureCenter(source);
+          const target = itemAnchor(p, draft.dx, draft.dz);
+          if (target.x === center.x && target.z === center.z && draft.item.turn === source.turn) {
+            Object.assign(draft.item, source);
+            return;
+          }
+        }
+        const fit = fitBridge(
+          draft.item,
+          p,
+          draft,
+          (s) => !structureSupport(editor.island, plan, ref, s),
+        );
+        Object.assign(draft.item, fit);
+        return;
+      }
       Object.assign(draft.item, structureAnchor(draft.item, p, draft.dx, draft.dz));
       return;
     }
@@ -345,6 +373,12 @@ export function attachPlacement(editor) {
       if (d < 1) anchor.z = half.z;
     }
     Object.assign(draft.item, anchor);
+  }
+  function terrainChanged() {
+    const draft = state.placement;
+    if (!draft?.point || !isStructure(draft.item)) return;
+    if (!draft.pinned) snap(draft, draft.point);
+    draft.problem = reason(draft.item, draft.index);
   }
   function hover(p) {
     const draft = state.placement;
@@ -364,7 +398,7 @@ export function attachPlacement(editor) {
     draft.problem = host
       ? pickupProblem(host) || reason(host, table)
       : reason(draft.item, draft.index);
-    if (draft.item.kind === 'ramp') editor.construction.renderStructureGuide(draft);
+    if (isStructure(draft.item)) editor.construction.renderStructureGuide(draft);
     $('itemMessage').textContent = draft.problem || draft.tableHint || '';
     $('itemMessage').classList.toggle('error', !!draft.problem);
     paint();
@@ -387,6 +421,7 @@ export function attachPlacement(editor) {
     const center = crossing ? structureCenter(item) : item;
     state.placement = { index, item, dx: x - center.x, dz: z - center.z, pinned, pressed: false };
     if (crossing) {
+      if (item.kind === 'bridge') state.placement.autoLength = true;
       state.placement.point = p;
       state.placement.problem = reason(item, index);
     }
@@ -500,10 +535,13 @@ export function attachPlacement(editor) {
     if (p) hover(p);
     draft.pressed = false;
     if (!p) return;
+    const source = draft.picked && listFor(draft.item)[draft.index];
     if (
-      draft.picked &&
-      draft.item.x === listFor(draft.item)[draft.index].x &&
-      draft.item.z === listFor(draft.item)[draft.index].z
+      source &&
+      draft.item.x === source.x &&
+      draft.item.z === source.z &&
+      draft.item.d === source.d &&
+      draft.item.w === source.w
     ) {
       draft.picked = false;
       if (isStructure(draft.item)) draft.pinned = true;
@@ -562,14 +600,19 @@ export function attachPlacement(editor) {
   }
   $('structureModel').onchange = () => resizeStructure({ id: $('structureModel').value });
   $('structureStyle').onchange = () => resizeStructure({ style: $('structureStyle').value });
-  $('structureWidth').onchange = () =>
-    resizeStructure({ w: +$('structureWidth').value === 1 ? 1 : 2 });
+  $('structureWidth').onchange = () => {
+    const draft = state.placement;
+    if (!isStructure(draft?.item)) return;
+    const value = $('structureWidth').value;
+    draft.autoWidth = draft.item.kind === 'bridge' && value === 'auto';
+    resizeStructure({ w: value === '1' ? 1 : 2 });
+  };
   $('structureLength').onchange = () => {
-    const item = state.placement?.item;
-    if (item?.kind !== 'bridge') return;
-    const value = $('structureLength').valueAsNumber;
-    const d = Number.isFinite(value) ? bridgeLength(value) : item.d;
-    resizeStructure({ d });
+    const draft = state.placement;
+    if (draft?.item.kind !== 'bridge') return;
+    const value = $('structureLength').value;
+    draft.autoLength = value === 'auto';
+    resizeStructure(draft.autoLength ? {} : { d: bridgeLength(+value) });
   };
   $('editTable').onclick = editDraft;
   $('turnItem').onclick = rotate;
@@ -594,6 +637,7 @@ export function attachPlacement(editor) {
     begin,
     end,
     hover,
+    terrainChanged,
     at,
     rotate,
     finish,

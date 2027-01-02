@@ -12,6 +12,8 @@ const paths = {
   sidebar: 'M3 4h18v16H3zM10 4v16M6 8h1M6 12h1',
   copy: 'M9 8h11v13H9zM15 5V3H4v13h2',
   terminal: 'M3 4h18v16H3zM6 9l3 3-3 3m6 0h5',
+  message: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 9h8M8 13h5',
+  external: 'M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M13 3h8v8M21 3 10 14',
   import: 'M12 15V2m-5 8 5 5 5-5M4 14v6q0 2 2 2h12q2 0 2-2v-6',
   part: 'm12 2 4 4-4 4-4-4 4-4ZM6 8l4 4-4 4-4-4 4-4Zm12 0 4 4-4 4-4-4 4-4Zm-6 6 4 4-4 4-4-4 4-4Z',
   clock: 'M12 3a9 9 0 1 0 .01 0M12 7v5l3 2',

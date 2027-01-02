@@ -15,6 +15,7 @@ import { initGL } from './graphics.js';
 import { projection, fitScale, terrainHit } from './projection.js';
 import { isStructure, structureName, structureLevel } from '../../core/structures.js';
 import { structureOutline } from '../structure-model.js';
+import { drawBlockedBridge } from '../map/structures.js';
 import { itemBounds, firstItem, firstStructure } from './items.js';
 import { inFront, polygon } from '../overlay.js';
 import { attachPaint } from './paint.js';
@@ -183,6 +184,7 @@ export function attachPreview(editor, graphics = initGL) {
       pin: null,
       mode: 0,
       perspective: false,
+      reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)'),
       gain: 2,
       cursor: null,
       job: null,
@@ -373,10 +375,7 @@ export function attachPreview(editor, graphics = initGL) {
         [w, d] = dimensions(draft.item);
       const h = itemLevel(draft.item);
       const s = draft.item;
-      c.save();
-      c.beginPath();
-      polygon(
-        c,
+      const points =
         isStructure(s) && !draft.problem
           ? structureOutline(s).map(([a, b, rise, lift]) => project(a, b, h + rise, lift))
           : [
@@ -384,8 +383,11 @@ export function attachPreview(editor, graphics = initGL) {
               [x + w, z],
               [x + w, z + d],
               [x, z + d],
-            ].map(([a, b]) => project(a + FLOOR_OFFSET, b - FLOOR_OFFSET, h, 0.03)),
-      );
+            ].map(([a, b]) => project(a + FLOOR_OFFSET, b - FLOOR_OFFSET, h, 0.03));
+      if (s.kind === 'bridge' && draft.problem) return drawBlockedBridge(c, points);
+      c.save();
+      c.beginPath();
+      polygon(c, points);
       c.strokeStyle = draft.problem ? '#dc4738' : '#0b976e';
       c.fillStyle = draft.problem ? '#ff514d55' : '#36f1b035';
       c.lineWidth = 2.5;
@@ -744,6 +746,7 @@ export function attachPreview(editor, graphics = initGL) {
     };
     $('base3').onchange = () => {
       $('original').checked = $('base3').checked;
+      editor.placement.terrainChanged();
       editor.checks.issues();
       sync(false);
     };
@@ -810,6 +813,7 @@ export function attachPreview(editor, graphics = initGL) {
     });
     const { flushMesh, showTools, keydown, cancel } = paintControls;
     new window.ResizeObserver(resize3).observe(canvas);
+    view.reducedMotion?.addEventListener('change', draw);
     canvas.onwebglcontextlost = (e) => {
       e.preventDefault();
       if (state.in3D) {

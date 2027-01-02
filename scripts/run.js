@@ -23,6 +23,7 @@ function watchSources() {
   const watchers = [
     'src',
     'data',
+    'ver_img',
     'examples',
     'docs/agent.md',
     'scripts/build.js',

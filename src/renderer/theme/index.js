@@ -35,7 +35,7 @@ export function installTheme(window) {
   }
   media.addEventListener('change', paint);
   paint();
-  return function attachTheme({ $, document, download, flash, map, refresh }) {
+  return function attachTheme({ $, document, download, flash, map, refresh, projects }) {
     // Read the computed palette only on theme changes, never while panning.
     syncCanvas = () => {
       const style = window.getComputedStyle(root);
@@ -134,18 +134,24 @@ export function installTheme(window) {
       $('themeFile').value = '';
       if (!file) return;
       const id = ++request;
+      const editing = dialog.open;
+      const current = () => id === request && dialog.open === editing;
       try {
         if (file.size > themeLimit) throw Error('主题文件不能超过 8 KB。');
         const theme = readTheme(await file.text());
-        if (!dialog.open || id !== request) return;
+        if (!current()) return;
+        if (!editing) {
+          if (projects.blocked() || document.querySelector('dialog[open]')) return;
+          dialog.showModal();
+        }
         preview(theme);
         message('正在预览导入的主题。点「应用」保留更改。');
       } catch (error) {
-        if (dialog.open && id === request)
-          message(
-            error instanceof window.DOMException ? '无法读取文件，请重新选择。' : error.message,
-            true,
-          );
+        if (!current()) return;
+        const reason =
+          error instanceof window.DOMException ? '无法读取文件，请重新选择。' : error.message;
+        if (editing) message(reason, true);
+        else flash(reason);
       }
     };
     $('exportTheme').onclick = async () => {

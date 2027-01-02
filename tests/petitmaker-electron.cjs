@@ -16,7 +16,9 @@ module.exports = async function terrainExport(win, openStandalone, projectImage,
     return petitMakerFile(petitMakerPreview({ reference, island, plan, original })).cells;
   }
   async function check(target, desktop) {
-    const { run, frame, click, action, base, errors } = offlineEditor(target);
+    const editor = offlineEditor(target);
+    const { run, frame, click, action, base, errors } = editor;
+    await require('./import-menu-electron.cjs')({ target, desktop, projectImage, editor });
     const title = (id) => run("return el('" + id + "').textContent");
     const open = async () => {
       await click('exportButton');

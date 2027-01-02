@@ -107,6 +107,12 @@ export function attachFiles(editor) {
       return readFile(file, id === 'partFile');
     };
   }
+  $('importMenu').onbeforetoggle = (event) => {
+    if (event.newState === 'open' && projects.blocked()) {
+      event.preventDefault();
+      flash('请先结束预览或当前操作，再导入文件。');
+    }
+  };
   $('importPart').onclick = () => {
     if (!projects.blocked()) $('partFile').click();
   };

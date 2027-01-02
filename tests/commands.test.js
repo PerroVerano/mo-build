@@ -1,9 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatKeys, shortcutAction } from '../src/renderer/ui/commands.js';
+import { commands, formatKeys, shortcutAction } from '../src/renderer/ui/commands.js';
 import { matchesWords, queryWords } from '../src/renderer/ui/search.js';
 import { mapTools, pens, toolbar } from '../src/renderer/ui/tools.js';
 import { shortcuts } from '../src/renderer/help/shortcuts.js';
+
+test('导入菜单和各类文件可从命令查找直接访问，打开项目保留原快捷键', () => {
+  assert.equal(commands.importButton?.[0], '打开导入菜单');
+  for (const [id, query] of Object.entries({
+    openPlan: '导入 mobuild',
+    importTerrain: '导入 ZIP CSV',
+    importPetit: '导入 谷地工坊',
+    importPart: '导入 mopart',
+    importAgent: '导入 AI',
+    importWater: '导入 水体实测',
+    dbImport: '导入 物品库',
+    importTheme: '导入 主题',
+  }))
+    assert.ok(matchesWords(commands[id]?.join(' ') ?? '', queryWords(query)), id);
+  assert.equal(shortcutAction({ metaKey: true, key: 'o' }), 'openPlan');
+});
 
 test('命令与快捷键识别系统修饰键，画布和文字字段保留上下文撤销', () => {
   assert.equal(formatKeys('另存为 (⇧⌘S) · ⌥ + 拖动', false), '另存为 (Ctrl+Shift+S) · Alt + 拖动');

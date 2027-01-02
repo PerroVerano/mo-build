@@ -258,6 +258,10 @@ module.exports.offline = async (win) => {
   };
   const base = await run('window.MoBuild.task().reply.base');
   await drop();
+  assert.ok(
+    await run("document.getElementById('dbChooseBackup').offsetWidth"),
+    '缺库时可原地选备份',
+  );
   await run("document.getElementById('dbSetupClose').click();window.itemFile");
   assert.equal(await run('window.MoBuild.task().reply.base'), base);
   await drop();
@@ -282,6 +286,10 @@ module.exports.backup = async (desktop, web, files) => {
     await waitFor(send, "document.getElementById('dbSetup').open");
   };
   await manage(native);
+  assert.ok(
+    await native("document.getElementById('dbChooseBackup').hidden"),
+    '日常管理不重复显示导入入口',
+  );
   await native("document.getElementById('dbExport').onclick()");
   const backup = require('node:fs').readFileSync(files.get('莫建-物品库-1911420-v2.json'), 'utf8');
   const count = JSON.parse(backup).records.length;
@@ -291,7 +299,6 @@ module.exports.backup = async (desktop, web, files) => {
     true,
   );
   assert.equal(await native('window.moDesktop.items.read().then(d=>d.records.length)'), count);
-  await manage(run);
   const restore = (text) =>
     run(`(()=>{
     const e=document.getElementById('dbFile'), transfer=new DataTransfer();
@@ -301,6 +308,9 @@ module.exports.backup = async (desktop, web, files) => {
   })()`);
   await restore('bad');
   assert.match(await run("document.getElementById('dbSetupStatus').textContent"), /已保留/);
+  assert.ok(await run("document.getElementById('dbChooseBackup').offsetWidth"));
+  await run("document.getElementById('dbSetupClose').click()");
+  await waitFor(run, "!document.getElementById('dbSetup').open");
   await restore(backup);
   assert.equal(await run("document.getElementById('dbSetup').open"), false);
   assert.equal(await run('window.MoBuild.items().items.length'), count);

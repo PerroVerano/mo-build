@@ -118,6 +118,31 @@ test('平面出图的桥面遮住桥下水面，旋转后的坡道箭头始终�
     }
 });
 
+test('自动桥长匹配失败只画透明红色斜纹，不用实体桥面挡住河岸，轮廓外保持透明', async () => {
+  const { createCanvas } = await import('@napi-rs/canvas');
+  const { drawObjects } = await import('../src/renderer/map/decorations.js');
+  const { fresh } = await import('../src/core/island.js');
+  const c = createCanvas(200, 200).getContext('2d');
+  const item = { ...sample, kind: 'bridge', style: 'teak', x: 0, z: 0, d: 4 };
+  drawObjects(
+    c,
+    fresh(),
+    { item, index: -1, problem: '桥头无支撑' },
+    40,
+    (x) => 60 + 40 * x,
+    (z) => 140 - 40 * z,
+    [-1, 5, -1, 5],
+  );
+  const alpha = new Set();
+  for (let x = 70; x < 130; x++) {
+    const [r, g, b, a] = c.getImageData(x, 84, 1, 1).data;
+    assert.ok(r > 2 * g && r > 2 * b && a > 0 && a < 180);
+    alpha.add(a);
+  }
+  assert.ok(alpha.size > 1);
+  assert.equal(c.getImageData(55, 84, 1, 1).data[3], 0);
+});
+
 test('关闭原地形后失去支撑的设施只显示定位菱形，不再生成穿过地面的桥板或可拾取栏杆', async () => {
   const { createIsland, idx, N, fresh } = await import('../src/core/island.js');
   const { structureScene, addStructureMesh } = await import('../src/renderer/structure-model.js');

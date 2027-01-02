@@ -217,18 +217,24 @@ export function attachConstruction(editor) {
     styles.value = style;
   }
   let libraryReady = false;
+  function renderItemSize(item) {
+    const label = $('itemSize');
+    const size = dimensions(item).join(' × ') + ' 格 · ' + item.turn * 90 + '°';
+    if (label.textContent !== size) label.textContent = size;
+  }
   function renderStructureGuide(draft) {
     const { kind, turn, id, d } = draft.item;
     const bridge = kind === 'bridge';
+    renderItemSize(draft.item);
     const plaza = !bridge && !draft.problem && plazaLanding(draft.item, editor.island.lots);
     const guide =
       (draft.marker ? '确认后替换此段标记 · ' : '') +
       (id ? styleName(draft.item) + '示意 · ' : '') +
       (bridge
         ? (turn % 2 ? '东西向' : '南北向') +
-          ' · 总长 4–7 格，当前净跨 ' +
-          (d - 1) +
-          ' 格。桥头各搭岸半格，可跨水面或干沟。' +
+          (draft.autoLength && (!draft.point || draft.problem)
+            ? ' · 指向水面或干沟，按 E 转向。自动匹配 3–6 格净跨，桥头各搭岸半格。'
+            : ' · 总长 ' + d + ' 格，净跨 ' + (d - 1) + ' 格。桥头各搭岸半格，可跨水面或干沟。') +
           (draft.item.style === 'teak' ? '占地框水平，桥面中段抬高半格。' : '')
         : '向' +
           ['北', '东', '南', '西'][turn] +
@@ -260,11 +266,12 @@ export function attachConstruction(editor) {
     if (crossing) {
       const { kind, w, d } = draft.item;
       renderModel(draft.item);
-      $('structureWidth').value = String(w);
       const width = measuredWidth(draft.item.style);
+      $('autoBridgeWidth').hidden = kind !== 'bridge' || !!width;
+      $('structureWidth').value = !width && draft.autoWidth ? 'auto' : String(w);
       $('structureWidth').disabled = !!width;
       $('structureWidth').title = width ? styleName(draft.item) + '固定宽度 ' + width + ' 格' : '';
-      $('structureLength').value = String(d);
+      $('structureLength').value = draft.autoLength ? 'auto' : String(d);
       $('structureSpan').hidden = kind !== 'bridge';
       renderStructureGuide(draft);
     }
@@ -321,7 +328,7 @@ export function attachConstruction(editor) {
         ? structureName(item)
         : item.name || definitions.get(item.id).name;
       $('itemLoad').textContent = selectionLoad([item]);
-      $('itemSize').textContent = dimensions(item).join(' × ') + ' 格 · ' + item.turn * 90 + '°';
+      if (!crossing) renderItemSize(item);
       $('collectItem').disabled = index < 0 || !!draft.replacing;
       $('placeItem').textContent = draft.marker
         ? '转换 F'

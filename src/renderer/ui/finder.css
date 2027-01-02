@@ -110,7 +110,7 @@
 }
 @media (max-width: 425px) {
   #agentButton span,
-  :is(#png, #exportButton) span {
+  :is(#png, #importButton, #exportButton) span {
     display: none;
   }
 }

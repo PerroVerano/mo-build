@@ -121,7 +121,7 @@ export function attachAgent(editor) {
     $('agReceive').hidden = !n;
     sayAgent();
   }
-  function openAgent() {
+  function openAgent(step = agentStep) {
     $('msg').hidden = true;
     if (editor.projects.blocked()) return;
     $('drawer').classList.remove('open');
@@ -131,11 +131,12 @@ export function attachAgent(editor) {
       ' / ' +
       state.board.name +
       ($('original').checked ? '（使用原地形）' : '');
-    stepAgent(agentStep);
+    stepAgent(step);
     drawScope();
     $('agentDialog').showModal();
   }
-  $('agentButton').onclick = openAgent;
+  $('agentButton').onclick = () => openAgent();
+  $('importAgent').onclick = () => openAgent(1);
   $('closeAgent').onclick = () => $('agentDialog').close();
   buttons('scopes').forEach(
     (b, n) =>

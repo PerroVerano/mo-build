@@ -66,7 +66,9 @@ export function createMesh(cells, key, writable) {
     blocks = columns * 8;
   const blockId = (x, z) =>
     Math.floor((x - 321) / blockSize) + columns * Math.floor((z - 132) / blockSize);
-  const waterfalls = Array.from({ length: blocks }, () => []);
+  // The first quad in block zero is the ocean. It is opaque, but its
+  // reflections can be redrawn independently of the island.
+  const oceanRange = { first: 0, count: 6 };
   const waterStart = new Uint32Array(blocks);
   function coastDistances() {
     const dist = new Uint8Array(256 * 256).fill(255);
@@ -93,8 +95,6 @@ export function createMesh(cells, key, writable) {
   const liquid = vertices(blockSize * blockSize * 6);
   function meshBlock(id) {
     solid.n = liquid.n = 0;
-    const flows = waterfalls[id];
-    flows.length = 0;
     const x0 = 321 + (id % columns) * blockSize,
       z0 = 132 + Math.floor(id / columns) * blockSize;
     const shadeCache = new Map();
@@ -229,7 +229,6 @@ export function createMesh(cells, key, writable) {
           drops * 64 +
           incoming * 1024 +
           banks * 16384;
-        const first = liquid.n / 8;
         const top = (a, b) => [a, surface, b, shade(a, b, h)];
         const v = [top(x, z), top(x + 1, z), top(x + 1, z + 1), top(x, z + 1)];
         // Vertices run counterclockwise from SW. Split only trimmed
@@ -330,16 +329,6 @@ export function createMesh(cells, key, writable) {
             );
           }
         }
-        if (drops || incoming) {
-          flows.push({
-            first,
-            count: liquid.n / 8 - first,
-            x,
-            z,
-            high: surface,
-            low: Math.min(surface, ...edges),
-          });
-        }
       }
     waterStart[id] = solid.n / 8;
     solid.reserve(liquid.n);
@@ -347,5 +336,5 @@ export function createMesh(cells, key, writable) {
     return solid.data.subarray(0, solid.n + liquid.n);
   }
 
-  return { get, height, blocks, blockId, coastDistances, meshBlock, ocean, waterfalls, waterStart };
+  return { get, height, blocks, blockId, coastDistances, meshBlock, ocean, oceanRange, waterStart };
 }

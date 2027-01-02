@@ -1,5 +1,5 @@
 import { isStructure } from '../../core/structures.js';
-import { drawStructure } from './structures.js';
+import { drawBlockedBridge, drawStructure } from './structures.js';
 import { positioned } from '../../core/grid.js';
 import { idx, levels, palette } from '../../core/island.js';
 import { gameLevel } from '../../core/rules.js';
@@ -293,6 +293,13 @@ export function drawObjects(c, page, draft, s, X, Y, bounds, batch) {
       return;
     const a = X(item.x),
       b = Y(item.z + d - 1);
+    if (ghost && item.kind === 'bridge' && draft?.problem)
+      return drawBlockedBridge(c, [
+        [a, b],
+        [a + w * s, b],
+        [a + w * s, b + d * s],
+        [a, b + d * s],
+      ]);
     const plant =
       definitions.get(item.id)?.plant || ['sapling', 'bush', 'flower'].includes(item.id);
     c.save();

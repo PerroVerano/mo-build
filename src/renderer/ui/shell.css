@@ -139,7 +139,7 @@ header button.on {
   margin: 0 4px;
   padding: 0 13px;
 }
-#exportButton span::after {
+:is(#importButton, #exportButton) span::after {
   content: '';
   display: inline-block;
   width: 5px;
@@ -457,7 +457,7 @@ footer button {
     padding-left: 0;
   }
   #agentButton span,
-  :is(#png, #exportButton) span {
+  :is(#png, #importButton, #exportButton) span {
     display: none;
   }
   :is(#png, #exportButton) {
@@ -535,7 +535,7 @@ footer button {
     height: 27px;
   }
   #agentButton span,
-  :is(#png, #exportButton) span {
+  :is(#png, #importButton, #exportButton) span {
     display: inline;
   }
   #coords {

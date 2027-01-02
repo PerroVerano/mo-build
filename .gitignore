@@ -4,6 +4,9 @@ node_modules/
 /release/
 *.log
 
+# 版本图的高清原稿保留在本机，构建使用同名 WebP。
+/ver_img/*.png
+
 # 本机配置、密钥与证书
 .env
 .env.*

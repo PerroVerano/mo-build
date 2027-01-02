@@ -33,7 +33,13 @@ npm run dev
 
 ## 构建和清理
 
-欢迎页右上角显示产品版本和 Git HEAD 的前 10 位。宽窗口底栏另列产品名、作者和构建日期。版本取自 `package.json`，预发布版本省略为零的补丁号，`1.2.0-Beta` 显示为 `1.2-Beta`。日期按构建机本地时间写成 `YYYYMMDD`。从源码压缩包构建或无法读取 Git 时，提交号显示为「未知版本」。离线页和桌面版共用构建信息与内联矢量插画，打开时无需 Git。
+欢迎页右上角显示产品版本和 Git HEAD 的前 10 位。宽窗口底栏另列产品名、作者和构建日期。版本取自 `package.json`，预发布版本省略为零的补丁号，`1.3.0-Beta` 显示为 `1.3-Beta`。日期按构建机本地时间写成 `YYYYMMDD`。从源码压缩包构建或无法读取 Git 时，提交号显示为「未知版本」。
+
+桌面版、离线页和网页版共用[版本图](../ver_img/version_images.md)。构建时将 WebP 内嵌到 HTML，无需原稿或额外下载。封面比例为 5∶2，超宽时保留左侧。更换插画时，更新清单和 `scripts/build.js` 中的 `WELCOME_ART`。1.3-Beta 的发布图按欢迎页最大显示宽度的三倍生成，原稿留在本机。
+
+```sh
+cwebp -q 91 -m 6 -sharp_yuv -resize 1980 0 -metadata none ver_img/Lets_plan_1p3_b.png -o ver_img/Lets_plan_1p3_b.webp
+```
 
 欢迎页底部的「更新日志」随页面一起打包。每次发布在[更新日志模板](../src/renderer/welcome/changelog.html)的 `#releaseNotes` 开头加一个 `ul`，用 `data-version` 填版本号，`data-date` 填发布日期（`YYYY-MM-DD`）。时间线按发布日期倒序排列，同一天的版本按模板顺序显示。每条更新写在一个 `li` 中，局部加粗用 `strong`，高亮用 `mark`。
 
@@ -51,6 +57,8 @@ npm run dev
 
 | 内容 | 命令 | 示例 |
 | --- | --- | --- |
+| 导入菜单 | `MOBUILD_IMPORT_MENU_IMAGES=1 npm run test:electron` | [工作区导入](images/项目-导入菜单.png) |
+| 导入器反馈 | `MOBUILD_FEEDBACK_IMAGES=1 npm run test:electron` | [反馈入口](images/项目-导入反馈入口.png)、[提交须知](images/项目-导入反馈须知.png) |
 | 物品库截图（模拟数据） | `MOBUILD_ITEM_IMAGES=1 npm run test:electron` | [一键生成](images/项目-生成物品库.png)、[数据库](images/项目-物品数据库.png)、[附属平面](images/项目-物品附属平面.png) |
 | 家具框选截图 | `MOBUILD_FURNITURE_IMAGES=1 npm run test:electron` | [二维框选](images/项目-框选家具.png)、[三维编组](images/项目-三维编组.png)、[台面编组](images/项目-台面编组.png) |
 | 家具台面截图 | `MOBUILD_TABLE_IMAGES=1 npm run test:electron` | [布置台面](images/项目-布置台面.png)、[茶桌三维预览](images/项目-茶桌试摆.png) |

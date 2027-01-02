@@ -471,6 +471,26 @@ app
     await run("document.getElementById('area3').click();document.getElementById('flat3').click()");
     await choose('layers', 3);
     assert.deepEqual(await quadrants('scene'), nw);
+    // A single, level water tile must move without a waterfall nearby.
+    // Sample patches inside the wet NW and dry SE quarters of this crossing.
+    const reflections = await run(`(async()=>{
+      const canvas=document.getElementById('scene'),gl=canvas.getContext('webgl2');
+      const size=Math.round(8*canvas.width/canvas.clientWidth);
+      const patch=sign=>{
+        const pixels=new Uint8Array(size*size*4);
+        const offset=Math.round(sign*.75*size);
+        gl.readPixels((canvas.width-size)/2+offset,(canvas.height-size)/2-offset,
+          size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return pixels;
+      };
+      const water=patch(-1),road=patch(1);
+      await new Promise(done=>setTimeout(done,350));
+      const changed=(a,b)=>a.some((value,i)=>value!==b[i]);
+      return {water:changed(water,patch(-1)),road:changed(road,patch(1)),
+        reduced:matchMedia('(prefers-reduced-motion: reduce)').matches};
+    })()`);
+    assert.equal(reflections.water, !reflections.reduced, '平静水面的波光跟随系统动态效果设置');
+    assert.equal(reflections.road, false, '水面动画不改动岸上的铺装');
     assert.equal(
       await run("document.getElementById('scene').getContext('webgl2').getError()"),
       0,

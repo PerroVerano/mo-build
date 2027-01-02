@@ -2995,6 +2995,216 @@ test('拆开水庭后，2D 填河和 3D 抬高坡脚先提示设施冲突，松�
   assert.equal(ed.state.revision, 0);
 });
 
+test('自动桥长随河宽变化，靠近任一岸也对齐两端，斜岸和过宽的河段不吸到旁边', () => {
+  const ed = setup(),
+    { state, $ } = ed;
+  const plan = ed.sheet();
+  for (let x = 378; x < 398; x++)
+    for (let z = 248; z < 251 + Math.floor((x - 378) / 4); z++) plan.ground[idx(x, z)] = 3;
+  const before = ed.snapshot();
+  ed.construction.chooseMode('items');
+  $('teakBridge').onclick();
+  for (const [x, d] of [
+    [387, 6],
+    [383, 5],
+    [379, 4],
+    [391, 7],
+  ]) {
+    const bridge = { kind: 'bridge', style: 'teak', x: x - 0.5, z: 248, w: 2, d, turn: 0 };
+    for (const z of [248.1, 248 + d / 2, 248 + d - 1.1]) {
+      pointer(ed, 'move', x, z);
+      assert.deepEqual(state.placement.item, bridge);
+      assert.equal(state.placement.problem, '');
+      assert.equal($('structureLength').value, 'auto');
+      assert.match($('structureGuide').textContent, new RegExp('净跨 ' + (d - 1) + ' 格'));
+      assert.equal($('itemSize').textContent, '2 × ' + d + ' 格 · 0°');
+    }
+  }
+  for (const x of [389, 395]) {
+    pointer(ed, 'move', x, 250);
+    assert.equal(state.placement.item.w, 2);
+    assert.equal(state.placement.item.d, 4);
+    assert.ok(state.placement.problem);
+    ed.placement.finish();
+    assert.deepEqual(ed.sheet(), before);
+  }
+  drawStroke(ed, [[387, 249]]);
+  const placed = { kind: 'bridge', style: 'teak', x: 386.5, z: 248, w: 2, d: 6, turn: 0 };
+  assert.deepEqual(ed.sheet().structures, [placed]);
+  assert.deepEqual(setup(writeProject(state.project)).sheet().structures, [placed]);
+  ed.travel(true);
+  assert.deepEqual(ed.sheet(), before);
+});
+
+test('通用木桥和石拱桥自动桥宽优先两格，窄岸可收为一格，固定款式和手选宽度不缩放', () => {
+  const ed = setup(),
+    { state, $ } = ed;
+  for (let x = 387; x < 393; x++) for (let z = 248; z < 253; z++) ed.sheet().ground[idx(x, z)] = 3;
+  ed.construction.chooseMode('items');
+  for (const control of ['woodBridge', 'stoneBridge']) {
+    $(control).onclick();
+    pointer(ed, 'move', 386.5, 250);
+    assert.equal(state.placement.problem, '');
+    assert.equal(state.placement.item.w, 1);
+    assert.equal(state.placement.item.d, 6);
+    assert.equal($('structureWidth').value, 'auto');
+    pointer(ed, 'move', 389, 250);
+    assert.equal(state.placement.item.w, 2);
+    $('structureWidth').value = '2';
+    $('structureWidth').onchange();
+    pointer(ed, 'move', 386.5, 250);
+    assert.ok(state.placement.problem);
+    assert.equal(state.placement.item.w, 2);
+    $('structureWidth').value = 'auto';
+    $('structureWidth').onchange();
+    assert.equal(state.placement.item.w, 1);
+    $('teakBridge').onclick();
+    assert.equal(state.placement.item.w, 2);
+    assert.ok(state.placement.problem);
+    $('logBridge').onclick();
+    assert.equal(state.placement.item.w, 1);
+    assert.equal(state.placement.problem, '');
+    ed.placement.cancel();
+  }
+});
+
+test('自动桥长支持拖动、再摆一件和原位转向，手选总长可锁定并切回自动', () => {
+  const ed = setup(),
+    { state, $ } = ed;
+  for (let x = 384; x < 397; x++)
+    for (let z = 248; z < (x < 390 ? 251 : 253); z++) ed.sheet().ground[idx(x, z)] = 3;
+  ed.construction.chooseMode('items');
+  $('logBridge').onclick();
+  drawStroke(ed, [[387, 249]]);
+  const original = ed.snapshot();
+  const first = original.structures[0];
+  assert.equal(first.d, 4);
+  pointer(ed, 'down', 387, 248.2);
+  pointer(ed, 'move', 392, 248.2);
+  const second = { ...first, x: 392, d: 6 };
+  assert.deepEqual(state.placement.item, second);
+  assert.deepEqual(ed.sheet(), original);
+  pointer(ed, 'up', 392, 248.2);
+  assert.deepEqual(ed.sheet().structures, [second]);
+  ed.placement.copy(second);
+  pointer(ed, 'move', 387, 249.5);
+  assert.deepEqual(state.placement.item, first);
+  $('structureLength').value = '6';
+  $('structureLength').onchange();
+  assert.ok(state.placement.problem);
+  assert.equal(state.placement.item.d, 6);
+  $('structureLength').value = 'auto';
+  $('structureLength').onchange();
+  assert.deepEqual(state.placement.item, first);
+  assert.equal(state.placement.problem, '');
+  ed.placement.rotate();
+  assert.ok(state.placement.problem);
+  ed.placement.rotate();
+  assert.deepEqual(state.placement.item, { ...first, turn: 2 });
+  pointer(ed, 'move', 392, 249);
+  assert.equal(state.placement.item.d, 6);
+  assert.match(state.placement.problem, /重叠/);
+  ed.placement.cancel();
+  ed.travel(true);
+  assert.deepEqual(ed.sheet(), original);
+});
+
+test('自动桥长不在点选时改动失去支撑的旧桥，拖动后才按新岸线适配', () => {
+  const ed = setup(),
+    { state } = ed;
+  const bridge = { kind: 'bridge', style: 'log', x: 390, z: 247, w: 1, d: 6, turn: 0 };
+  for (let x = 388; x <= 395; x++)
+    for (let z = 248; z <= 250; z++) ed.sheet().ground[idx(x, z)] = 3;
+  ed.sheet().structures.push(bridge);
+  const before = ed.snapshot();
+  ed.construction.chooseMode('items');
+  drawStroke(ed, [[390, 249.5]]);
+  assert.deepEqual(ed.sheet().structures, [bridge]);
+  assert.deepEqual(state.placement.item, bridge);
+  assert.ok(state.placement.problem);
+  assert.equal(state.board.stack.steps.length, 0);
+  ed.placement.cancel();
+  drawStroke(ed, [
+    [390, 249.5],
+    [392, 249.5],
+  ]);
+  assert.deepEqual(ed.sheet().structures, [{ ...bridge, x: 392, z: 248, d: 4 }]);
+  ed.travel(true);
+  assert.deepEqual(ed.sheet(), before);
+  // A previously short bridge may need only its far end to move.
+  const short = { ...bridge, z: 248, d: 4 };
+  ed.sheet().structures[0] = short;
+  for (let x = 388; x <= 395; x++)
+    for (let z = 251; z <= 252; z++) ed.sheet().ground[idx(x, z)] = 3;
+  drawStroke(ed, [
+    [390, 249],
+    [390, 251],
+  ]);
+  assert.deepEqual(ed.sheet().structures, [{ ...short, d: 6 }]);
+  ed.travel(true);
+  assert.deepEqual(ed.sheet().structures, [short]);
+});
+
+test('自动桥长只读当前蓝图可见的原水面，关闭原地形时取消匹配，再开启时恢复', () => {
+  const ed = setup(),
+    { state, $ } = ed;
+  for (let x = 387; x < 395; x++)
+    for (let z = 247; z <= 253; z++)
+      ed.shapes.set([3, z === 247 || z === 253 ? 0 : 3, 1], 3 * idx(x, z));
+  const before = ed.snapshot();
+  ed.construction.chooseMode('items');
+  $('teakBridge').onclick();
+  pointer(ed, 'move', 390, 250);
+  assert.ok(state.placement.problem);
+  for (const ref of [true, false, true]) {
+    $('original').checked = ref;
+    $('original').onchange();
+    assert.equal(state.placement.item.d, ref ? 6 : 4);
+    assert.equal(!!state.placement.problem, !ref);
+    assert.deepEqual(ed.sheet(), before);
+  }
+  ed.placement.finish();
+  assert.equal(ed.sheet().structures[0].d, 6);
+});
+
+test('3D 正交和透视下，自动桥长按东西两岸放置，水面与干沟共用半格桥头', () => {
+  for (const perspective of [false, true]) {
+    const ed = setup(),
+      { state, $ } = ed;
+    for (let z = 246; z <= 254; z++) {
+      for (const x of [387, 393]) ed.sheet().h[idx(x, z)] = 1;
+      if (perspective) for (let x = 388; x < 393; x++) ed.sheet().ground[idx(x, z)] = 3;
+    }
+    const before = ed.snapshot();
+    const preview = ed.openPreview();
+    preview.frame([385, 396, 246, 254]);
+    if (perspective) preview.toggleProjection();
+    ed.construction.chooseMode('items');
+    $('teakBridge').onclick();
+    ed.placement.rotate();
+    const { project } = projection({
+      cam: preview.camera(),
+      W: 1000,
+      H: 800,
+      gain: 2,
+      perspective,
+    });
+    const [clientX, clientY] = project(389.5, 250, perspective ? -riverDepth : 0);
+    const event = { pointerId: 1, button: 0, clientX, clientY };
+    const scene = $('scene');
+    scene.onpointermove(event);
+    const bridge = { kind: 'bridge', style: 'teak', turn: 1, x: 387, z: 249.5, w: 2, d: 6 };
+    assert.deepEqual(state.placement.item, bridge);
+    assert.equal(state.placement.problem, '');
+    assert.deepEqual(ed.sheet(), before);
+    scene.onpointerdown(event);
+    scene.onpointerup(event);
+    assert.deepEqual(ed.sheet().structures, [bridge]);
+    ed.travel(true);
+    assert.deepEqual(ed.sheet(), before);
+  }
+});
+
 test('木桥独立放置、改跨度、拿起、转向、换宽、撤销和收回不损坏河水或同序号家具', () => {
   const ed = setup(),
     { state } = ed;

@@ -67,7 +67,7 @@ test('拒绝损坏图层、错误边界、异常标注和无效页码', () => {
 test('模板完整，脚本摘要与 CSP 一致，构建产物包含匹配的 Agent 示例', () => {
   assert.doesNotMatch(html, /@@\w+@@/);
   const stamp = html.match(
-    /id="buildInfo">\s*MoBuild - (1\.2-Beta) - Luzove &amp; Codex - \d{8} - ([0-9a-f]{10}|未知版本)\s*</,
+    /id="buildInfo">\s*MoBuild - (1\.3-Beta) - Luzove &amp; Codex - \d{8} - ([0-9a-f]{10}|未知版本)\s*</,
   );
   assert.ok(stamp, '底栏应显示产品版本、作者、构建日期和 Git HEAD');
   assert.ok(html.includes('id="welcomeVersion">' + stamp[1] + ' · ' + stamp[2] + '<'));

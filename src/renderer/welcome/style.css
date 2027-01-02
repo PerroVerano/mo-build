@@ -19,11 +19,13 @@
   position: relative;
   aspect-ratio: 5 / 2;
 }
-.welcome-cover svg {
+.welcome-cover img {
   display: block;
   width: 100%;
   height: 100%;
   position: absolute;
+  object-fit: cover;
+  object-position: left center;
 }
 #welcomeVersion {
   position: absolute;
@@ -194,6 +196,12 @@
   }
 }
 @media (max-width: 510px) {
+  #welcomeVersion {
+    top: 6px;
+    right: 8px;
+    font-family: var(--font-ui);
+    font-size: 10px;
+  }
   .welcome-columns:not(.welcome-actions) {
     grid-template-columns: minmax(0, 1fr);
     padding-block: 12px;
@@ -222,6 +230,13 @@
 @media (max-width: 510px) and (max-height: 620px) {
   #welcomeDialog {
     --action-height: 28px;
+  }
+  .welcome-columns:not(.welcome-actions) {
+    padding-block: 8px;
+    row-gap: 6px;
+  }
+  .welcome-signature {
+    padding-block: 6px;
   }
   .welcome-columns h2,
   #welcomeDialog #welcomeMore {

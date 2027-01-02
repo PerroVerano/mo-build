@@ -1,7 +1,59 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { mock } = require('node:test');
+const { shell } = require('electron');
 const { zipSync } = require('fflate');
+const { links } = require('../src/main/welcome.cjs');
+const offlineEditor = require('./offline-editor.cjs');
+
+async function verifyImportFeedback(win, projectImage) {
+  const { wc, run, action, click } = offlineEditor(win);
+  const before = wc.getURL();
+  const external = mock.method(shell, 'openExternal', async () => {});
+  try {
+    assert.ok(
+      await run(`const guide=el('cacheGuide').getBoundingClientRect();
+        const feedback=el('importFeedback').getBoundingClientRect();
+        return feedback.width>0 && feedback.left>guide.right && feedback.top===guide.top &&
+          feedback.right<el('createProject').getBoundingClientRect().left`),
+      '导入器反馈紧跟在缓存提取说明右侧',
+    );
+    await projectImage('导入反馈入口', 'MOBUILD_FEEDBACK_IMAGES');
+    await action("el('importFeedback').focus();el('importFeedback').click()");
+    assert.ok(
+      await run(`const d=el('importFeedbackDialog'), a=el('openImportIssue');
+        return d.matches(':modal') && el('projectDialog').open &&
+          document.activeElement===d.querySelector('button[data-dismiss]') &&
+          a.target==='_blank' && a.relList.contains('noopener') && a.relList.contains('noreferrer')`),
+    );
+    const notice = await run("return el('importFeedbackNotice').innerText");
+    assert.match(notice, /GitHub.*公开.*游戏缓存.*导入包.*UID/s);
+    assert.match(notice, /初始星系.*只截取问题区域.*2D.*3D.*游戏实景/s);
+    await projectImage('导入反馈须知', 'MOBUILD_FEEDBACK_IMAGES');
+    await action("el('importFeedbackDialog').querySelector('button[data-dismiss]').click()");
+    assert.ok(
+      await run("return el('projectDialog').open && document.activeElement===el('importFeedback')"),
+    );
+    await click('importFeedback');
+    await action("el('importFeedbackDialog').requestClose()");
+    assert.equal(external.mock.calls.length, 0, '取消或按 Esc 不应打开任何外链');
+    await click('importFeedback');
+    await click('openImportIssue');
+    await action("window.open(el('openImportIssue').href+'&extra=other','_blank')");
+    assert.deepEqual(
+      external.mock.calls.map((call) => call.arguments[0]),
+      [links.importFeedback],
+    );
+    assert.equal(wc.getURL(), before);
+    assert.ok(
+      await run(`return el('projectDialog').open && !el('importFeedbackDialog').open &&
+        el('importOption').checked && el('createProject').disabled`),
+    );
+  } finally {
+    external.mock.restore();
+  }
+}
 
 async function verifyCacheGuide(run, button, text) {
   const command = (name) =>
@@ -112,8 +164,12 @@ module.exports = async ({
   );
   assert.equal(await count('#projectForm #exampleFromNew'), 0);
   assert.ok(await run("document.getElementById('cacheGuide')?.hidden"));
+  assert.ok(await run("document.getElementById('importFeedback').hidden"));
+  await button('randomOption');
+  assert.ok(await run("document.getElementById('importFeedback').hidden"));
   await button('importOption');
   assert.ok(await run("!document.getElementById('cacheGuide').hidden"));
+  await verifyImportFeedback(win, projectImage);
   assert.equal(await disabled(), true);
   assert.deepEqual(
     await run("Array.from(document.querySelectorAll('#terrainActions button'),b=>b.id)"),
@@ -208,6 +264,11 @@ module.exports = async ({
       `(()=>{const d=document.getElementById('${id}');return d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight+1})()`,
     );
   assert.ok(await fits());
+  await button('importFeedback');
+  assert.ok(await fits('importFeedbackDialog'), '最小窗口下反馈说明和操作按钮应完整显示');
+  await run("document.getElementById('importFeedbackDialog').requestClose()");
+  assert.ok(await included(), '关闭提醒后保留本次住宅预览');
+  assert.equal(await disabled(), false);
   // Exercise the maximum form height even though this synthetic island has no V2 match.
   await run("document.getElementById('interiorChoice').hidden=false");
   assert.ok(await fits(), '最小窗口中应同时容纳住宅与内陆校准选项');
@@ -605,6 +666,36 @@ module.exports.offline = async (win) => {
     ),
   );
   await run("document.querySelector('#cacheGuideDialog [data-dismiss]').click()");
+  const opened = [];
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    opened.push(url);
+    return { action: 'deny' };
+  });
+  const { click, action, run: view } = offlineEditor(win);
+  const size = win.getContentSize();
+  win.setContentSize(320, 480);
+  await action("el('projectName').value='仅留在本机';el('importFeedback').click()");
+  assert.ok(
+    await view(`const d=el('importFeedbackDialog'), notice=el('importFeedbackNotice');
+      return d.matches(':modal') && d.scrollHeight<=d.clientHeight+1 &&
+        notice.scrollHeight>notice.clientHeight && notice.scrollTop===0 &&
+        ['projectDialog','readGame','pickCache','pickTerrain','importFeedback','openImportIssue']
+          .every(id=>el(id).clientWidth>0 && el(id).scrollWidth<=el(id).clientWidth+1)`),
+    '窄屏下须知从顶部开始，正文独立滚动，导入按钮和提交链接不截断',
+  );
+  await action(`el('importFeedbackNotice').scrollTop=200;
+    el('importFeedbackDialog').requestClose();el('importFeedback').click()`);
+  assert.equal(await view("return el('importFeedbackNotice').scrollTop"), 0);
+  assert.deepEqual(opened, []);
+  await click('openImportIssue');
+  win.setContentSize(...size);
+  assert.deepEqual(
+    opened,
+    [links.importFeedback],
+    '离线页只在新标签打开固定模板，不附带项目或文件信息',
+  );
+  assert.ok(await valid());
+  assert.equal(await run("document.getElementById('projectName').value"), '仅留在本机');
   assert.ok(await run("document.getElementById('terrainFolder').webkitdirectory"));
   const { plantedGameFiles } = await import('./fixtures/game.js');
   await cacheSelection(run, 'zip', false, plantedGameFiles());

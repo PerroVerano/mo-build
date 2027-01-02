@@ -1,6 +1,6 @@
 import { facilityKind } from './item-data.js';
 import { definitions, dimensions, itemKey } from './construction.js';
-import { FLOOR_OFFSET, halfStep, itemPointer, supportBounds } from './grid.js';
+import { cellAt, FLOOR_OFFSET, halfStep, itemPointer, supportBounds } from './grid.js';
 import { N } from './island.js';
 
 export const isStructure = (s) => s?.kind === 'bridge' || s?.kind === 'ramp';
@@ -57,6 +57,42 @@ export function measuredWidth(style) {
   if (style === 'log') return 1;
   if (style === 'teak' || style === 'fluorite' || style === 'grass') return 2;
 }
+
+// Keep the chosen direction and half-tile lane. Only consider spans over
+// the pointer, even when dragging by a bridgehead into a narrower channel.
+// Terrain determines the span. Obstructions are checked at that exact site.
+export function fitBridge(s, point, { dx = 0, dz = 0, autoLength, autoWidth }, supported) {
+  const axis = s.turn % 2 ? 'x' : 'z';
+  const cursor = itemPointer(point)[axis];
+  const cell = point.world ? cellAt(...point.world, FLOOR_OFFSET)[axis] : Math.round(cursor);
+  const target = cursor - (axis === 'x' ? dx : dz);
+  const widths = autoWidth && !measuredWidth(s.style) ? [2, 1] : [s.w];
+  const spans = [];
+  for (const d of autoLength ? bridgeLengths : [s.d]) {
+    for (let i = 0; i < d; i++) {
+      const start = cell - i;
+      spans.push({ d, start, distance: Math.abs(start + (d - 1) / 2 - target) });
+    }
+  }
+  spans.sort((a, b) => a.distance - b.distance);
+  for (const w of widths) {
+    const trial = { ...s, w };
+    Object.assign(trial, structureAnchor(trial, point, dx, dz));
+    for (const { d, start } of spans) {
+      trial.d = d;
+      trial[axis] = start;
+      if (supported(trial)) return trial;
+    }
+  }
+  // Keep the red footprint under the pointer, even when the original
+  // grip was more than half the length of this shorter preview away.
+  const fallback = { ...s, w: widths[0], d: autoLength ? bridgeLengths[0] : s.d };
+  return {
+    ...fallback,
+    ...structureAnchor(fallback, point, axis === 'x' ? 0 : dx, axis === 'z' ? 0 : dz),
+  };
+}
+
 export function structureSizeProblem(s) {
   if (s.kind === 'bridge' && !bridgeLengths.includes(s.d))
     return '桥梁总长应为 4–7 格（含两端桥头）';

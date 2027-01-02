@@ -527,7 +527,10 @@ export function createEditor(document, window, { graphics, download = saveBlob, 
     refresh();
   };
   for (let k of ['limit', 'outline']) $(k).onchange = refresh;
-  $('original').onchange = tools;
+  $('original').onchange = () => {
+    controller.placement.terrainChanged();
+    tools();
+  };
   for (const id of ['heightMarks', 'heightMarks3']) {
     $(id).onchange = () => {
       state.heightMarks = $(id).checked;

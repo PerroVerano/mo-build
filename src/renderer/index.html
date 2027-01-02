@@ -57,7 +57,6 @@
         <button id="openCommands" data-icon="search" title="查找命令 (⌘K)" aria-haspopup="dialog">
           <kbd>⌘K</kbd>
         </button>
-        <button id="openPlan" data-icon="file" aria-label="打开项目" title="打开项目 (⌘O)"></button>
         <input type="file" id="planFile" hidden accept=".mobuild" />
         <input type="file" id="partFile" hidden accept=".mopart" />
         <button id="save" data-icon="save" aria-label="保存项目" title="保存项目 (⌘S)"></button>
@@ -77,6 +76,9 @@
           </span>
         </button>
         <button id="png" data-icon="export" title="导出 PNG (⌘E)" hidden></button>
+        <button id="importButton" data-icon="import" title="导入" popovertarget="importMenu">
+          <span>导入</span>
+        </button>
         <button
           id="exportButton"
           data-icon="export"
@@ -410,20 +412,20 @@
                   <label>
                     宽度
                     <select id="structureWidth" aria-label="桥坡宽度">
+                      <option id="autoBridgeWidth" value="auto">自动</option>
                       <option value="1">1 格</option>
                       <option value="2">2 格</option>
                     </select>
                   </label>
                   <label id="structureSpan">
                     总长
-                    <input
-                      id="structureLength"
-                      type="number"
-                      min="4"
-                      max="7"
-                      step="1"
-                      aria-label="桥梁总长（含桥头）"
-                    />
+                    <select id="structureLength" aria-label="桥梁总长（含桥头）">
+                      <option value="auto">自动</option>
+                      <option value="4">4 格</option>
+                      <option value="5">5 格</option>
+                      <option value="6">6 格</option>
+                      <option value="7">7 格</option>
+                    </select>
                   </label>
                 </div>
                 <small id="structureGuide"></small>
@@ -805,7 +807,11 @@
     <dialog id="welcomeDialog" aria-labelledby="welcomeBrand">
       <div class="welcome-sheet" tabindex="-1" autofocus>
         <div class="welcome-cover">
-          <!-- @@WELCOME_ART@@ -->
+          <img
+            src="@@WELCOME_ART@@"
+            alt="一起规划星球吧！小狗和兔子在花树下摊开岛屿地图，远处有小桥和村庄。"
+            draggable="false"
+          />
           <span id="welcomeVersion">@@VERSION@@ · @@GIT_HEAD@@</span>
         </div>
         <div class="welcome-content">

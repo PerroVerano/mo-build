@@ -1,5 +1,33 @@
 import { RAMP_RUN } from '../../core/structures.js';
 import { dimensions } from '../../core/construction.js';
+import { polygon } from '../overlay.js';
+
+// Use the same see-through warning in plan and perspective. Hatching is
+// screen-sized so a foreshortened deck stays legible on a steep bank.
+export function drawBlockedBridge(c, points) {
+  c.beginPath();
+  const path = polygon(c, points);
+  if (!path.length) return;
+  c.save();
+  c.fillStyle = '#ff514d55';
+  c.strokeStyle = '#dc4738';
+  c.lineWidth = 2.5;
+  c.fill();
+  c.stroke();
+  c.clip();
+  c.beginPath();
+  const sums = path.map(([x, y]) => x + y);
+  const start = Math.max(0, Math.min(...sums));
+  const end = Math.min(c.canvas.width + c.canvas.height, Math.max(...sums));
+  for (let i = Math.floor(start / 11) * 11; i <= end; i += 11) {
+    c.moveTo(i, 0);
+    c.lineTo(0, i);
+  }
+  c.strokeStyle = '#dc473880';
+  c.lineWidth = 3;
+  c.stroke();
+  c.restore();
+}
 
 // North is up on all plans and construction charts. The caller supplies the
 // upper-left corner after applying the floor offset exactly once.

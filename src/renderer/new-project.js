@@ -45,6 +45,10 @@ export function attachNewProject(editor, accept) {
   const { $, projects, reference } = editor;
   $('welcomeImportVersion').textContent = $('importVersion').textContent;
   attachCacheGuide(editor);
+  $('importFeedback').onclick = () => {
+    $('importFeedbackDialog').showModal();
+    $('importFeedbackNotice').scrollTop = 0;
+  };
   const dialog = $('projectDialog'),
     form = $('projectForm'),
     random = $('randomOption'),
@@ -67,6 +71,7 @@ export function attachNewProject(editor, accept) {
     $('rerollTerrain').hidden = !random.checked;
     $('terrainDetails').hidden = !option.checked;
     $('cacheGuide').hidden = !option.checked;
+    $('importFeedback').hidden = !option.checked;
     $('createProject').disabled = option.checked && !pending;
     $('terrainPreview').hidden = !pending;
     $('terrainPlaceholder').hidden = !!pending;
@@ -215,6 +220,7 @@ export function attachNewProject(editor, accept) {
   $('pickCache').onclick = () => $('cacheFiles').click();
   $('pickTerrain').onclick = () => $('terrainFile').click();
   $('newProject').onclick = () => open();
+  $('importTerrain').onclick = () => open(null, 'import');
   $('rerollTerrain').onclick = reroll;
   editor.openTerrainFiles = open;
   return (template) => open(null, template);

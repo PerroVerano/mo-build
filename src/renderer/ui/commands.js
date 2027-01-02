@@ -2,12 +2,14 @@
 // drive the command finder, menu hints and the shortcut reference.
 export const commands = {
   openCommands: ['查找命令', '⌘K', '搜索 工具'],
-  newProject: [
-    '新建项目',
-    '⌘N',
-    '空白岛屿 随机地形 导入地形 地形导入 缓存 ZIP CSV 住宅 导入布局 缓存对比',
+  newProject: ['新建项目', '⌘N', '空白岛屿 随机地形'],
+  importButton: ['打开导入菜单', '', '导入文件'],
+  openPlan: ['打开项目', '⌘O', '导入完整项目 mobuild'],
+  importTerrain: [
+    '导入游戏地形',
+    '',
+    '新建项目 导入地形 地形导入 缓存 ZIP CSV V3 住宅 导入布局 缓存对比',
   ],
-  openPlan: ['打开项目', '⌘O', 'mobuild'],
   recentProjects: ['最近打开的项目'],
   exampleProject: ['打开林湾岛示例', '', '蔷薇水庭 教程'],
   showWelcome: ['欢迎页', '', '启动页 版本'],
@@ -60,7 +62,11 @@ export const commands = {
   png: ['导出 PNG', '⌘E', '图片 施工图'],
   exportPetit: ['导出谷地工坊地形', '', 'PetitMaker v3 禾夏 JSON BetterPP'],
   importPetit: ['导入谷地工坊地形', '', 'PetitMaker v3 禾夏 JSON BetterPP 新蓝图'],
+  importAgent: ['导入 AI 方案', '', '导入方案 粘贴 JSON 预览'],
+  importWater: ['导入水体实测', '', '水体生态 读回 记录 实景 JSON'],
+  dbImport: ['导入物品库备份', '', '本地库 恢复 家具 JSON'],
   appearance: ['外观与主题', '⌘,', '设置 偏好 配色 深色 浅色 间距 导入 导出'],
+  importTheme: ['导入主题', '', '外观主题 配色 JSON'],
   shortcuts: ['快捷键', '?', '键盘'],
   help: ['帮助', 'F1', '使用说明 操作指南'],
 };

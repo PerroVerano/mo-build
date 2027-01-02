@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const offlineEditor = require('./offline-editor.cjs');
 
 module.exports = async function checkImport({ target, desktop, projectImage, projectCopy }) {
-  const { run, action, click, frame, base, errors, wc } = offlineEditor(target);
+  const { run, action, click, frame, base, errors, wc, load } = offlineEditor(target);
   const { terrainSnapshot } = await import('../scripts/terrain.js');
   const { createIsland, idx, fresh } = await import('../src/core/island.js');
   const { createProject, writeProject, readProject } = await import('../src/core/project.js');
@@ -19,12 +19,6 @@ module.exports = async function checkImport({ target, desktop, projectImage, pro
   map.metadata.sourceUrl = 'https://example.org/design';
   map.objects = [{ id: 'p', catalogId: 'path-unknown', x: 53, y: 52, rotation: 90 }];
   const text = (id) => run("return el('" + id + "').textContent");
-  async function load(id, name, content) {
-    await action(`const input=el('${id}'),dt=new DataTransfer();
-      dt.items.add(new File([${JSON.stringify(content)}],'${name}'));
-      input.files=dt.files;
-      return input.onchange();`);
-  }
   const show = async (data = map) => {
     await load('piFile', '地图.json', JSON.stringify(data));
     assert.ok(await run("return el('petitImport').open"), await text('msg'));
@@ -38,9 +32,9 @@ module.exports = async function checkImport({ target, desktop, projectImage, pro
   const initial = await base(),
     size = target.getContentSize(),
     original = !desktop && (await projectCopy());
-  await click('pageActions');
-  assert.ok(await run("return el('importPetit')?.offsetWidth"), '项目菜单应列出导入地形');
-  await click('pageActions');
+  await click('importButton');
+  assert.ok(await run("return el('importPetit')?.offsetWidth"), '导入菜单应列出谷地工坊地形');
+  await click('importButton');
   await load('piFile', '损坏.json', '{"version":');
   assert.match(await text('msg'), /JSON/);
   assert.ok(await run("return !el('petitImport').open"));

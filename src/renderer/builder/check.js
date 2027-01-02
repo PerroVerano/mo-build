@@ -73,9 +73,12 @@ export function attachTerrainCheck(editor, resume, restore) {
     dialog.close();
     return resume(remaining);
   };
+  const waitingForWater = () => tab === 2 && !active;
   function render() {
     const view = candidate ?? active;
     const showing = !!active && !candidate;
+    $('checkWaterHint').hidden = !waitingForWater();
+    $('checkAccept').textContent = waitingForWater() ? '确认并选择实测文件' : '确认并核对';
     $('checkConfirm').hidden = !candidate;
     $('checkIntro').hidden = !!view;
     $('checkResults').hidden = !showing || tab !== 0;
@@ -195,6 +198,7 @@ export function attachTerrainCheck(editor, resume, restore) {
   };
   $('checkAccept').onclick = () => {
     if (!candidate) return;
+    const pickRecords = waitingForWater();
     if (!sameSurvey(active, candidate)) {
       remaining = null;
       restore(true);
@@ -207,6 +211,7 @@ export function attachTerrainCheck(editor, resume, restore) {
       stale: active.stale,
     });
     render();
+    if (pickRecords) $('waterFile').click();
   };
   function close() {
     ++request;
@@ -221,14 +226,14 @@ export function attachTerrainCheck(editor, resume, restore) {
     if (!dialog.open) close();
   };
   return {
-    open(current, progress) {
+    open(current, progress, { importWater = false } = {}) {
       if (!current || dialog.open) return;
       // A dialog can be reopened before the previous close event fires.
       ++request;
       candidate = null;
       guide = current;
       manual = progress;
-      tab = 0;
+      tab = importWater ? 2 : 0;
       $('checkTarget').textContent = guide.name;
       $('checkTarget').title = guide.name;
       $('checkManual').textContent =

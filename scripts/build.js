@@ -29,6 +29,15 @@ import {
 import { terrainSnapshot } from './terrain.js';
 
 const source = (name) => readFileSync(resolve(root, 'src/renderer', name), 'utf8');
+function template(name, values) {
+  return source(name)
+    .replace(/<!-- (@@\w+@@) -->/g, '$1')
+    .replace(/@@(\w+)@@/g, (_, key) => {
+      if (!Object.hasOwn(values, key)) throw Error('模板字段无效 ' + key);
+      return values[key];
+    });
+}
+
 const itemFiles = new Set(
   itemTables
     .filter((path) => path !== 'version')
@@ -101,7 +110,9 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
   const values = {
     ...buildStamp(),
     LICENSE_NOTICE: '<!--\n' + license + '\n-->',
-    WELCOME_ART: source('welcome/island.svg'),
+    WELCOME_ART:
+      'data:image/webp;base64,' +
+      readFileSync(resolve(root, 'ver_img/Lets_plan_1p3_b.webp'), 'base64'),
     REPOSITORY_URL: welcome.links.repository,
     LICENSE_URL: welcome.links.license,
     FEEDBACK_URL: welcome.links.feedback,
@@ -127,19 +138,17 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
     MULTI: source('items/multi.html'),
     PANEL: source('preview/panel.html'),
     DOCK: source('dock.html'),
-    PROJECTS: source('projects.html'),
+    PROJECTS: template('projects.html', {
+      IMPORT_VERSION: welcome.importVersion,
+      IMPORT_FEEDBACK_URL: welcome.links.importFeedback.replaceAll('&', '&amp;'),
+    }),
     BUILDER: source('builder/dialog.html'),
     PETITMAKER: source('petitmaker/dialog.html'),
     LAYER_MENUS: source('layers/menus.html'),
     PART: source('parts/inspector.html'),
     HABITAT: source('parts/habitat.html'),
   };
-  const html = source('index.html')
-    .replace(/<!-- (@@\w+@@) -->/g, '$1')
-    .replace(/@@(\w+)@@/g, (_, key) => {
-      if (!Object.hasOwn(values, key)) throw Error('模板字段无效 ' + key);
-      return values[key];
-    });
+  const html = template('index.html', values);
   checkItemExclusion('莫建.html', html);
   if (publish) {
     checkWebOutputs();

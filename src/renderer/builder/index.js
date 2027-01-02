@@ -340,6 +340,7 @@ export function attachBuilder(editor) {
     }
     dialog.classList.toggle('build-error', !guide);
     dialog.querySelector('.build-body').inert = false;
+    return !!guide;
   }
   function open(selected) {
     if (dialog.open) return;
@@ -355,6 +356,9 @@ export function attachBuilder(editor) {
     $('buildProject').onclick =
     $('buildBoard').onclick =
       () => open(state.board);
+  $('importWater').onclick = async () => {
+    if (await open(state.board)) check.open(guide, progress, { importWater: true });
+  };
   $('buildPart').onclick = () => open(partUI.menuPart());
   $('buildInstance').onclick = () => open(partUI.chosen());
   source.onchange = () => targets();

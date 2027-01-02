@@ -8,7 +8,6 @@
     <kbd>⌘O</kbd>
   </button>
   <button id="recentProjects" data-icon="clock">最近打开…</button>
-  <button id="importPetit" data-icon="import" aria-haspopup="dialog">导入谷地工坊地形…</button>
   <button id="exampleProject" data-icon="town">打开林湾岛示例</button>
   <button id="showWelcome" data-icon="compass">欢迎页…</button>
   <button id="buildProject" data-icon="build">分步建设器…</button>
@@ -26,6 +25,57 @@
   <button id="closeProject" data-icon="close">
     关闭项目
     <kbd>⌘W</kbd>
+  </button>
+</div>
+<div id="importMenu" popover class="popup" aria-label="导入">
+  <button id="openPlan" data-icon="file" title="打开项目 (⌘O)">
+    完整项目
+    <small>.mobuild</small>
+  </button>
+  <button id="importTerrain" data-icon="hill" aria-haspopup="dialog" title="用游戏地形新建项目">
+    游戏地形
+    <small>缓存 / ZIP / CSV</small>
+  </button>
+  <hr />
+  <button id="importPetit" data-icon="map" aria-haspopup="dialog" title="预览后生成新蓝图">
+    谷地工坊地形
+    <small>.json</small>
+  </button>
+  <button id="importPart" data-icon="part" title="添加到当前项目的组件库">
+    组件
+    <small>.mopart</small>
+  </button>
+  <button
+    id="importAgent"
+    data-icon="agent"
+    aria-haspopup="dialog"
+    title="选择文件或粘贴方案，预览后再应用"
+  >
+    AI 方案
+    <small>.json / 粘贴</small>
+  </button>
+  <button
+    id="importWater"
+    data-icon="river"
+    aria-haspopup="dialog"
+    title="确认同岛实景后对照实测记录"
+  >
+    水体实测
+    <small>.json</small>
+  </button>
+  <hr />
+  <button id="dbImport" data-icon="cube" title="从备份恢复本机物品库">
+    物品库备份
+    <small>.json</small>
+  </button>
+  <button
+    id="importTheme"
+    data-icon="palette"
+    aria-haspopup="dialog"
+    title="预览主题，应用后保存在本机"
+  >
+    外观主题
+    <small>.json</small>
   </button>
 </div>
 <div id="exportMenu" popover class="popup" aria-label="导出">
@@ -102,7 +152,7 @@
         <span>
           <input type="radio" name="template" value="import" id="importOption" />
           导入地形
-          <b class="version-badge" id="importVersion" title="地形导入器版本，与底图版本独立">V3</b>
+          <b class="version-badge" id="importVersion" title="独立于底图版本">@@IMPORT_VERSION@@</b>
           <b class="beta-badge">BETA</b>
         </span>
         <small>从游戏或本地文件还原岛屿</small>
@@ -152,11 +202,65 @@
     </div>
     <div class="tools">
       <button type="button" id="rerollTerrain" data-icon="rotate" hidden>换一个</button>
-      <button type="button" id="cacheGuide" data-icon="terminal" hidden>如何提取缓存 ZIP？</button>
-      <button type="button" data-dismiss>取消</button>
-      <button id="createProject" type="submit" class="primary">创建项目</button>
+      <button type="button" id="cacheGuide" data-icon="terminal" aria-haspopup="dialog" hidden>
+        如何提取缓存 ZIP？
+      </button>
+      <button type="button" id="importFeedback" data-icon="message" aria-haspopup="dialog" hidden>
+        帮助我们改进导入器
+      </button>
+      <div class="tools">
+        <button type="button" data-dismiss>取消</button>
+        <button id="createProject" type="submit" class="primary">创建项目</button>
+      </div>
     </div>
   </form>
+</dialog>
+<dialog
+  id="importFeedbackDialog"
+  aria-labelledby="importFeedbackTitle"
+  aria-describedby="importFeedbackIntro importFeedbackPrivacy"
+  closedby="any"
+>
+  <h2 id="importFeedbackTitle" data-icon="message">帮助我们改进导入器</h2>
+  <div id="importFeedbackNotice" role="region" aria-label="提交须知" tabindex="0">
+    <p id="importFeedbackIntro">
+      请先保存重要改动。继续后将在浏览器中打开 GitHub Issue
+      草稿。莫建会保留预览，不会自动上传文件或提交反馈。
+    </p>
+    <div id="importFeedbackPrivacy">
+      <strong>反馈和附件会公开，请谨慎分享</strong>
+      <p>
+        莫建不会向你索要游戏文件。请勿上传游戏缓存、导入包或项目文件，也不要填写
+        UID、账号或文件路径。
+      </p>
+    </div>
+    <ol>
+      <li>
+        <strong>说明差异。</strong>
+        写明初始星系和莫建底栏的 X、Z
+        坐标，对比游戏实景与导入结果。若导入失败，请写下操作步骤和报错。
+      </li>
+      <li>
+        <strong>只截取问题区域。</strong>
+        请勿截取全屏。尽量提供同一位置的莫建 2D、3D 和游戏实景截图，方便我们复现问题。上传前请遮住
+        UID、昵称和聊天内容。
+      </li>
+    </ol>
+  </div>
+  <div class="tools">
+    <button type="button" data-dismiss autofocus>取消</button>
+    <a
+      id="openImportIssue"
+      class="primary"
+      href="@@IMPORT_FEEDBACK_URL@@"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-dismiss
+    >
+      我已知悉，前往提交
+      <i data-icon="external"></i>
+    </a>
+  </div>
 </dialog>
 <dialog id="surveyDialog" aria-labelledby="surveyTitle">
   <div class="dialog-head">

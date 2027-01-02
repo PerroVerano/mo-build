@@ -28,8 +28,17 @@ async function check(target) {
       el('buildInfo').innerText.split(' - ').at(-1),
       el('welcomeLast').disabled,
       el('welcomeLinks').querySelectorAll('button:enabled').length
-    ]`).then(([version, head, ...rest]) => [version === '1.2-Beta · ' + head, ...rest]),
+    ]`).then(([version, head, ...rest]) => [version === '1.3-Beta · ' + head, ...rest]),
     [true, true, 2],
+  );
+  assert.deepEqual(
+    await run(`const img = el('welcomeDialog').querySelector('.welcome-cover img');
+      const style = getComputedStyle(img);
+      return img.decode().then(() => [img.naturalWidth, img.naturalHeight,
+        style.objectFit, style.objectPosition, img.clientWidth === img.parentElement.clientWidth,
+        img.clientHeight === img.parentElement.clientHeight])`),
+    [1980, 792, 'cover', '0% 50%', true, true],
+    '欢迎图可解码并铺满封面，裁切时保留左侧',
   );
   const repo = 'https://github.com/PerroVerano/mo-build';
   const feedback = new URL(await run("return el('welcomeFeedback').href"));
@@ -38,7 +47,7 @@ async function check(target) {
   const body = feedback.searchParams.get('body');
   assert.match(body, /想改进什么/);
   assert.match(body, /如何复现/);
-  assert.match(body, /莫建 1\.2-Beta/);
+  assert.match(body, /莫建 1\.3-Beta/);
   const links = [
     ['GitHub', repo],
     ['软件许可协议', repo + '/blob/main/LICENSE'],
@@ -89,36 +98,34 @@ async function check(target) {
         el('welcomeToast').hidden, el('autosaveDialog').open,
         current.innerText, current.querySelector('time').dateTime,
         !!notes.querySelector('li strong'), !!notes.querySelector('li mark')]`),
-    [true, true, true, false, '1.2-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
+    [true, true, true, false, '1.3-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
   );
-  assert.ok(
-    await run(`return ['庭院柚木桥', '坡顶', '桥下水面', '只看剩余', '水体生态', '瀑布', '导入谷地工坊地形']
-      .every(word => el('releaseNotes').innerText.includes(word))`),
-    '最新日志涵盖桥坡、地形导入、施工、水体和谷地工坊',
-  );
-  await action("el('releaseTimeline').children[1].click()");
-  assert.equal(
-    await run("return el('releaseNotes').firstElementChild.dataset.version"),
-    '1.1-Beta',
-  );
-  assert.ok(
-    await run(`return ['核对实景', '木桥', '木坡道', '谷地工坊', '建议反馈']
-      .every(word => el('releaseNotes').innerText.includes(word))`),
-  );
-  await action("el('releaseTimeline').children[2].click()");
-  assert.deepEqual(
-    await run(`return [el('releaseNotes').firstElementChild.dataset.version,
-      el('releaseNotes').innerText.includes('山体内角')]`),
-    ['1.0.1-Beta', true],
-  );
-  await action("el('releaseTimeline').children[3].click()");
-  assert.deepEqual(
-    await run(`return [el('releaseTimeline').querySelector('[aria-current]').innerText,
-      el('releaseNotes').firstElementChild.dataset.version,
-      el('releaseNotes').innerText.includes('36 张小栖地图纸')]`),
-    ['1.0-Beta\n2027 年 1 月 2 日', '1.0-Beta', true],
-    '同日发布的四个版本按新旧排列，切换后显示对应内容',
-  );
+  const releases = [
+    ['1.3-Beta', '自动对齐两岸', '导入菜单', '帮助我们改进导入器', '波光', '一起规划星球吧！'],
+    [
+      '1.2-Beta',
+      '庭院柚木桥',
+      '坡顶',
+      '桥下水面',
+      '只看剩余',
+      '水体生态',
+      '瀑布',
+      '导入 → 谷地工坊地形',
+    ],
+    ['1.1-Beta', '核对实景', '木桥', '木坡道', '谷地工坊', '建议反馈'],
+    ['1.0.1-Beta', '山体内角'],
+    ['1.0-Beta', '36 张小栖地图纸'],
+  ];
+  assert.equal(await run("return el('releaseTimeline').childElementCount"), releases.length);
+  for (const [index, [version, ...topics]] of releases.entries()) {
+    if (index) await action(`el('releaseTimeline').children[${index}].click()`);
+    const [selected, shown, notes] = await run(`return [
+      el('releaseTimeline').querySelector('[aria-current="true"]').innerText,
+      el('releaseNotes').firstElementChild.dataset.version, el('releaseNotes').innerText]`);
+    assert.equal(selected, version + '\n2027 年 1 月 2 日', '同日发布的版本从新到旧排列');
+    assert.equal(shown, version);
+    for (const topic of topics) assert.ok(notes.includes(topic), version + ' 应包含 ' + topic);
+  }
   await action("el('changelogDialog').requestClose()");
   assert.ok(
     await run("return el('welcomeDialog').open && document.activeElement===el('welcomeChangelog')"),
@@ -127,7 +134,7 @@ async function check(target) {
   await click('welcomeChangelog');
   assert.equal(
     await run("return el('releaseNotes').firstElementChild.dataset.version"),
-    '1.2-Beta',
+    '1.3-Beta',
     '重开更新日志默认显示最新版本',
   );
   for (const type of ['mouseDown', 'mouseUp'])

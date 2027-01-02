@@ -185,6 +185,32 @@ function areas(data) {
   return { top, wall, low, bed, bank };
 }
 
+test('平静水面 · 海面单独刷新，手绘和原地形水面共用透明批次，填平后移除', () => {
+  const mesh = meshFor([
+    [330, 140, 1],
+    [331, 140, 1],
+  ]);
+  const west = mesh.get(330, 140);
+  const east = mesh.get(331, 140);
+  west.kind = 9;
+  east.kind = east.baseKind = 3;
+  const data = mesh.meshBlock(0);
+  const { first, count } = mesh.oceanRange;
+  assert.equal(count, 6);
+  for (let i = first; i < first + count; i++) {
+    assert.equal(data[i * 8 + 4], -1);
+    assert.equal(data[i * 8 + 1], Math.fround(mesh.ocean));
+  }
+  const water = data.subarray(mesh.waterStart[0] * 8);
+  assert.equal(water.length, 12 * 8);
+  for (let i = 0; i < water.length; i += 8) {
+    assert.equal(water[i + 4] & 63, i < 6 * 8 ? 32 : 3);
+    assert.equal(water[i + 5], 0);
+  }
+  west.kind = east.kind = east.baseKind = 0;
+  assert.equal(mesh.meshBlock(0).length, mesh.waterStart[0] * 8);
+});
+
 test('三维河岸 · 四向斜边只下沉水面一半，岸顶、侧壁和水面闭合', () => {
   for (const cut of [0, 1, 2, 3, 4]) {
     const cells = [];
@@ -309,10 +335,15 @@ test('三维水块 · 四边分别露出侧面，修边留下干岸，补齐或�
   const id = m.blockId(380, 250);
   const center = m.get(380, 250);
   center.kind = 9;
+  const flows = new Map();
   const visibleSides = () => {
     const data = m.meshBlock(id);
     const result = [];
-    for (let i = 0; i < data.length; i += 24) {
+    flows.clear();
+    for (let i = m.waterStart[id] * 8; i < data.length; i += 24) {
+      const directions = (data[i + 4] >> 6) & 255;
+      if (!data[i + 5] && directions)
+        flows.set([data[i] + 420, data[i + 2] + 220].join(','), directions);
       if (data[i + 6] !== 2 || !data[i + 5] || !(data[i + 4] & 32)) continue;
       result.push(data[i + 5]);
       assert.equal(data[i + 1], Math.fround(2 - riverDepth));
@@ -328,19 +359,19 @@ test('三维水块 · 四边分别露出侧面，修边留下干岸，补齐或�
     Object.assign(m.get(x, z), { baseKind: 3, kind: 3, h: [2] });
   }
   assert.deepEqual(visibleSides(), []);
-  assert.deepEqual(m.waterfalls[id], []);
+  assert.equal(flows.size, 0);
   m.get(381, 250).h[0] = 0;
   assert.deepEqual(visibleSides(), [2, 2]);
   assert.deepEqual(
-    m.waterfalls[id].map(({ x, z }) => [x, z]),
+    [...flows],
     [
-      [380, 250],
-      [381, 250],
+      ['380,250', 2], // 东侧落水
+      ['381,250', 8 << 4], // 西侧接水
     ],
   );
   center.kind = 0;
   assert.deepEqual(visibleSides(), []);
-  assert.deepEqual(m.waterfalls[id], []);
+  assert.equal(flows.size, 0);
 });
 
 test('底图瀑布 · 六格双面落水，东河连续两级，中间一格既接水又落水', () => {

@@ -54,7 +54,8 @@ export function attachWorkspace(editor) {
   for (const el of document.querySelectorAll('[data-icon]')) {
     el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
     if (el.title) {
-      if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.title.split(' (')[0]);
+      if (!el.hasAttribute('aria-label') && !el.closest('#importMenu'))
+        el.setAttribute('aria-label', el.title.split(' (')[0]);
       el.title = formatKeys(el.title, mac);
     }
   }
@@ -166,7 +167,11 @@ export function attachWorkspace(editor) {
       }
       const popup = document.querySelector(':popover-open');
       if (popup) {
-        if (!saving && !(popup.id === 'exportMenu' && mod && !e.shiftKey && k === 'e')) return;
+        const menuKey =
+          mod &&
+          !e.shiftKey &&
+          ((popup.id === 'exportMenu' && k === 'e') || (popup.id === 'importMenu' && k === 'o'));
+        if (!saving && !menuKey) return;
         popup.hidePopover();
       }
       if (state.draft && editor.partUI.keydown(e)) {

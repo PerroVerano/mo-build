@@ -1,4 +1,3 @@
-import { nearPlane } from '../overlay.js';
 import { riverDepth, waterThickness, waterTransparency } from './water.js';
 
 // Shares the terrain shader's light, noise, line and world coordinates.
@@ -14,6 +13,23 @@ float edgeDistance(vec2 q,int mask){
  return d;
 }
 const vec3 foam=vec3(.89,1.,.99);
+// Wind breaks reflections into short crests. World coordinates keep them
+// continuous across tiles, and the finer highlights fade before aliasing.
+vec3 shimmer(vec3 c,vec2 p,float aa){
+ float fade=1.-smoothstep(.045,.18,aa);
+ if(fade<=0.)return c;
+ vec2 uv=p*vec2(1.94,4.6);
+ float swell=noise(uv*vec2(.54,.29)+flowTime*vec2(-.16,.27));
+ uv.y+=1.53*swell+.16*uv.x;
+ float facet=noise(uv+flowTime*vec2(.32,-.39));
+ float fine=1.-smoothstep(.02,.09,aa);
+ float spark=noise(uv*vec2(2.3,2.4)+.68*facet-flowTime*vec2(.67,1.37));
+ float crest=sin(uv.y*1.72-flowTime*1.08+(spark-.5)*.25*fine);
+ float glint=line(crest,.026,.23+aa*4.)*smoothstep(.60,.94,facet);
+ float flash=smoothstep(.74,.97,spark)*smoothstep(.52,.86,facet)*fine;
+ c+=vec3(.045,.075,.065)*(swell-.5)*fade;
+ return mix(c,foam,min(.94,.54*glint+.74*flash)*fade);
+}
 vec3 riverbed(vec2 p,float side,float aa){
  // Straight walls wind clockwise from outside. When seen through the top
  // of a narrow crest, continue the bed texture up the far inside face.
@@ -23,11 +39,9 @@ vec3 riverbed(vec2 p,float side,float aa){
   float aboveBed=world.y-tag.z+${riverDepth + waterThickness};
   p+=outward[int(side)-1]*aboveBed*2.;
  }else if(side>0.){
-  float across=side==1.||side==3.?p.x:p.y;
-  vec2 uv=vec2(across,world.y*3.);
-  uv.x+=.5*floor(uv.y);
-  float rock=.77*noise(uv*.7)+.23*hash(floor(uv));
-  return mix(vec3(.06,.34,.39),vec3(.18,.64,.63),rock)*light;
+  // Keep the backing continuous across blocks and corners under clear water.
+  float shade=.2+.4*noise(p*.64+world.y*.33)+.2*noise(p*3.1-world.y*.21);
+  return mix(vec3(.06,.34,.39),vec3(.18,.64,.63),shade)*light;
  }
  // A shallow stony bottom, fixed to the bed rather than the water surface.
  float tint=.58*noise(p*.52)+.42*noise(p*1.5);
@@ -76,14 +90,7 @@ vec3 river(vec3 c,vec2 p,float aa,int banks,float cut,int drops,int incoming){
  c*=1.-vec3(.42,.25,.16)*shade;
  float rim=line(d-.065,.012,.035+aa);
  c=mix(c,vec3(.75,1.,.94),.52*rim*(1.-smoothstep(.04,.18,aa)));
- // Break up the flat colour with sparse, world-anchored ripples.
- vec2 uv=p*vec2(.58,1.35);
- uv.x+=floor(uv.y)*.53;
- vec2 f=fract(uv)-.5;
- float r=hash(floor(uv));
- float ripple=line(f.y-.035*cos(f.x*21.)-.49*(r-.5),.012,.032+aa)
-              *(1.-smoothstep(.04,.14+.15*hash(floor(uv)+11.),abs(f.x)))*smoothstep(.67,.92,r);
- c=mix(c,vec3(.88,1.,1.),.66*ripple*(1.-smoothstep(.035,.15,aa)));
+ c=shimmer(c,p,aa);
  if(drops!=0){
   float lip=edgeDistance(q,drops);
   float flicker=noise(p*7.+flowTime*1.5);
@@ -103,7 +110,7 @@ vec3 river(vec3 c,vec2 p,float aa,int banks,float cut,int drops,int incoming){
 `;
 
 export function createWaterPass(gl, loc, parts, view, state, render) {
-  const { mesh, cam, canvas } = view;
+  const { mesh, cam, canvas, reducedMotion } = view;
   const flowTime = loc('flowTime');
   // Snapshot the opaque scene once per camera/edit change. Every water
   // fragment sees the same background, even across blocks or animation frames.
@@ -129,71 +136,67 @@ export function createWaterPass(gl, loc, parts, view, state, render) {
   }
   gl.activeTexture(gl.TEXTURE0);
 
-  // Reuse the depth buffer and the exposed faces of visible water blocks.
-  // Between edits, a moving waterfall never needs a full island redraw.
+  // Reuse the depth buffer and the opaque snapshot for all moving water.
   const win = canvas.ownerDocument.defaultView;
-  const reduceMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
-  const activeFlows = [];
+  const sea = { vao: parts[0].vao, ...mesh.oceanRange };
+  const batches = parts.slice(0, mesh.blocks).map(({ vao }) => ({ vao }));
+  const active = [];
   let frame = 0,
-    lastFlow = 0;
+    lastFlow = 0,
+    checkVisibility = false;
+
+  function begin() {
+    // Set the same clock for the opaque ocean and the later translucent pass.
+    invalidate();
+    if (!view.mode && !view.exporting && !reducedMotion?.matches && cam.s >= 3) active.push(sea);
+    lastFlow = win.performance.now();
+    gl.uniform1f(flowTime, active.length ? lastFlow / 1000 : 0);
+  }
+
   function animate(now) {
     frame = 0;
     if (
       !state.in3D ||
       view.render !== render ||
-      !activeFlows.length ||
-      reduceMotion.matches ||
+      !active.length ||
+      reducedMotion?.matches ||
       gl.isContextLost()
     )
       return;
     frame = win.requestAnimationFrame(animate);
-    if (now - lastFlow < 1000 / 30 - 1 || canvas.ownerDocument.hidden) return;
+    const fps = cam.s < 7 ? 15 : 30;
+    if (now - lastFlow < 1000 / fps - 1 || canvas.ownerDocument.hidden) return;
     lastFlow = now;
     gl.uniform1f(flowTime, now / 1000);
     gl.depthFunc(gl.EQUAL);
     gl.depthMask(false);
-    for (const { vao, first, count } of activeFlows) {
-      gl.bindVertexArray(vao);
-      gl.drawArrays(gl.TRIANGLES, first, count);
+    // Check visibility once the camera stops. Poll asynchronously on later
+    // frames so hidden blocks and a fully covered sea can go idle together.
+    let visible = 0;
+    for (const batch of active) {
+      if (checkVisibility) {
+        batch.query ??= gl.createQuery();
+        batch.pending = !!batch.query;
+        if (batch.pending) gl.beginQuery(gl.ANY_SAMPLES_PASSED, batch.query);
+      } else if (batch.pending && gl.getQueryParameter(batch.query, gl.QUERY_RESULT_AVAILABLE)) {
+        batch.pending = false;
+        if (!gl.getQueryParameter(batch.query, gl.QUERY_RESULT)) continue;
+      }
+      gl.bindVertexArray(batch.vao);
+      gl.drawArrays(gl.TRIANGLES, batch.first, batch.count);
+      if (checkVisibility && batch.pending) gl.endQuery(gl.ANY_SAMPLES_PASSED);
+      active[visible++] = batch;
     }
+    active.length = visible;
+    checkVisibility = false;
     gl.depthMask(true);
     gl.depthFunc(gl.LEQUAL);
   }
-  function updateFlows({ project }) {
-    if (!view.exporting && !reduceMotion.matches && cam.s >= 7) {
-      for (const [id, flows] of mesh.waterfalls.entries()) {
-        let range;
-        for (const { first, count, x, z, high, low } of flows) {
-          const a = project(x + 0.5, z + 0.5, high);
-          const b = project(x + 0.5, z + 0.5, low);
-          if (b[2] < nearPlane) continue;
-          const pad = (2 * cam.s) / Math.max(nearPlane, a[2]);
-          if (
-            Math.max(a[0], b[0]) < -pad ||
-            Math.min(a[0], b[0]) > view.W + pad ||
-            Math.max(a[1], b[1]) < -pad ||
-            Math.min(a[1], b[1]) > view.H + pad
-          )
-            continue;
-          const start = mesh.waterStart[id] + first;
-          if (range && start === range.first + range.count) range.count += count;
-          else {
-            range = { vao: parts[id].vao, first: start, count };
-            activeFlows.push(range);
-          }
-        }
-      }
-    }
-    lastFlow = win.performance.now();
-    gl.uniform1f(flowTime, activeFlows.length ? lastFlow / 1000 : 0);
-    if (activeFlows.length && !frame) frame = win.requestAnimationFrame(animate);
-  }
 
   function invalidate() {
-    activeFlows.length = 0;
+    active.length = 0;
   }
-  function draw(lens) {
-    invalidate();
+  function draw() {
     if (view.mode) return;
     let saved = false;
     for (let id = 0; id < mesh.blocks; id++) {
@@ -202,12 +205,19 @@ export function createWaterPass(gl, loc, parts, view, state, render) {
       if (part.count === first) continue;
       if (!saved) {
         saveBackdrop();
-        updateFlows(lens);
         saved = true;
+      }
+      if (active.length) {
+        const batch = batches[id];
+        batch.first = first;
+        batch.count = part.count - first;
+        active.push(batch);
       }
       gl.bindVertexArray(part.vao);
       gl.drawArrays(gl.TRIANGLES, first, part.count - first);
     }
+    checkVisibility = true;
+    if (active.length && !frame) frame = win.requestAnimationFrame(animate);
   }
-  return { draw, invalidate };
+  return { begin, draw, invalidate };
 }
