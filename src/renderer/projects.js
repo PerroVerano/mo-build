@@ -35,15 +35,17 @@ export function attachProjects(editor, restore) {
       state.placement?.pressed
     );
   function notify() {
+    const error = state.tab.local?.error;
     const backedUp = state.edited && editor.projects.browser?.saved(state.tab);
-    $('state').textContent = !state.edited
-      ? state.tab.status
-      : backedUp
-        ? '草稿已保存'
-        : state.tab.local?.error
-          ? '草稿保存失败'
+    $('state').textContent = error
+      ? '保存失败'
+      : !state.edited
+        ? state.tab.status
+        : backedUp
+          ? '草稿已保存'
           : '未保存';
-    $('state').title = backedUp ? '草稿保存在此浏览器中。保存项目可下载 .mobuild 文件。' : '';
+    $('state').title =
+      error || (backedUp ? '草稿保存在此浏览器中。用「导出」下载 .mobuild 项目文件。' : '');
     $('viewName').textContent = state.board.name;
     editor.document.title =
       (state.edited ? '● ' : '') + state.project.name + ' — ' + state.board.name + ' · MoBuild';
@@ -167,10 +169,10 @@ export function attachProjects(editor, restore) {
     tab.saving = true;
     const { generation } = tab;
     try {
-      capture();
-      const name = filename(tab.data.name);
-      const text = writeProject(tab.data);
       if (native) {
+        capture();
+        const name = filename(tab.data.name);
+        const text = writeProject(tab.data);
         const saved = await native.save(
           name,
           new TextEncoder().encode(text).buffer,
@@ -179,19 +181,12 @@ export function attachProjects(editor, restore) {
         );
         if (!saved) return false;
         tab.handle = saved;
-      } else {
-        const saved = await editor.download(
-          new Blob([text], { type: 'application/json' }),
-          name + '.mobuild',
-        );
-        if (!saved) return false;
-        if (generation === tab.generation) await editor.projects.browser?.remember(tab, text);
-      }
+      } else if (!(await editor.projects.browser.save(tab))) return false;
       tab.starter = false;
-      tab.status = native ? '已保存' : '已开始下载';
+      tab.status = native ? '已保存' : '已保存到浏览器';
       if (tab.generation !== generation) return false;
       tab.edited = false;
-      if (state.tab === tab) flash(native ? '已保存 ' + tab.handle.name : '已开始下载项目文件');
+      if (native && state.tab === tab) flash('已保存 ' + tab.handle.name);
       return true;
     } catch (err) {
       flash('无法保存项目。' + fileMessage(err));
@@ -234,11 +229,10 @@ export function attachProjects(editor, restore) {
       const { browser } = editor.projects;
       const info = $('closeInfo');
       info.classList.remove('danger');
-      info.textContent = browser?.enabled
-        ? '保留草稿可在此浏览器继续编辑。选择「不保存」会丢弃本次修改和自动保存的草稿。'
+      info.textContent = browser
+        ? '保存后可从此浏览器的「最近打开」继续编辑。选择「不保存」会丢弃本次修改和草稿。'
         : '选择「不保存」会丢弃这个项目中对蓝图和组件的修改。';
       $('keepDraft').hidden = !browser?.enabled;
-      $('saveClose').textContent = browser ? '下载并关闭' : '保存并关闭';
       $('keepDraft').onclick = async () => {
         const generation = tab.generation;
         if ((await browser.flush(tab, true)) && generation === tab.generation) {
@@ -246,7 +240,7 @@ export function attachProjects(editor, restore) {
           remove(tab);
         } else {
           info.classList.add('danger');
-          info.textContent = tab.local?.error || '无法保留草稿，请下载项目文件。';
+          info.textContent = tab.local?.error || '无法保留草稿，请取消后用「导出」备份项目。';
         }
       };
       $('saveClose').onclick = async () => {
@@ -284,7 +278,11 @@ export function attachProjects(editor, restore) {
   }
   $('openPlan').onclick = () => open();
   $('save').onclick = () => save();
-  $('saveAs').onclick = () => save(true);
+  $('saveAs').onclick = () => {
+    if (native) return save(true);
+    $('exportButton').click();
+    $('exportProject').focus();
+  };
   $('closeProject').onclick = () => close();
   window.onbeforeunload = (e) => {
     if (tabs.some((t) => t.saving || (t.edited && !editor.projects.browser?.saved(t)))) {

@@ -102,6 +102,7 @@ export async function buildWorkbench({ bundle = false, publish = false } = {}) {
     ...buildStamp(),
     LICENSE_NOTICE: '<!--\n' + license + '\n-->',
     WELCOME_ART: source('welcome/island.svg'),
+    CHANGELOG: source('welcome/changelog.html'),
     ITEM_ENDPOINTS: itemEndpoints.join(' '),
     TERRAIN_DIGEST: csvDigest,
     INLAND_DIGEST: inlandDigest,

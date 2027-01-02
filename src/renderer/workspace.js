@@ -14,6 +14,8 @@ import { formatKeys, shortcutAction } from './ui/commands.js';
 function attachNotice({ $, window }) {
   const viewport = $('noticeViewport');
   const line = viewport.firstElementChild;
+  if (!window.moDesktop)
+    line.append(' 清除浏览器数据可能导致存档丢失，重要项目请定期导出 .mobuild 备份。');
   // The second copy keeps the loop seamless without repeating the notice to screen readers.
   const repeat = line.cloneNode(true);
   repeat.setAttribute('aria-hidden', 'true');
@@ -42,6 +44,14 @@ export function attachWorkspace(editor) {
   const mac = window.navigator.platform.includes('Mac');
   $('cameraModifier3').textContent = formatKeys('或 ⌥ + 左键', mac);
   body.classList.toggle('mac', mac && !!window.moDesktop);
+  if (!window.moDesktop?.projects) {
+    $('save').title = '保存到此浏览器 (⌘S)';
+    $('menuSave').title = '保存到此浏览器';
+    $('saveAs').dataset.icon = 'export';
+    $('saveAs').querySelector('span').textContent = '导出…';
+    $('png').hidden = true;
+    $('exportButton').hidden = false;
+  }
   for (const el of document.querySelectorAll('[data-icon]')) {
     el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
     if (el.title) {
@@ -147,16 +157,19 @@ export function attachWorkspace(editor) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (
-        e.isComposing ||
-        e.altKey ||
-        e.defaultPrevented ||
-        document.querySelector('dialog[open]') ||
-        document.querySelector(':popover-open')
-      )
-        return;
+      if (e.isComposing || e.altKey || e.defaultPrevented) return;
       const k = e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
+      const saving = editor.projects.browser && mod && k === 's';
+      if (document.querySelector('dialog[open]')) {
+        if (saving) e.preventDefault();
+        return;
+      }
+      const popup = document.querySelector(':popover-open');
+      if (popup) {
+        if (!saving && !(popup.id === 'exportMenu' && mod && !e.shiftKey && k === 'e')) return;
+        popup.hidePopover();
+      }
       if (state.draft && editor.partUI.keydown(e)) {
         e.preventDefault();
         e.stopImmediatePropagation();

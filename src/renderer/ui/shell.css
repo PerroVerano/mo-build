@@ -135,9 +135,19 @@ header button.on {
 #agentButton {
   color: var(--ink);
 }
-#png {
+:is(#png, #exportButton) {
   margin: 0 4px;
   padding: 0 13px;
+}
+#exportButton span::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 1px 3px 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
 #menu {
   padding: 0 5px;
@@ -447,10 +457,10 @@ footer button {
     padding-left: 0;
   }
   #agentButton span,
-  #png span {
+  :is(#png, #exportButton) span {
     display: none;
   }
-  #png {
+  :is(#png, #exportButton) {
     padding: 0 9px;
   }
 }
@@ -525,7 +535,7 @@ footer button {
     height: 27px;
   }
   #agentButton span,
-  #png span {
+  :is(#png, #exportButton) span {
     display: inline;
   }
   #coords {

@@ -17,7 +17,7 @@
     <kbd>⌘S</kbd>
   </button>
   <button id="saveAs" data-icon="copy">
-    另存为…
+    <span>另存为…</span>
     <kbd>⇧⌘S</kbd>
   </button>
   <button id="renameProject" data-icon="text">重命名项目…</button>
@@ -26,6 +26,14 @@
     关闭项目
     <kbd>⌘W</kbd>
   </button>
+</div>
+<div id="exportMenu" popover class="popup" aria-label="导出">
+  <button id="exportProject" data-icon="sheet">完整项目 (.mobuild)</button>
+  <button id="exportImage" data-icon="plan">
+    <span id="imageLabel">地面图 (PNG)</span>
+    <kbd>⌘E</kbd>
+  </button>
+  <button id="exportSelected" data-icon="part" hidden>所选组件 (.mopart)</button>
 </div>
 <div id="boardMenu" popover class="popup">
   <button id="buildBoard" data-icon="build">分步建设此蓝图</button>
@@ -300,13 +308,14 @@
 <dialog id="autosaveDialog" aria-labelledby="autosaveTitle" aria-describedby="autosaveInfo">
   <h2 id="autosaveTitle" data-icon="save">在此浏览器自动保存项目？</h2>
   <p id="autosaveInfo">
-    停止编辑 3 秒后自动保存草稿。意外关闭页面后，可从「项目 → 最近打开」恢复，也可在那里更改此设置。
+    停止编辑 3 秒后自动保存草稿。即使不开启，也能手动保存到此浏览器。可在「项目 →
+    最近打开」中恢复项目或更改设置。
   </p>
   <div class="storage-note">
     <strong>项目副本只存于本机</strong>
     <p>
       <span id="filePrivacy">其他本地 HTML 也可能读取这些副本。</span>
-      清除浏览器数据会删除副本。重要项目请另行下载 .mobuild 文件。
+      清除浏览器数据会删除副本。重要项目请用「导出」备份 .mobuild 文件。
     </p>
   </div>
   <div class="tools">

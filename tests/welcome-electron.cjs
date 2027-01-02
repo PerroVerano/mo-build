@@ -28,7 +28,7 @@ async function check(target) {
       el('buildInfo').innerText.split(' - ').at(-1),
       el('welcomeLast').disabled,
       el('welcomeLinks').querySelectorAll('button:enabled').length
-    ]`).then(([version, head, ...rest]) => [version === '1.0-Beta · ' + head, ...rest]),
+    ]`).then(([version, head, ...rest]) => [version === '1.0.1-Beta · ' + head, ...rest]),
     [true, true, 3],
   );
   const repo = 'https://github.com/PerroVerano/mo-build';
@@ -60,7 +60,7 @@ async function check(target) {
     external.mock.restore();
   }
   const message = '功能正在建设中，请等待后续更新';
-  for (const name of ['更新日志', '建议反馈', '宣传首页']) {
+  for (const name of ['建议反馈', '宣传首页']) {
     assert.equal(
       await run(`const links=el('welcomeLinks'), toast=el('welcomeToast'), url=location.href;
         const button=[...links.querySelectorAll('button')].find(b=>b.innerText===${JSON.stringify(name)});
@@ -72,6 +72,43 @@ async function check(target) {
       name,
     );
   }
+  await action("el('welcomeChangelog').focus();el('welcomeChangelog').click()");
+  assert.deepEqual(
+    await run(`const current=el('releaseTimeline').querySelector('[aria-current="true"]');
+      const notes=el('releaseNotes');
+      return [el('changelogDialog').matches(':modal'), el('welcomeDialog').open,
+        el('welcomeToast').hidden, el('autosaveDialog').open,
+        current.innerText, current.querySelector('time').dateTime,
+        !!notes.querySelector('li strong'), !!notes.querySelector('li mark')]`),
+    [true, true, true, false, '1.0.1-Beta\n2027 年 1 月 2 日', '2027-01-02', true, true],
+  );
+  assert.ok(await run("return el('releaseNotes').innerText.includes('山体内角')"));
+  await action("el('releaseTimeline').children[1].click()");
+  assert.deepEqual(
+    await run(`return [el('releaseTimeline').querySelector('[aria-current]').innerText,
+      el('releaseNotes').firstElementChild.dataset.version,
+      el('releaseNotes').innerText.includes('36 张小栖地图纸')]`),
+    ['1.0-Beta\n2027 年 1 月 2 日', '1.0-Beta', true],
+    '同日发布的两个版本按新旧排列，切换后显示对应内容',
+  );
+  await action("el('changelogDialog').requestClose()");
+  assert.ok(
+    await run("return el('welcomeDialog').open && document.activeElement===el('welcomeChangelog')"),
+    '关闭更新日志后焦点回到欢迎页入口',
+  );
+  await click('welcomeChangelog');
+  assert.equal(
+    await run("return el('releaseNotes').firstElementChild.dataset.version"),
+    '1.0.1-Beta',
+    '重开更新日志默认显示最新版本',
+  );
+  for (const type of ['mouseDown', 'mouseUp'])
+    wc.sendInputEvent({ type, x: 12, y: 120, button: 'left', clickCount: 1 });
+  await frame();
+  assert.ok(
+    await run("return !el('changelogDialog').open && el('welcomeDialog').open"),
+    '点击更新日志外侧只关闭上层弹窗',
+  );
   assert.ok(
     await run(`const rect = id=>el(id).getBoundingClientRect();
     const d=rect('welcomeDialog');

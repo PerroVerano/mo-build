@@ -80,6 +80,16 @@
           <span>导出</span>
         </button>
         <button
+          id="exportButton"
+          data-icon="export"
+          title="导出 (⇧⌘S)"
+          class="primary"
+          popovertarget="exportMenu"
+          hidden
+        >
+          <span>导出</span>
+        </button>
+        <button
           id="menu"
           aria-controls="drawer"
           data-icon="panel"
@@ -688,7 +698,7 @@
               莫建 MoBuild
             </h2>
             <div id="welcomeLinks">
-              <button type="button" role="link">更新日志</button>
+              <button id="welcomeChangelog" type="button" aria-haspopup="dialog">更新日志</button>
               <a
                 href="https://github.com/PerroVerano/mo-build"
                 target="_blank"
@@ -712,6 +722,7 @@
         </div>
       </div>
     </dialog>
+    <!-- @@CHANGELOG@@ -->
     <!-- @@FINDER@@ -->
     <!-- @@THEME@@ -->
     <dialog id="jump">

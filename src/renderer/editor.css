@@ -9,6 +9,7 @@
 @import './projects.css';
 @import './import/style.css';
 @import './welcome/style.css';
+@import './welcome/changelog.css';
 @import './construction.css';
 @import './loads.css';
 @import './circle/style.css';

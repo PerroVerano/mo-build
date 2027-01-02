@@ -1,0 +1,149 @@
+#changelogDialog {
+  width: min(640px, 96vw);
+  height: min(422px, 90dvh);
+  padding: 0;
+  overflow: hidden;
+}
+#changelogDialog[open] {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#changelogDialog .dialog-head {
+  grid-column: 1 / -1;
+  padding: 13px 16px 13px 20px;
+  border-bottom: 1px solid var(--line);
+}
+#changelogTitle .icon {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+#releaseTimeline,
+#releaseNotes {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#releaseTimeline {
+  flex-direction: column;
+  padding: 12px 0;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+#releaseTimeline button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 10px 0 16px 42px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font: 600 15px/24px var(--font-code);
+}
+#releaseTimeline button::before,
+#releaseTimeline button::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  background: var(--stroke);
+}
+#releaseTimeline button::before {
+  width: 1px;
+  height: 100%;
+}
+#releaseTimeline button:last-child::before {
+  background: linear-gradient(var(--stroke), transparent);
+}
+#releaseTimeline button::after {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+#releaseTimeline button:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--accent);
+}
+#releaseTimeline [aria-current]::after {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--tint-hover);
+}
+#releaseTimeline time {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font: 400 var(--text-small)/1.5 var(--font-ui);
+}
+#releaseNotes {
+  padding: 22px 24px;
+  color: var(--secondary);
+  font-size: 14px;
+  line-height: 24px;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+#releaseNotes:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+#releaseNotes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#releaseNotes li {
+  position: relative;
+  padding-left: 16px;
+  text-wrap: balance;
+}
+#releaseNotes li + li {
+  margin-top: 13px;
+}
+#releaseNotes li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.5lh;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#releaseNotes strong {
+  color: var(--ink);
+}
+#releaseNotes mark {
+  color: var(--accent);
+  background: var(--tint);
+  padding: 1px 3px;
+}
+@media (max-width: 580px) {
+  #changelogDialog[open] {
+    grid-template-columns: 128px minmax(0, 1fr);
+    height: min(560px, 90dvh);
+  }
+  #releaseTimeline button {
+    padding-left: 26px;
+    font-size: 14px;
+  }
+  #releaseTimeline button::before,
+  #releaseTimeline button::after {
+    left: 12px;
+  }
+  #releaseTimeline time {
+    font-size: 11px;
+  }
+  #releaseNotes {
+    padding-inline: 12px;
+    font-size: var(--text-base);
+    line-height: 22px;
+  }
+  #releaseNotes li {
+    padding-left: 12px;
+  }
+}

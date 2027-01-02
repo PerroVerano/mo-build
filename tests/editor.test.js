@@ -99,10 +99,18 @@ function setup(input = file, saveResult = true) {
   const download = (b, name) => {
     blob = b;
     downloadName = name;
-    return saveResult;
+    return true;
   };
   const project = input === file ? exampleProject() : readProject(input, island.shapes);
   const editor = createEditor(document, window, { graphics, download, project });
+  // The workspace normally attaches IndexedDB. Unit tests control the write result.
+  editor.projects.browser = {
+    save: () => saveResult,
+    changed() {},
+    saved: () => false,
+    remember() {},
+    discard() {},
+  };
   const { state, $, map } = editor;
   return {
     ...editor,
@@ -522,7 +530,7 @@ test('3D 笔画、撤回、相对升降、锁定与副本还原', async () => {
   p.endStroke(true);
   assert.equal(p.get(414, 232).h[0], 1);
   assert.equal(p.get(413, 232).h[0], 0);
-  await a3.$('save').onclick();
+  await a3.$('exportProject').onclick();
   assert.equal(a3.getDownloadName(), '未命名岛屿.mobuild');
   const reopened = setup(await a3.getBlob().text(), true),
     p2 = reopened.openPreview();
@@ -560,7 +568,7 @@ test('3D 材质覆盖、底图、显式零层、两页独立', async () => {
   assert.equal(tile(413, 210, true).h[0], 1);
   model.sheet().h[model.idx(413, 210)] = model.paintValue();
   assert.equal(tile(413, 210, true).h[0], 0);
-  await model.$('save').onclick();
+  await model.$('exportProject').onclick();
   const copy = setup(await model.getBlob().text());
   assert.equal(copy.previewCell(413, 210, true).h[0], 0);
   copy.sheet().h[copy.idx(413, 210)] = 0;
@@ -638,7 +646,7 @@ test('固定区和校准、道路、标注、可写范围与保存', async () =>
   a.$('lotForm').onsubmit({ preventDefault() {} });
   assert.equal(a.fixedCount(), 609);
   assert(!a.writable(413, 210));
-  await a.$('save').onclick();
+  await a.$('exportProject').onclick();
   const saved = await a.getBlob().text();
   const b = setup(saved);
   assert.equal(b.fixedCount(), 609);
@@ -731,7 +739,7 @@ test('项目标签独立保留蓝图、撤销、未保存标记与固定区，�
   assert.equal(editor.sheet().ground[idx(361, 240)], 1);
   projects.close();
   assert.equal(projects.tabs.length, 1);
-  $('discardClose').onclick();
+  await $('discardClose').onclick();
   assert.equal(state.edited, false);
   assert.equal(state.project.name, '未命名岛屿');
 });
@@ -1081,7 +1089,7 @@ test('有冲突的蓝图不自动改写，逐处定位、切换建议层、补�
   const original = setup();
   original.sheet().h[idx(380, 250)] = 4;
   original.sheet().h[idx(390, 250)] = 4;
-  await original.$('save').onclick();
+  await original.$('exportProject').onclick();
   const ed = setup(await original.getBlob().text());
   assert.equal(ed.$('checkCount').textContent, '2 处冲突');
   assert.equal(ed.$('checks').open, true);
@@ -1343,7 +1351,7 @@ test('路面与河流可修边、恢复底色、独立擦除印花，切换视�
   assert.equal(p.get(382, 248).cut, 1);
   assert.equal(p.get(382, 248).kind, 9);
   assert.equal(p.get(383, 248).paving, 3);
-  await ed.$('save').onclick();
+  await ed.$('exportProject').onclick();
   const copy = setup(await ed.getBlob().text());
   assert.equal(copy.state.mode, 'river');
   assert.deepEqual(copy.sheet(), ed.sheet());
@@ -1453,7 +1461,7 @@ test('物品旋转与定位、拖动、跨模式移动、收回和副本重开�
   assert.equal(ed.sheet().items[0].x, 400);
   const task = ed.api.task();
   assert.equal(task.state.items.length, 1);
-  await ed.$('save').onclick();
+  await ed.$('exportProject').onclick();
   const reopened = setup(await ed.getBlob().text());
   assert.deepEqual(reopened.sheet().items, ed.sheet().items);
   assert.deepEqual(reopened.api.task().reply.base, task.reply.base);
@@ -1484,7 +1492,7 @@ test('右键再摆一件保留自定义半格宽深、名字和朝向，不继�
   ed.placement.hover({ x: 395.5, z: 248 });
   ed.placement.finish();
   assert.deepEqual(ed.sheet().items, [original, { ...original, x: 395.5, z: 248 }]);
-  await ed.$('save').onclick();
+  await ed.$('exportProject').onclick();
   const reopened = setup(await ed.getBlob().text());
   assert.deepEqual(reopened.sheet().items, ed.sheet().items);
   ed.travel(true);
@@ -1601,13 +1609,13 @@ test('梯田试验区切换四种模式时印花不动，单独编辑、撤销�
   assert.deepEqual(ed.sheet(), split);
   ed.travel(true);
   assert.deepEqual(ed.sheet(), initial);
-  await $('save').onclick();
+  await $('exportProject').onclick();
   const copy = setup(await ed.getBlob().text());
   assert.equal(copy.state.active, 2);
   assert.deepEqual(copy.sheet(), initial);
   assert.deepEqual(copy.sheets.slice(0, 2), first);
   copy.$('delete').onclick();
-  await copy.$('save').onclick();
+  await copy.$('exportProject').onclick();
   const cleared = setup(await copy.getBlob().text());
   assert.equal(cleared.sheet().items.length, 0);
   assert.equal(cleared.sheet().instances.length, 0);
@@ -1660,7 +1668,7 @@ test('同编号的河流和路面各占独立位置，保存、撤回、修边�
   assert.equal(ed.sheet().coveredRoad[i], 6);
   assert.equal(floorKind(ed.sheet(), i), 1);
   assert.equal(roadCorner(ed.sheet(), ed.shapes, false, i), 5);
-  await ed.$('save').onclick();
+  await ed.$('exportProject').onclick();
   const copy = setup(await ed.getBlob().text());
   assert.deepEqual(copy.sheet(), ed.sheet());
   copy.construction.chooseAction('clear');

@@ -1,5 +1,12 @@
 import { ItemDatabaseRequired } from '../core/items.js';
-import { readProject, filename, projectLimit, partLimit, readPart } from '../core/project.js';
+import {
+  readProject,
+  writeProject,
+  filename,
+  projectLimit,
+  partLimit,
+  readPart,
+} from '../core/project.js';
 export const exportName = (state) =>
   '莫建-' +
   filename(state.project.name) +
@@ -135,10 +142,39 @@ export function attachFiles(editor) {
     }
     return $('welcomeDialog').open ? editor.leaveWelcome(load) : load();
   };
-  $('png').onclick = async () => {
-    if (state.draft || state.selecting || state.drag || state.preview?.busy() || $('png').disabled)
-      return;
-    $('png').disabled = true;
+  const imageBlocked = () =>
+    state.draft || state.selecting || state.drag || state.preview?.busy() || $('png').disabled;
+  if (!window.moDesktop?.projects) {
+    $('exportMenu').onbeforetoggle = (event) => {
+      if (event.newState !== 'open') return;
+      $('exportProject').disabled = projects.blocked();
+      $('imageLabel').textContent =
+        (state.in3D ? '3D 当前视角' : state.layer ? '层高图' : '地面图') + ' (PNG)';
+      $('exportImage').disabled = !!imageBlocked();
+      $('exportSelected').hidden = !editor.partUI.chosen();
+      $('exportSelected').disabled = projects.blocked();
+    };
+    $('exportSelected').onclick = () => $('exportInstance').click();
+    $('exportImage').onclick = exportImage;
+    $('exportProject').onclick = async () => {
+      if (projects.blocked()) return false;
+      try {
+        projects.capture();
+        const blob = new Blob([writeProject(state.project)], { type: 'application/json' });
+        const name = filename(state.project.name) + '.mobuild';
+        if (!(await download(blob, name))) return false;
+        flash('已开始下载 ' + name);
+        return true;
+      } catch (error) {
+        flash('无法导出项目。' + fileMessage(error));
+        return false;
+      }
+    };
+  }
+  $('png').onclick = exportImage;
+  async function exportImage() {
+    if (imageBlocked()) return;
+    $('exportImage').disabled = $('png').disabled = true;
     try {
       if (state.in3D) return await state.preview.png();
       const c = document.createElement('canvas');
@@ -149,7 +185,7 @@ export function attachFiles(editor) {
       flash('无法导出 PNG。' + fileMessage(error));
       return false;
     } finally {
-      $('png').disabled = false;
+      $('exportImage').disabled = $('png').disabled = false;
     }
-  };
+  }
 }

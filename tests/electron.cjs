@@ -108,6 +108,8 @@ app
     const info = await run(`({
     isolation:typeof require==='undefined' && typeof process==='undefined',
     bridge: Object.keys(window.moDesktop||{}),
+    desktopExport: document.getElementById('exportButton').hidden &&
+      !document.getElementById('png').hidden && document.getElementById('saveAs').textContent.includes('另存为'),
     count:window.MoBuild?.task().state.editableCount,
     overflow:document.documentElement.scrollWidth>innerWidth,
     dimensions:document.querySelector('#dims').textContent,
@@ -115,6 +117,7 @@ app
     assert.deepEqual(info, {
       isolation: true,
       bridge: ['onCommand', 'save', 'projects', 'items', 'readTerrain'],
+      desktopExport: true,
       count: 22345,
       overflow: false,
       dimensions: '142 × 121 格',

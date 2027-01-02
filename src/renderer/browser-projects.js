@@ -60,7 +60,7 @@ export function attachBrowserProjects(editor) {
   const { window, document, state, projects, reference, flash } = editor;
   const store = browserStore(window);
   const owner = trackWindow(window);
-  // When declined, only explicit opens and downloads enter the in-memory list.
+  // With autosave off, opened files stay in memory until the user saves.
   const session = new Map();
   const choice = getPreference(window, preference);
   let enabled = choice === 'on';
@@ -81,29 +81,26 @@ export function attachBrowserProjects(editor) {
     const timeout = Math.min(delay, Math.max(0, local.since + 15000 - Date.now()));
     local.timer = window.setTimeout(() => flush(tab), timeout);
   }
-  function failure(tab, error) {
-    const reason =
-      error?.name === 'QuotaExceededError' ? '浏览器存储空间不足' : '无法保存浏览器副本';
-    const message = reason + '，请下载项目文件。';
+  function failure(tab, message) {
     if (tab.local) tab.local.error = message;
     flash(message);
   }
-  function persist(tab, draft, recover, text) {
+  function persist(tab, { manual = false, draft = false, recover = false } = {}) {
     cancel(tab);
     const local = (tab.local ??= {});
     const { generation } = tab;
     local.since = null;
-    let summary;
+    let summary, text;
     try {
       if (tab === state.tab) projects.capture();
-      text ??= writeProject(tab.data);
+      text = writeProject(tab.data);
       summary = describe(editor, tab.data);
     } catch (error) {
-      failure(tab, error);
+      failure(tab, '无法保存项目。' + fileMessage(error));
       projects.notify();
       return Promise.resolve(false);
     }
-    if (!enabled) {
+    if (!enabled && !manual) {
       const id = local.ref?.temporary ? local.ref.id : newId();
       local.ref = { id, temporary: true };
       local.draft = false;
@@ -118,13 +115,15 @@ export function attachBrowserProjects(editor) {
     local.writing = generation;
     const pending = (local.pending ?? Promise.resolve())
       .then(async () => {
-        if (!enabled || local !== tab.local) return false;
+        if ((!enabled && !manual) || local !== tab.local) return false;
         const old = local.ref;
         const initial = old?.temporary && session.get(old.id);
-        const ref = await store.write(old, { summary, text, draft, recover, initial });
+        const ref = await store.write(old, { summary, text, draft, recover, initial, manual });
         if (old?.temporary) session.delete(old.id);
-        else if (old && old.id !== ref.id)
+        if (old && !old.temporary && old.id !== ref.id)
           flash('另一窗口已更新此项目，当前修改已另存为独立副本。');
+        else if (manual && state.tab === tab && generation === tab.generation)
+          flash('已保存到此浏览器，可从「最近打开」继续编辑');
         local.ref = ref;
         local.draft = draft;
         local.generation = generation;
@@ -132,13 +131,15 @@ export function attachBrowserProjects(editor) {
         return true;
       })
       .catch((error) => {
-        failure(tab, error);
+        const reason =
+          error?.name === 'QuotaExceededError' ? '浏览器存储空间不足' : '无法保存浏览器副本';
+        failure(tab, reason + '，请用「导出」备份 .mobuild 项目文件。');
         return false;
       })
       .finally(() => {
         if (local.pending === pending) {
           local.pending = local.writing = null;
-          if (state.tab === tab) projects.notify();
+          if (!manual && state.tab === tab) projects.notify();
         }
       });
     local.pending = pending;
@@ -154,7 +155,7 @@ export function attachBrowserProjects(editor) {
       local.timer = window.setTimeout(() => flush(tab), 1000);
       return;
     }
-    return persist(tab, true, keep ? null : owner.name);
+    return persist(tab, { draft: true, recover: keep ? null : owner.name });
   }
   function flushAll() {
     return Promise.all(
@@ -179,14 +180,14 @@ export function attachBrowserProjects(editor) {
       } catch {
         if (version !== preferenceVersion) return null;
         toggle(false);
-        flash('此浏览器无法自动保存，请下载项目文件。');
+        flash('此浏览器无法自动保存，请用「导出」备份项目。');
         return false;
       }
       if (version !== preferenceVersion) return null;
     }
     if (!setPreference(window, preference, on ? 'on' : 'off')) {
       if (!on) setPreference(window, preference, null);
-      flash('浏览器无法记住此选择，请下载项目文件。');
+      flash('浏览器无法记住此选择，请用「导出」备份项目。');
     }
     toggle(on);
     return true;
@@ -211,7 +212,7 @@ export function attachBrowserProjects(editor) {
       session.delete(item.id);
       item.used = Date.now();
       session.set(item.id, item);
-    } else if (enabled) {
+    } else if (enabled || item.manual) {
       return store.touch(item, owner.name).catch(() => flash('已打开项目，未能更新最近记录。'));
     }
   }
@@ -253,6 +254,7 @@ export function attachBrowserProjects(editor) {
     if (tab) {
       cancel(tab);
       delete tab.local;
+      if (item.manual) tab.edited = true;
       projects.notify();
     }
   }
@@ -282,7 +284,8 @@ export function attachBrowserProjects(editor) {
     open,
     remove,
     discard,
-    remember: (tab, text) => persist(tab, false, false, text),
+    remember: (tab) => persist(tab),
+    save: (tab) => persist(tab, { manual: true }),
     dismiss: (item) => store.update(item, 'dismiss'),
   };
 }

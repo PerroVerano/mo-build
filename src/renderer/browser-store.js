@@ -70,7 +70,7 @@ export function browserStore(view) {
       return record;
     });
   }
-  function write(ref, { summary, text, draft, recover, initial }) {
+  function write(ref, { summary, text, draft, recover, initial, manual }) {
     return transact('readwrite', null, (all, recent, copies) => {
       const previous = all.find((item) => item.id === ref?.id);
       // Two browser windows can edit one snapshot. Fork the second writer
@@ -80,6 +80,7 @@ export function browserStore(view) {
       record.version++;
       record.used = nextUse(all);
       record.recover = recover;
+      if (manual) record.manual = true;
       if (draft && initial) {
         record.saved = initial.saved;
         copies.put(initial.text, [record.id, 'saved']);
@@ -91,12 +92,12 @@ export function browserStore(view) {
       record[slot] = summary;
       copies.put(text, [record.id, slot]);
       recent.put(record);
-      // Never evict an unexported draft just because more files were opened.
+      // A manual save or draft may be the only copy of the user's work.
       for (const old of all
         .filter((item) => item !== record)
         .sort(latest)
         .slice(9)) {
-        if (!old.draft) erase(old.id, recent, copies);
+        if (!old.manual && !old.draft) erase(old.id, recent, copies);
       }
       return { id: record.id, version: record.version };
     });

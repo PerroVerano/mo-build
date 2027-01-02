@@ -31,6 +31,13 @@
 
 只向 Gitea 的 `main` 分支推送（`git push origin main`）。GitHub 由 Gitea Actions 自动同步，禁止直接向 GitHub 推送。`github-start` 是固定的同步起点，禁止移动、删除或重建该标签。
 
+## 部署网页版
+
+- 用户明确要求「部署」时，在仓库根目录直接运行 `node scripts/deploy-cloudflare.js`。脚本从当前工作区重新构建，只发布 `index.html` 和 `LICENSE` 到现有 Cloudflare Worker `mobuild`。部署与 Git 推送相互独立，不自动提交、推送或打标签。
+- 等脚本完成，反馈 [正式站点](https://mobuild.app/)、构建版本、Cloudflare 版本和线上文件核验结果。若构建包含未提交的源码，须注明并附上首页 SHA-256 前 12 位。
+- 失败时说明停在哪一步。若已经上传但核验未通过，先用 `node scripts/deploy-cloudflare.js --verify` 重新核验，避免重复发布。
+- 仅演练用 `--dry-run`。需要重新授权时用 `--login`，由用户在 Cloudflare 官方页面确认。脚本仅存于本机，禁止把脚本或凭据加入 Git。
+
 ## 提交前自检
 
 1. 使用 `npm ci` 安装锁定依赖。按需运行 `npm run format`。所有代码修改执行 `npm run check`。

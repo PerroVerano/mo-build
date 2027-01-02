@@ -33,6 +33,20 @@ module.exports = async function browserProjects(openStandalone) {
     await page.loadFile(join(__dirname, '../dist/莫建.html'));
     page.webContents.setBackgroundThrottling(false);
     await wait("el('welcomeDialog').open || el('recentDialog').open");
+    // Intercept every attempted download, including accidental ones from shortcuts.
+    await run(`
+      window.downloads = [];
+      const blobs = new Map(), create = URL.createObjectURL;
+      URL.createObjectURL = blob => {
+        const url = create.call(URL, blob);
+        blobs.set(url, blob);
+        return url;
+      };
+      HTMLAnchorElement.prototype.click = function() {
+        downloads.push({name:this.download, blob:blobs.get(this.href)});
+        URL.revokeObjectURL(this.href);
+      };
+    `);
     if (!keepWelcome)
       await action("if(el('welcomeDialog').open) el('welcomeDialog').requestClose()");
   };
@@ -56,9 +70,38 @@ module.exports = async function browserProjects(openStandalone) {
   };
   const title = () => run("return document.querySelector('.project-tab.current span').textContent");
   const closeRecent = () => action("el('recentDialog').querySelector('[data-dismiss]').click()");
+  const shortcut = (modifiers) =>
+    run(`return !el('stage').dispatchEvent(new KeyboardEvent('keydown',
+    {key:'s',bubbles:true,cancelable:true,...${JSON.stringify(modifiers)}}))`);
+  const modified = () => run("return !!document.querySelector('.project-tab.current.modified')");
+  const withoutSpace = (id) =>
+    run(`return (async()=>{
+      const put=IDBObjectStore.prototype.put;
+      try {
+        IDBObjectStore.prototype.put=function(){throw new DOMException('No space','QuotaExceededError')};
+        return await el('${id}').onclick();
+      } finally {IDBObjectStore.prototype.put=put}
+    })()`);
   try {
     await restart(true);
     assert.ok(await run("return !el('recentProjects').hidden"), '离线页也要提供最近打开');
+    page.setContentSize(320, 520);
+    await click('welcomeChangelog');
+    assert.ok(
+      await run(`const notes=el('releaseNotes'), timeline=el('releaseTimeline');
+        const top=()=>timeline.firstElementChild.getBoundingClientRect().top;
+        const before=top();
+        notes.scrollTop=notes.scrollHeight;
+        return notes.scrollTop>0 && top()===before && !el('autosaveDialog').open &&
+          timeline.scrollWidth<=timeline.clientWidth && notes.scrollWidth<=notes.clientWidth &&
+          timeline.getBoundingClientRect().right<=notes.getBoundingClientRect().left`),
+      '窄窗口下时间线与正文并排，正文独立滚动',
+    );
+    await action("el('changelogDialog').querySelector('[data-dismiss]').click()");
+    await click('welcomeChangelog');
+    assert.equal(await run("return el('releaseNotes').scrollTop"), 0);
+    await action("el('changelogDialog').requestClose()");
+    page.setContentSize(1360, 830);
     await click('welcomeRandom');
     await wait("el('autosaveDialog').open");
     // The first request is still waiting for IndexedDB when the user opts out.
@@ -77,6 +120,69 @@ module.exports = async function browserProjects(openStandalone) {
     await recent();
     assert.deepEqual(await names(), []);
     assert.equal(await run("return el('browserAutosave').checked"), false);
+    await closeRecent();
+    await click('exampleProject');
+    await rename('手动保存');
+    assert.ok(await shortcut({ ctrlKey: true }));
+    await wait("el('state').textContent==='已保存到浏览器'");
+    await rename('第二次保存');
+    assert.ok(await shortcut({ metaKey: true }));
+    await wait("el('state').textContent==='已保存到浏览器'");
+    assert.equal(await modified(), false);
+    await recent();
+    assert.deepEqual(await names(), ['第二次保存'], '手动保存应更新同一个副本');
+    assert.equal(await run("return el('browserAutosave').checked"), false);
+    await closeRecent();
+    await rename('关闭时保存');
+    await click('closeProject');
+    await click('saveClose');
+    await wait("el('boardCount').textContent==='1'");
+    assert.equal(await run('return downloads.length'), 0);
+    await restart(true);
+    await click('welcomeLast');
+    await wait("el('boardCount').textContent==='2'");
+    assert.equal(await title(), '关闭时保存');
+    await rename('只导出');
+    await click('exportButton');
+    assert.ok(
+      await run(`return el('exportMenu').matches(':popover-open') &&
+      el('exportProject').offsetWidth && el('exportImage').offsetWidth &&
+      el('exportSelected').hidden && !downloads.length`),
+    );
+    await click('exportProject');
+    assert.deepEqual(
+      await run(`return (async()=>{
+      const [{name,blob}]=downloads;
+      const data=JSON.parse(await blob.text());
+      return [downloads.length,name,data.name,data.boards.length,el('exportMenu').matches(':popover-open')];
+    })()`),
+      [1, '只导出.mobuild', '只导出', 2, false],
+    );
+    assert.ok(await modified(), '导出不改变本地保存状态');
+    assert.ok(await shortcut({ ctrlKey: true, shiftKey: true }));
+    await wait("el('exportMenu').matches(':popover-open')");
+    await click('exportImage');
+    await wait('downloads.length===2');
+    assert.equal(await run('return downloads[1].blob.type'), 'image/png');
+    await action("el('instances').firstElementChild.click()");
+    page.setContentSize(320, 520);
+    await click('exportButton');
+    assert.ok(
+      await run(`const menu=el('exportMenu'), bounds=menu.getBoundingClientRect();
+        return el('exportSelected').offsetWidth && bounds.left>=0 && bounds.right<=innerWidth &&
+          [...menu.children].every(button=>button.scrollWidth<=button.clientWidth+1)`),
+      '窄屏完整显示项目、PNG 快捷键与所选组件',
+    );
+    await click('exportSelected');
+    page.setContentSize(1360, 830);
+    assert.match(await run('return downloads[2].name'), /\.mopart$/);
+    await click('closeProject');
+    await click('discardClose');
+    await recent();
+    assert.deepEqual(await names(), ['关闭时保存'], '导出不覆盖浏览器中的手动存档');
+    await action("el('recents').querySelector('.recent-remove').click()");
+    await click('confirmRemove');
+    await wait("!el('recents').querySelector('.recent-name')");
     await closeRecent();
     // An existing file can be in memory before the user changes their mind.
     await click('exampleProject');
@@ -98,7 +204,7 @@ module.exports = async function browserProjects(openStandalone) {
       await run(
         "return document.querySelector('.project-tab.current').classList.contains('modified')",
       ),
-      '自动保存不等同于下载',
+      '自动保存草稿仍应保留修改标记',
     );
     const sibling = openStandalone();
     try {
@@ -161,23 +267,33 @@ module.exports = async function browserProjects(openStandalone) {
     assert.deepEqual(await names(), ['南岸']);
     await open(0);
     await wait("el('boardCount').textContent==='2'");
-    // Keep the actual download in memory, as in the other standalone tests.
-    const downloaded = await run(`return (async()=>{
-      const anchor=HTMLAnchorElement.prototype, click=anchor.click, create=URL.createObjectURL;
-      let file;
-      try{
-        URL.createObjectURL=b=>{file=b;return create.call(URL,b)};
-        anchor.click=function(){ URL.revokeObjectURL(this.href) };
-        await el('save').onclick();
-        return JSON.parse(await file.text()).name;
-      }finally{anchor.click=click;URL.createObjectURL=create}
-    })()`);
-    assert.equal(downloaded, '南岸');
+    assert.equal(await withoutSpace('save'), false);
+    assert.equal(
+      await run("return el('state').textContent"),
+      '保存失败',
+      '已有草稿不能掩盖手动保存失败',
+    );
+    assert.ok(await modified());
+    await recent();
+    assert.ok(
+      await run("return !!el('recents').querySelector('.recent-open strong')"),
+      '保存失败需保留草稿',
+    );
+    await closeRecent();
+    await click('menuSave');
+    await wait("el('state').textContent==='已保存到浏览器'");
+    assert.equal(await run('return downloads.length'), 0);
     await restart(true);
     await click('welcomeLast');
     await wait("el('boardCount').textContent==='2'");
     assert.equal(await title(), '南岸');
+    await rename('放弃这次修改');
+    await recent();
+    assert.deepEqual(await names(), ['放弃这次修改']);
+    await closeRecent();
     await click('closeProject');
+    await click('discardClose');
+    await wait("!el('closeDialog').open");
     await recent();
     assert.ok(await run("return el('recoveryInfo').hidden"));
     assert.deepEqual(await names(), ['南岸']);
@@ -207,13 +323,7 @@ module.exports = async function browserProjects(openStandalone) {
     await wait("el('projectTabs').children.length===2 && el('boardCount').textContent==='1'");
     await rename('这次写入会失败');
     await click('closeProject');
-    await run(`return (async()=>{
-      const put=IDBObjectStore.prototype.put;
-      try {
-        IDBObjectStore.prototype.put=function(){throw new DOMException('No space','QuotaExceededError')};
-        await el('keepDraft').onclick();
-      } finally {IDBObjectStore.prototype.put=put}
-    })()`);
+    await withoutSpace('keepDraft');
     assert.ok(
       await run(
         "return el('closeDialog').open && /失败|不足|无法/.test(el('closeInfo').textContent)",
@@ -238,6 +348,9 @@ module.exports = async function browserProjects(openStandalone) {
     await click('browserAutosave');
     await click('enableAutosave');
     await closeRecent();
+    await create('保留手动存档');
+    assert.ok(await run("return el('save').onclick()"));
+    await click('closeProject');
     await create('保留草稿');
     await click('closeProject');
     await click('keepDraft');
@@ -266,12 +379,14 @@ module.exports = async function browserProjects(openStandalone) {
     await click('welcomeMore');
     await wait("el('recentDialog').open");
     const retained = await names();
-    assert.equal(retained.length, 11);
+    assert.equal(retained.length, 12);
     assert.equal(retained[0], '茶室 11');
     assert.equal(retained[1], '茶室 10');
     assert.ok(
-      retained.includes('保留草稿') && !retained.includes('茶室 1'),
-      '最近 10 个项目之外保留未下载草稿',
+      retained.includes('保留草稿') &&
+        retained.includes('保留手动存档') &&
+        !retained.includes('茶室 1'),
+      '最近 10 个项目之外保留手动存档和草稿',
     );
     await open(1);
     await wait("el('state').textContent==='浏览器副本'");
@@ -299,9 +414,21 @@ module.exports = async function browserProjects(openStandalone) {
     await click('exampleProject');
     await recent();
     assert.deepEqual(await names(), ['林湾岛'], '禁用存储时仍可打开本页中的副本');
+    await closeRecent();
+    await rename('无法保存');
+    await click('closeProject');
+    await click('saveClose');
+    await wait("el('state').textContent==='保存失败'");
+    assert.ok(await modified());
+    assert.equal(await title(), '无法保存');
+    assert.equal(await run('return downloads.length'), 0, '存储失败不能擅自下载');
+    await click('exportButton');
+    await click('exportProject');
+    assert.equal(await run('return downloads[0].name'), '无法保存.mobuild');
+    assert.ok(await modified());
     assert.deepEqual(errors, []);
     console.log(
-      '离线页通过首次选择、自动保存、强制关闭恢复、双窗口保护、同名与排序、主动丢弃、下载与存储失败验证',
+      '离线页通过手动保存、导出菜单、自动保存、强制关闭恢复、双窗口保护、同名与排序、主动丢弃及存储失败验证',
     );
   } finally {
     page?.destroy();

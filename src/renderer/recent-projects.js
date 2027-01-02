@@ -60,10 +60,10 @@ export function attachRecentProjects(editor, newProject) {
     toggle.disabled = !!unavailable;
     toggle.checked = browser.enabled;
     note.textContent = unavailable
-      ? '此浏览器无法使用项目存储，请下载项目文件。'
+      ? '此浏览器无法保存项目，请用「导出」备份 .mobuild 文件。'
       : browser.enabled
-        ? '项目副本只保存在此浏览器。重要项目请下载 .mobuild 文件。'
-        : '新打开或下载的项目仅在本页保留。已有的浏览器副本可单独移除。';
+        ? '项目和草稿只保存在此浏览器。重要项目请用「导出」备份 .mobuild 文件。'
+        : '自动保存已关闭。手动保存的项目仍会保留在此浏览器中。';
   }
   function forget(item) {
     editor.confirmRemoval(
@@ -91,7 +91,7 @@ export function attachRecentProjects(editor, newProject) {
       if (dialog.open && view !== 'recent') return;
       let items = entries;
       if (startup) {
-        if (unavailable) flash('此浏览器无法自动保存，请下载项目文件。');
+        if (unavailable) flash('此浏览器无法自动保存，请用「导出」备份项目。');
         items = entries.filter((item) => item.draft && item.recover && !item.inUse);
         if (!items.length) return welcome(entries, { unavailable });
         recovery = items;

@@ -101,6 +101,10 @@
   border: 0;
   background: none;
 }
+#exportMenu {
+  width: max-content;
+  max-width: calc(100vw - 12px);
+}
 #partMenuName {
   max-width: 220px;
 }

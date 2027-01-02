@@ -1,11 +1,43 @@
 import { control, createToast } from '../controls.js';
 
+function attachChangelog({ $, document }) {
+  const timeline = $('releaseTimeline');
+  const notes = $('releaseNotes');
+  const releases = [...notes.children].sort((a, b) => b.dataset.date.localeCompare(a.dataset.date));
+
+  function select(index) {
+    const release = releases[index];
+    timeline.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    timeline.children[index].setAttribute('aria-current', 'true');
+    notes.setAttribute('aria-label', release.dataset.version + ' 更新内容');
+    notes.replaceChildren(release);
+    notes.scrollTop = 0;
+  }
+  for (const [index, release] of releases.entries()) {
+    const { version, date } = release.dataset;
+    const button = document.createElement('button');
+    const time = document.createElement('time');
+    const [year, month, day] = date.split('-').map(Number);
+    time.dateTime = date;
+    time.textContent = `${year} 年 ${month} 月 ${day} 日`;
+    button.append(version, time);
+    button.onclick = () => select(index);
+    timeline.append(button);
+  }
+  return () => {
+    $('changelogDialog').showModal();
+    select(0);
+    timeline.scrollTop = 0;
+  };
+}
+
 export function attachWelcome(editor, newProject, openRecent) {
   const { $, document, projects } = editor;
   const dialog = $('welcomeDialog');
   const recent = $('welcomeRecent');
   const last = $('welcomeLast');
   const toast = createToast(editor.window, $('welcomeToast'));
+  const showChangelog = attachChangelog(editor);
   let beforeEnter, pressedOutside;
 
   function enter(action) {
@@ -35,8 +67,10 @@ export function attachWelcome(editor, newProject, openRecent) {
   $('welcomeMore').onclick = () => enter(() => $('recentProjects').click());
   $('welcomeExample').onclick = () => enter(() => $('exampleProject').click());
   $('welcomeLinks').onclick = (e) => {
-    if (e.target.closest('button')) toast('功能正在建设中，请等待后续更新');
-    else if (e.target.closest('a')) toast('');
+    const button = e.target.closest('button');
+    if (button && button !== $('welcomeChangelog')) return toast('功能正在建设中，请等待后续更新');
+    toast('');
+    if (button) showChangelog();
   };
   dialog.addEventListener('close', () => toast(''));
 

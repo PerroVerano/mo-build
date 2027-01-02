@@ -12,7 +12,9 @@ export const commands = {
   exampleProject: ['打开林湾岛示例', '', '蔷薇水庭 教程'],
   showWelcome: ['欢迎页', '', '启动页 版本'],
   save: ['保存项目', '⌘S'],
-  saveAs: ['另存为', '⇧⌘S'],
+  saveAs: globalThis.moDesktop?.projects
+    ? ['另存为', '⇧⌘S']
+    : ['打开导出菜单', '⇧⌘S', '项目 mobuild 图片 PNG 组件 mopart 下载 另存为'],
   renameProject: ['重命名项目'],
   closeProject: ['关闭项目', '⌘W'],
   newBoard: ['新建蓝图'],

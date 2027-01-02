@@ -11,7 +11,7 @@ export function placePopup(popup, x, y) {
 // Keep popovers anchored when either panel moves. The canvas context menu
 // handles its own focus because it also supports opening at a selected cell.
 export function attachMenus({ $, document, window, buttons, zoom, state }, mac) {
-  for (const k of document.querySelectorAll('#pageMenu kbd, #openCommands kbd'))
+  for (const k of document.querySelectorAll('#pageMenu kbd, #exportMenu kbd, #openCommands kbd'))
     k.textContent = formatKeys(k.textContent, mac);
   const anchors = new Map();
   for (const button of document.querySelectorAll('button[popovertarget]')) {
